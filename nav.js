@@ -5,6 +5,9 @@
 // its related screens as sub-tabs across the top of the page. Every panel, every
 // data-target and every piece of wiring is untouched — only the way in changes.
 // ============================================================
+// The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
+// docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
+const RELAY_VERSION = { n: '2.1', date: '2026-11-28', note: 'Glass look, account card, fewer buttons, four invoice templates' };
 const NAV_GROUPS = [
   { id: 'overview',  label: 'Overview',            tabs: ['shop-overview'] },
   { id: 'work',      label: 'Work orders',         tabs: ['shop-jobs', 'shop-requests', 'shop-floor', 'shop-inspections', 'shop-history', 'shop-pastdue'] },
@@ -15,9 +18,12 @@ const NAV_GROUPS = [
   { id: 'vin',       label: 'VIN lookup',          tabs: ['shop-vin'] },
   { id: 'parts',     label: 'Parts & inventory',   tabs: ['shop-inventory'] },
   { id: 'money',     label: 'Estimates & invoices',tabs: ['shop-invoices'] },
+  { id: 'messages',  label: 'Messages',            tabs: ['shop-messages'] },   // v2 feature 11: customers' replies, and work order messages
   { id: 'team',      label: 'Team & time',         tabs: ['shop-team', 'shop-time'] },
   { id: 'reports',   label: 'Reports',             tabs: ['shop-analytics'] },
-  { id: 'settings',  label: 'Settings',            tabs: ['shop-billing', 'shop-integrations'] }
+  { id: 'finance',   label: 'Finance',             tabs: ['shop-finance'] },   // v2 feature 10: the owner only
+  { id: 'settings',  label: 'Settings',            tabs: ['shop-billing', 'shop-integrations'] },
+  { id: 'trash',     label: 'Trash',               tabs: ['shop-trash'] }   // v2: recover what was deleted (migration 0082), at the bottom like on a Mac
 ];
 // what each sub-tab is called once it is inside a group (shorter, since the group gives the context)
 const NAV_SUB_LABELS = {
@@ -62,6 +68,8 @@ function navHideDuplicates(){
 function navPaint(groupId, target){
   document.querySelectorAll('[data-navgroup]').forEach(b => {
     const on = b.dataset.navgroup === groupId;
+    const g = NAV_GROUPS.find(x => x.id === b.dataset.navgroup);
+    b.classList.toggle('hidden', !!g && !navVisibleTabs(g).length);   // a place with nothing this person may open is not shown (Finance: owner only)
     b.classList.toggle('active', on);
     if(on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   });
@@ -78,6 +86,18 @@ function navPaint(groupId, target){
   navHideDuplicates();
   if(typeof renderNavSubs === 'function') renderNavSubs();   // the sidebar follows the screen
 }
+// The new design groups the sidebar under four small headings, with Trash last. Only reorders and adds headings:
+// every button keeps its id, wiring and badge. (Old design: not called, the list is exactly as before.)
+const NAV_DESIGN2 = [['Work', ['overview', 'work', 'schedule', 'dispatch']], ['Customers', ['customers', 'messages', 'vin']],
+  ['Money', ['money', 'finance', 'reports']], ['Shop', ['parts', 'team', 'settings']], ['', ['trash']]];
+function navRegroup(list){
+  const btn = id => list.querySelector(`[data-navgroup="${id}"]`);
+  NAV_DESIGN2.forEach(([title, ids]) => {
+    if(title){ const h = document.createElement('div'); h.className = 'nav-heading'; h.textContent = title; h.setAttribute('data-group-title', title); list.appendChild(h); }
+    else { const sp = document.createElement('div'); sp.className = 'nav-heading nav-heading-gap'; sp.setAttribute('aria-hidden', 'true'); list.appendChild(sp); }
+    ids.forEach(id => { const b = btn(id); if(b) list.appendChild(b); });
+  });
+}
 function buildNav(){
   const host = document.querySelector('#shopView .dash-tabs'); if(!host || navBuilt) return;
   if(!document.querySelector('#shopView .dash-tab')) return;
@@ -92,6 +112,10 @@ function buildNav(){
     return `<button type="button" class="dash-tab nav-group-btn" data-navgroup="${g.id}" title="${esc(g.label)}">${ico}<span class="nav-label">${esc(g.label)}</span><span class="nav-badge hidden" data-gbadge="${g.id}"></span></button>`;
   }).join('');
   host.insertBefore(list, host.firstChild);
+  if(window.relayDesign && window.relayDesign.on) navRegroup(list);
+  const ver = document.createElement('div'); ver.className = 'nav-version'; ver.id = 'navVersion';
+  ver.textContent = 'Relay v' + RELAY_VERSION.n; ver.title = 'v' + RELAY_VERSION.n + ' \u00b7 ' + RELAY_VERSION.date; ver.setAttribute('data-no-i18n', '');   // a name and a number: the same in every language
+  list.appendChild(ver);   // the new design: Work / Customers / Money / Shop
   list.addEventListener('click', e => { const b = e.target.closest('[data-navgroup]'); if(b) navOpen(b.dataset.navgroup, (() => { try { return localStorage.getItem('relay.nav.' + b.dataset.navgroup); } catch(_){ return null; } })()); });
   // the sub-tab bar sits at the top of the page content
   const view = document.getElementById('shopView');

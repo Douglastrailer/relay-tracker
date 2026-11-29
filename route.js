@@ -52,7 +52,7 @@ function saveRouteSoon(){ clearTimeout(routeTimer); routeTimer = setTimeout(save
 // called at the end of sign-in: open the saved place, if there is one this person can see
 function restoreRoute(){
   const r = routeAtLoad || readRoute();
-  if(!r || typeof session === 'undefined' || !session || session.role === 'mechanic') return false;
+  if(!r || typeof session === 'undefined' || !session || session.role === 'mechanic' || session.role === 'accountant') return false;   // the accountant always opens on Finance
   routeRestoring = true;
   try {
     if(session.role === 'fleet'){

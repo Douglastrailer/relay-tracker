@@ -13,11 +13,15 @@
 <meta name="apple-mobile-web-app-title" content="Relay"/>
 <link rel="stylesheet" href="vendor-leaflet-1.9.4.css?v=1eb6360632"/>
 <script src="look.js?v=0465e61215"></script>
-<link rel="stylesheet" href="style.css?v=4fb029a411"/>
+<script src="design2.js?v=1c00e19cc6"></script>
+<link rel="stylesheet" href="style.css?v=77023b51ba"/>
 <link rel="stylesheet" href="admin-v3.css?v=088182b3db">
 <link rel="stylesheet" href="fmcsa.css?v=4ce216b70d">
 <link rel="stylesheet" href="glass.css?v=9a1209bb09">
 <link rel="stylesheet" href="site.css?v=312789a254">
+<link rel="stylesheet" href="wo2.css?v=8e49da99be">
+<link rel="stylesheet" href="design.css?v=9f53b7ce8c">
+<link rel="stylesheet" href="glass2.css?v=0c7fe60905">
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
 </style>
@@ -609,6 +613,20 @@
           <button class="auth-submit" id="completeProfileSubmit">Finish setup</button>
         </div>
 
+        <!-- v2 feature 9: shown after sign-up when the email must be confirmed first (Supabase "Confirm email" ON),
+             and when someone tries to log in before confirming. Filled in by showCheckEmail() in script.js. -->
+        <div id="checkEmailPanel" class="hidden">
+          <div class="ce-icon" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg></div>
+          <p class="ce-lead" id="ceLead" role="status"></p>
+          <p class="auth-note ce-help" id="ceHelp"></p>
+          <button class="auth-submit" id="ceResend">Send the email again</button>
+          <p class="auth-note ce-sent" id="ceNote" aria-live="polite"></p>
+          <div class="ce-links">
+            <button type="button" class="text-btn" id="ceChange">Use a different email</button>
+            <button type="button" class="text-btn" id="ceToLogin">I've confirmed it — log in</button>
+          </div>
+        </div>
+
         <div class="auth-error" id="authError"></div>
         <p class="auth-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>Your shop's data is private to your team. Passwords are encrypted, and resets are sent by email.</p>
       </div>
@@ -712,9 +730,12 @@
         <button class="dash-tab" data-target="shop-time" title="Time"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg><span class="nav-label">Time</span></button>
         <button class="dash-tab" data-target="shop-history" title="Completed work"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span class="nav-label">Completed work</span></button>
         <button class="dash-tab" data-target="shop-invoices" title="Estimates & invoices"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h8M8 9h2"/></svg><span class="nav-label">Estimates & invoices</span></button>
+        <button class="dash-tab" data-target="shop-messages" title="Messages"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></svg><span class="nav-label">Messages</span><span class="nav-badge hidden"></span></button>
         <button class="dash-tab" data-target="shop-analytics" title="Reports"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg><span class="nav-label">Reports</span></button>
+        <button class="dash-tab hidden" data-target="shop-finance" title="Finance"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg><span class="nav-label">Finance</span></button>
         <button class="dash-tab" data-target="shop-integrations" title="Integrations"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7H6a3 3 0 0 0 0 6h3M15 7h3a3 3 0 0 1 0 6h-3M8 10h8"/></svg><span class="nav-label">Integrations</span></button>
         <button class="dash-tab" data-target="shop-billing" title="Settings"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10"/><path d="M8 7h4M8 11h4M8 15h4M2 21h20"/></svg><span class="nav-label">Settings</span></button>
+        <button class="dash-tab" data-target="shop-trash" title="Trash"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span class="nav-label">Trash</span></button>
       </div>
       <button class="dash-tab nav-hidden" data-target="shop-vin" title="VIN lookup"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/></svg><span class="nav-label">VIN lookup</span></button>
       <button class="dash-tab nav-hidden" data-target="shop-pastdue" title="Past due"><span class="nav-label">Past due</span><span class="nav-badge hidden" id="pastDueBadge"></span></button>
@@ -882,8 +903,10 @@
         <input type="search" id="unitsSearch" placeholder="Search by unit, VIN, plate, customer, RO or invoice number" aria-label="Search units">
         <label class="rec-check"><input type="checkbox" id="unitsShowInactive"> Show inactive</label>
         <span class="meta" id="unitsCount"></span>
+        <button type="button" class="ghost-btn" id="unitsQrBtn">QR stickers</button>
         <button type="button" id="addUnitBtn">Add unit</button>
       </div>
+      <div id="dueBox" class="fc-due"></div>
       <div id="unitFormBox" class="hidden"></div>
       <div class="rec-list" id="unitsList"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w50"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w65"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div></div></div>
     </div>
@@ -935,6 +958,7 @@
       </div>
     </div>
 
+    <div class="dash-panel hidden" id="shop-messages"><div id="inboxRoot" class="ib-root"><p class="meta">Open this page to see customer messages.</p></div></div>
     <div class="dash-panel hidden" id="shop-invoices">
       <div class="section">
         <div class="section-head"><h2>Estimates &amp; invoices</h2><span class="meta" id="docSummary"></span><button type="button" class="ghost-btn" id="docNewBtn">+ New invoice</button></div>
@@ -976,7 +1000,6 @@
 
     <div class="dash-panel hidden" id="shop-billing">
       <div class="section hidden" id="exportBox"></div>
-      <div class="section hidden" id="removedBox"></div>
       <div class="section hidden" id="mfaBox"></div>
       <div class="section">
         <div class="section-head"><h2>Billing info</h2></div>
@@ -989,11 +1012,13 @@
               <input type="file" id="billingLogoInput" accept="image/png,image/jpeg">
             </div>
           </div>
+          <div id="mailAddressBox"></div>
           <div class="field"><label for="billingEmail">Billing email</label><input type="email" id="billingEmail" placeholder="billing@yourshop.com"></div>
           <div class="field"><label for="billingPhone">Phone number</label><input type="text" id="billingPhone" placeholder="(555) 123-4567"></div>
           <div class="field"><label for="billingAddress">Shop address</label><textarea id="billingAddress" rows="2" placeholder="123 Main St, City, ST 12345"></textarea></div>
           <div class="field"><label for="billingPaymentInstructions">Payment methods</label><textarea id="billingPaymentInstructions" rows="3" placeholder="e.g. Zelle: billing@yourshop.com&#10;Check payable to Your Shop LLC&#10;Net 30 from invoice date"></textarea></div>
           <div class="field"><label for="billingInvoiceTerms">Warranty &amp; terms on every invoice</label><textarea id="billingInvoiceTerms" rows="4" maxlength="2000" placeholder="e.g. All parts and labor are warranted for 12 months or 12,000 miles, whichever comes first. Warranty does not cover misuse or accident damage. Customer-supplied parts are not warranted."></textarea><p class="meta">Printed at the bottom of every invoice and estimate. A repair's own warranty (months / miles) is set on its work order and prints above this.</p></div>
+          <p class="meta">How invoices and estimates look (layout, colour, logo, what is printed, including the repair story) is in <button type="button" class="link" data-settab="style">Document style</button>.</p>
           <div class="field"><label for="billingReviewLink">Review link (optional)</label><input type="text" id="billingReviewLink" placeholder="Your Google Business review link"></div>
           <div class="rec-grid">
             <div class="field"><label for="billingTaxRate">Default sales tax rate (%)</label><input type="number" id="billingTaxRate" min="0" max="30" step="0.001" inputmode="decimal" placeholder="e.g. 7.75"></div>
@@ -1005,7 +1030,12 @@
         </div>
       </div>
       <div id="notifySettings"></div>
+      <div id="reminderSettings" class="section"></div>
+      <div id="summarySettings" class="section"></div>
+      <div id="stdJobsBox" class="section"></div>
+      <div id="tvLinkBox" class="section"></div>
       <div id="baySettings"></div>
+      <div id="docStyleBox" class="section ds-box"></div>
     </div>
 
     <div class="dash-panel hidden" id="shop-team">
@@ -1025,6 +1055,9 @@
       </div>
     </div>
 
+    <div class="dash-panel hidden" id="shop-trash"><div id="trashRoot" class="tr-root"><p class="meta">Open this page to see what was deleted.</p></div></div>
+    <div class="dash-panel hidden" id="shop-finance"><div id="finRoot" class="fin-root"><p class="meta">Open this page to see your finances.</p></div></div>
+
     <div class="dash-panel hidden" id="shop-analytics">
       <div id="anRoot">
         <div class="rec-toolbar an-toolbar">
@@ -1037,6 +1070,7 @@
             <button type="button" class="fleet-tab" data-r="custom">Custom</button>
           </div>
           <span id="anCustom" class="hidden"><input type="date" id="anFrom" aria-label="From"> – <input type="date" id="anTo" aria-label="To"> <button type="button" class="ghost-btn" id="anApply">Show</button></span>
+          <button type="button" class="ghost-btn an-pay-btn" id="anPayBtn">Mechanic pay</button>
         </div>
         <div id="anOut"><p class="meta">Open this tab to calculate.</p></div>
       </div>
@@ -1250,7 +1284,7 @@
     <div id="unitBody"></div>
   </div>
 </div>
-<script src="ui-dialogs.js?v=ee1179372e" defer></script>
+<script src="ui-dialogs.js?v=a83937e3f0" defer></script>
 <script src="dom-patch.js?v=e2d340749d" defer></script>
 <script src="schedule.js?v=434487356b" defer></script>
 <script src="live.js?v=d14d2a574d" defer></script>
@@ -1258,29 +1292,31 @@
 <script src="phoneline.js?v=40f605fc3a" defer></script>
 <script src="voice-admin.js?v=a8c4aef681" defer></script>
 <script src="admin-console.js?v=ea80233671" defer></script>
-<script src="admin-shops.js?v=0bdf3f0f49" defer></script>
+<script src="admin-shops.js?v=41416bb349" defer></script>
 <script src="admin-overview.js?v=bcbb80c245" defer></script>
-<script src="admin-accounts.js?v=efd7624dfc" defer></script>
+<script src="admin-accounts.js?v=75fff4b196" defer></script>
 <script src="fmcsa-form.js?v=d1326b3a3a" defer></script>
 <script src="setup-gate.js?v=5769da0b03" defer></script>
 <script src="track-share.js?v=e9c22b7dcb" defer></script>
 <script src="wo-side.js?v=f349490875" defer></script>
 <script src="board-plus.js?v=ad9cef39e9" defer></script>
 <script src="tour.js?v=c10097940a" defer></script>
-<script src="header.js?v=920e334a72" defer></script>
+<script src="header.js?v=44906ff23b" defer></script>
 <script src="nav-subs.js?v=312012477f" defer></script>
-<script src="route.js?v=0442405b9b" defer></script>
-<script src="script.js?v=de24628aae" defer></script>
-<script src="ro.js?v=e1aea4991d" defer></script>
+<script src="route.js?v=df3522a548" defer></script>
+<script src="script.js?v=b91826fbf1" defer></script>
+<script src="ro.js?v=47e28091d1" defer></script>
+<script src="wo2.js?v=466d4280f6" defer></script>
 <script src="insp.js?v=6ec88dab28" defer></script>
-<script src="est.js?v=e76da73f44" defer></script>
-<script src="tech.js?v=984f0cff6b" defer></script>
-<script src="fleet.js?v=a086c7040d" defer></script>
-<script src="unit.js?v=f0114349b9" defer></script>
-<script src="inv.js?v=53ff745e71" defer></script>
-<script src="analytics.js?v=aa3c8a321c" defer></script>
+<script src="est.js?v=a55ffcd61b" defer></script>
+<script src="credit.js?v=68829a97f5" defer></script>
+<script src="tech.js?v=8fc5618b28" defer></script>
+<script src="fleet.js?v=4c40e61bcd" defer></script>
+<script src="unit.js?v=1d82f2595e" defer></script>
+<script src="inv.js?v=6a1548c5da" defer></script>
+<script src="analytics.js?v=785e8839cd" defer></script>
 <script src="comms.js?v=4e847f1787" defer></script>
-<script src="roles.js?v=0e82cb93cd" defer></script>
+<script src="roles.js?v=afaa48e502" defer></script>
 <div id="custModal" class="modal-overlay ro-overlay unit-overlay hidden" role="dialog" aria-modal="true" aria-label="Customer">
   <div class="modal-card ro-card unit-card">
     <button class="modal-close" id="custClose" aria-label="Close">×</button>
@@ -1288,7 +1324,18 @@
   </div>
 </div>
 <script src="shop.js?v=f3bc1798d7" defer></script>
-<script src="ops.js?v=da6eb5a82d" defer></script>
+<script src="ops.js?v=6c3904d826" defer></script>
+<script src="pay.js?v=19ba242f87" defer></script>
+<script src="mechpay.js?v=d766fb8a23" defer></script>
+<script src="story.js?v=01d79daf88" defer></script>
+<script src="finbank.js?v=f22d5e8479" defer></script>
+<script src="fleetcare.js?v=0a50979cea" defer></script>
+<script src="shopkit.js?v=2911cd4bbc" defer></script>
+<script src="inbox.js?v=915a5f60c8" defer></script>
+<script src="trash.js?v=7ba471bb7a" defer></script>
+<script src="glass2.js?v=4e033a2f40" defer></script>
+<script src="docstyle.js?v=2d25783aec" defer></script>
+<script src="finance.js?v=7b0e5acc36" defer></script>
 <script src="dispatch.js?v=d696d666d1" defer></script>
 <button type="button" id="assistFab" class="assist-fab hidden" aria-label="Ask Natasha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Ask Natasha</span></button>
 <div id="assistPanel" class="assist-panel hidden" role="dialog" aria-label="Ask Natasha">
@@ -1300,7 +1347,7 @@
     <button type="submit" class="assist-send">Ask</button>
   </form>
 </div>
-<script src="r4.js?v=d939088a0d" defer></script>
+<script src="r4.js?v=381d57e571" defer></script>
 <div id="scanModal" class="modal-overlay ro-overlay hidden" role="dialog" aria-modal="true" aria-label="Scan vendor invoice">
   <div class="modal-card ro-card scan-card">
     <button class="modal-close" id="scanClose" aria-label="Close">×</button>
@@ -1308,8 +1355,8 @@
   </div>
 </div>
 <script src="assist.js?v=d2bce3ebea" defer></script>
-<script src="scan.js?v=f7b208a7cd" defer></script>
-<script src="r6.js?v=fe8ef03b4f" defer></script>
+<script src="scan.js?v=cb6a66aa69" defer></script>
+<script src="r6.js?v=25d2498733" defer></script>
 <script src="profit.js?v=9284a0bb14" defer></script>
 <script src="loc.js?v=ce7e7e7ba6" defer></script>
 <script src="voice.js?v=9a61eb07c6" defer></script>
@@ -1319,16 +1366,16 @@
 <script src="parts.js?v=68edeeb87d" defer></script>
 <script src="vin.js?v=c2fe2bff8f" defer></script>
 <script src="migrate.js?v=acd66e88ae" defer></script>
-<script src="training.js?v=c536d26d9a" defer></script>
-<script src="ux.js?v=ef78b00dfb" defer></script>
+<script src="training.js?v=13bdd37312" defer></script>
+<script src="ux.js?v=f6d2d89507" defer></script>
 <script src="subs.js?v=6abde4f6ef" defer></script>
-<script src="nav.js?v=23acef8e27" defer></script>
-<script src="safety.js?v=939c988e6d" defer></script>
+<script src="nav.js?v=048d9ea5b7" defer></script>
+<script src="safety.js?v=59cbe0a228" defer></script>
 <script src="offline.js?v=59b2632a55" defer></script>
-<script src="account.js?v=3ea11cb6c1" defer></script>
+<script src="account.js?v=8b08c5fd91" defer></script>
 <script src="completed.js?v=8576c5a1b9" defer></script>
-<script src="docs.js?v=fffc315f09" defer></script>
-<script src="shop-tools.js?v=73e531933e" defer></script>
+<script src="docs.js?v=ff61e3ad71" defer></script>
+<script src="shop-tools.js?v=c335ed43dd" defer></script>
 <script src="lang.js?v=70e1770f2a" defer></script>
 <script src="natasha.js?v=f224fb953e" defer></script>
 <script src="plans.js?v=cab7a04338" defer></script>

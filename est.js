@@ -8,8 +8,15 @@
 const LINE_TYPES = { labor:'Labor', part:'Part', fee:'Fee', mileage:'Mileage', other:'Other' };
 const TERMS = { due_on_receipt:'Due on receipt', net_15:'Net 15', net_30:'Net 30', net_45:'Net 45', net_60:'Net 60' };
 const DOC_STATUS = { draft:'Draft', sent:'Sent — waiting for customer', approved:'Approved', declined:'Declined', changes_requested:'Changes requested',
-                     converted:'Turned into invoice', unpaid:'Unpaid', paid:'Paid' };
+                     converted:'Turned into invoice', unpaid:'Unpaid', paid:'Paid', void:'Void' };
 let estCurrent = null;   // { doc, lines, job, org, recs, priceList }
+// v2 feature 1: a SENT invoice opens read-only; "Edit" (after a question) unlocks it for this invoice only.
+let estEditUnlocked = null;
+// today as YYYY-MM-DD on this device (the shop's own day, not UTC)
+function estToday(){ const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function estDaysAhead(ymd){ if(!ymd) return 0; return Math.round((new Date(ymd + 'T12:00:00') - new Date(estToday() + 'T12:00:00')) / 86400000); }
+// what is still owed: total − paid − credited (negative = the shop owes money back)
+function docBalance(doc){ return Math.round((Number(doc.total || 0) - Number(doc.amount_paid || 0) - Number(doc.credited_amount || 0) - Number(doc.written_off_amount || 0)) * 100) / 100; }
 
 function money2(n){ return '$' + (Math.round(Number(n || 0) * 100) / 100).toFixed(2); }
 function approvalLink(token){ return location.origin + '/approve.html?t=' + token; }
@@ -23,8 +30,11 @@ function previewTotals(lines, taxRate, discount){
   return { subtotal: Math.round(sub * 100) / 100, discount: disc, tax: Math.round(tax * 100) / 100, total: Math.round((sub - disc) * 100) / 100 + Math.round(tax * 100) / 100 };
 }
 function docEditable(doc){
-  return doc.kind === 'estimate' ? ['draft','changes_requested'].includes(doc.status) : ['draft','unpaid'].includes(doc.status) && doc.status === 'draft';
+  if(doc.kind === 'estimate') return ['draft','changes_requested'].includes(doc.status);
+  return doc.status === 'draft' || (['unpaid','sent'].includes(doc.status) && estEditUnlocked === doc.id);
 }
+// a sent invoice that can be unlocked with "Edit" (paid and void ones are locked for good)
+function docCanUnlock(doc){ return doc.kind === 'invoice' && ['unpaid','sent'].includes(doc.status) && estEditUnlocked !== doc.id; }
 
 // ---------------- Repair Order: estimates, invoices, approval ----------------
 async function loadRoEstimates(job, opts){
@@ -88,6 +98,7 @@ async function newEstimateForJob(job, opts){   // opts.open === false: create th
 
 // ---------------- Editor ----------------
 async function openEstimateEditor(docId, suggestRecs){
+  if(estEditUnlocked !== null && estEditUnlocked !== docId) estEditUnlocked = null;
   const overlay = document.getElementById('estModal');
   const body = document.getElementById('estBody');
   body.innerHTML = '<div style="padding:24px;">' + skelRows(6, { wide: true }) + '</div>';
@@ -126,12 +137,20 @@ function renderEstimateEditor(){
     <div class="ro-head"><div>
       <div class="ro-head-num">${isEst ? 'ESTIMATE' : 'INVOICE'} ${esc(docNo(doc))}${job && job.ro_number ? ' · ' + esc(job.ro_number) : ''}</div>
       <h2>${esc(doc.customer_name)}${doc.unit_number ? ' — ' + esc(doc.unit_number) : ''}</h2>
-      <div class="meta">${esc(DOC_STATUS[doc.status] || doc.status)} · created ${fmtDate(doc.created_at)}</div></div></div>
+      <div class="meta">${esc(DOC_STATUS[doc.status] || doc.status)} · dated ${fmtDate(doc.invoice_date || doc.created_at)}${doc.invoice_date && String(doc.created_at || '').slice(0, 10) !== doc.invoice_date ? ' · created ' + fmtDate(doc.created_at) : ''}</div></div></div>
     ${approvalInfoHtml(doc)}
+    ${docBannersHtml(doc, editable)}
     <div id="estPayments"></div>
+    <div id="estCredits"></div>
+    <div id="estLabor"></div>
     ${job && job.warranty_claim_status === 'warranty' ? '<div class="auth-banner ok">This repair was accepted as a <b>warranty claim</b>. Price it accordingly (often $0 to the customer).</div>'
       : job && job.warranty_claim_status === 'pending_review' ? '<div class="auth-banner wait"><b>Potential warranty repair.</b> Decide on the work order before billing.</div>' : ''}
     <div class="rec-grid est-head-grid">
+      <div class="field rec-span"><label for="estCust">Customer</label><input id="estCust" maxlength="200" value="${esc(doc.customer_name || '')}" ${editable ? '' : 'disabled'}></div>
+      <div class="field rec-span"><label for="estAddr">Billing address</label><input id="estAddr" maxlength="500" value="${esc(doc.customer_address || '')}" ${editable ? '' : 'disabled'}></div>
+      <div class="field"><label for="estUnit">Unit</label><input id="estUnit" maxlength="60" value="${esc(doc.unit_number || '')}" ${editable ? '' : 'disabled'}></div>
+      <div class="field"><label for="estDate">${isEst ? 'Estimate date' : 'Invoice date'}</label><input id="estDate" type="date" value="${esc(doc.invoice_date || '')}" ${editable ? '' : 'disabled'}>
+        <span class="meta est-date-note" id="estDateNote">${estDateNote(doc)}</span></div>
       <div class="field"><label>PO number</label><input id="estPo" maxlength="60" value="${esc(doc.po_number || '')}" ${editable ? '' : 'disabled'}></div>
       <div class="field"><label>Payment terms</label><select id="estTerms" ${editable ? '' : 'disabled'}>${Object.keys(TERMS).map(k => `<option value="${k}" ${(doc.payment_terms || 'due_on_receipt') === k ? 'selected' : ''}>${TERMS[k]}</option>`).join('')}</select></div>
       <div class="field"><label>Tax rate (%)</label><input id="estTax" type="number" min="0" max="30" step="0.001" inputmode="decimal" value="${Number(doc.tax_rate)}" ${editable ? '' : 'disabled'}></div>
@@ -146,6 +165,7 @@ function renderEstimateEditor(){
       <button type="button" class="ghost-btn" data-add="labor">+ Labor</button><button type="button" class="ghost-btn" data-add="part">+ Part</button>
       <button type="button" class="ghost-btn" data-add="fee">+ Fee</button><button type="button" class="ghost-btn" data-add="mileage">+ Mileage</button>
       ${estCurrent.priceList.length ? `<div class="est-pl"><select id="estPriceList" aria-label="Add from price list"><option value="">+ From price list…</option>${estCurrent.priceList.map(p => `<option value="${p.id}" data-search="${esc([p.part_number, p.brand, p.description].filter(Boolean).join(' '))}" data-sub="${esc([p.part_number ? '#' + p.part_number : '', p.brand].filter(Boolean).join(' · '))}">${esc(p.name)}${p.part_number ? ' (' + esc(p.part_number) + ')' : ''} — ${money2(p.unit_price)}</option>`).join('')}</select></div>` : ''}
+      ${typeof sjAddButtonHtml === 'function' ? sjAddButtonHtml() : ''}
       ${unusedRecs.length ? `<button type="button" class="ghost-btn" id="estAddRecs">+ Recommended repairs (${unusedRecs.length})</button>` : ''}
       ${estCurrent.jobParts && estCurrent.jobParts.length ? `<button type="button" class="ghost-btn" id="estAddParts">+ Parts used on this job (${estCurrent.jobParts.length})</button>` : ''}
       ${estCurrent.laborMinutes ? `<button type="button" class="ghost-btn" id="estAddTime">+ Labor from tracked time (${(Math.round(estCurrent.laborMinutes / 15) / 4).toFixed(2)} h)</button>` : ''}
@@ -158,9 +178,71 @@ function renderEstimateEditor(){
     </div>
     <div class="field"><label>Notes for the customer</label><textarea id="estNotes" rows="2" maxlength="2000" ${editable ? '' : 'disabled'}>${esc(doc.notes || '')}</textarea></div>
     <p class="form-error" id="estError"></p>
-    <div class="insp-footer est-actions">${actionsHtml(doc, editable)}</div>${doc.kind === 'invoice' && doc.status === 'paid' ? '<div id="estReceipt" class="est-receipt" role="status">Checking the receipt…</div>' : ''}`;
+    <div class="est-check hidden" id="estCheck" role="alert"></div>
+    <div class="insp-footer est-actions">${actionsHtml(doc, editable)}</div>
+    <div id="estReminders"></div><div id="estVersions"></div>${doc.kind === 'invoice' && doc.status === 'paid' ? '<div id="estReceipt" class="est-receipt" role="status">Checking the receipt…</div>' : ''}`;
   wireEditor(editable);
   if(typeof loadInvoicePayments === 'function') loadInvoicePayments(estCurrent.doc);
+  if(typeof loadInvoiceCredits === 'function') loadInvoiceCredits(estCurrent.doc);
+  if(typeof loadInvoiceVersions === 'function') loadInvoiceVersions(estCurrent.doc);
+  if(typeof remInvoiceBox === 'function') remInvoiceBox(estCurrent.doc);   // payment reminders (v2 feature 5, shopkit.js)
+  if(typeof loadInvoiceLabor === 'function') loadInvoiceLabor(estCurrent.doc);
+}
+
+// "Due …" under the date, and a warning for a date far ahead (any past date is fine)
+function estDateNote(doc){
+  const ahead = estDaysAhead(doc.invoice_date);
+  const warn = ahead > 30 ? `<b class="neg">${ahead} days ahead: is that right?</b> ` : '';
+  return warn + (doc.kind === 'invoice' && doc.due_date && doc.status !== 'void' && docEditable(doc) ? 'Due ' + fmtDate(doc.due_date) + ' (from the date and terms)' : '');
+}
+// what the shop must know before touching it: voided, changed since sent, credited, refund owed
+function docBannersHtml(doc, editable){
+  if(doc.kind !== 'invoice') return '';
+  const b = [];
+  if(doc.status === 'void') b.push(`<div class="auth-banner bad"><b>Void.</b> ${esc(doc.void_reason || '')}${doc.voided_at ? ' · ' + fmtDateTime(doc.voided_at) : ''}<div class="meta">Nothing is owed on a voided invoice and it is not counted in Reports.</div></div>`);
+  if(['unpaid','sent'].includes(doc.status) && editable && doc.sent_at) b.push('<div class="auth-banner warn"><b>Editing a sent invoice.</b> The customer has the earlier version: when you are done, Save, then Resend it.</div>');
+  else if(['unpaid','sent'].includes(doc.status) && doc.edited_after_send_at) b.push(`<div class="auth-banner warn"><b>Changed since it was sent</b> (${fmtDateTime(doc.edited_after_send_at)}). The customer has the earlier version: resend it.</div>`);
+  if(doc.status === 'paid' && !editable) b.push('<div class="auth-banner ok"><b>Paid, so it is locked.</b> To correct it, make a credit note.</div>');
+  const bal = docBalance(doc);
+  const owed = Math.min(Number(doc.amount_paid || 0), -bal);
+  if(owed > 0.004) b.push(`<div class="auth-banner warn"><b>Refund owed to the customer: ${money2(owed)}.</b> The credit notes are more than what is left to pay. When you pay it back, record it under Payments.</div>`);
+  return b.join('');
+}
+// the send checklist: what is missing, each with the field to fix it
+function sendChecklist(cur, emailing){
+  const d = cur.doc, miss = [];
+  const val = (id, fallback) => { const e = document.getElementById(id); return e ? e.value.trim() : (fallback || ''); };
+  if(!val('estCust', d.customer_name)) miss.push({ msg: 'Customer name', field: 'estCust' });
+  if(emailing && !val('estEmail', d.customer_email)) miss.push({ msg: 'Customer email', field: 'estEmail' });
+  if(!cur.lines.filter(l => String(l.description || '').trim()).length) miss.push({ msg: 'At least one line', field: null });
+  return miss;
+}
+function showSendChecklist(miss){
+  const box = document.getElementById('estCheck'); if(!box) return;
+  if(!miss.length){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+  box.classList.remove('hidden');
+  box.innerHTML = '<b>Before it can be sent:</b> ' + miss.map((m, i) => `<button type="button" class="text-btn est-check-item" data-i="${i}">${esc(m.msg)}</button>`).join(' · ');
+  box.querySelectorAll('.est-check-item').forEach(b => b.onclick = () => {
+    const m = miss[Number(b.dataset.i)];
+    const f = m.field ? document.getElementById(m.field) : document.querySelector('#estBody [data-add]');
+    if(f){ if(f.scrollIntoView) f.scrollIntoView({ block: 'center' }); f.focus(); }
+  });
+}
+// checks before sending; true = go ahead (a $0 invoice is sent only when the shop says it is meant to be $0)
+async function sendCheckOk(emailing){
+  const cur = estCurrent; if(!cur) return false;
+  const miss = sendChecklist(cur, emailing);
+  // feature 4: an invoice says who did the work (a mechanic, or None) before it is sent
+  if(cur.doc.kind === 'invoice' && typeof invoiceLaborAsked === 'function' && typeof mpCan === 'function' && mpCan() && !(await invoiceLaborAsked(cur.doc.id)))
+    miss.push({ msg: 'Which mechanic did the work', field: 'laborPick' });
+  if(!estCurrent || estCurrent !== cur) return false;
+  showSendChecklist(miss);
+  if(miss.length) return false;
+  if(cur.doc.kind === 'invoice'){
+    const t = docEditable(cur.doc) ? previewTotals(cur.lines, cur.doc.tax_rate, cur.doc.discount_amount).total : Number(cur.doc.total);
+    if(!(t > 0) && !(await relayConfirm({ title: 'Send a $0 invoice?', message: 'This invoice comes to $0. Send it anyway (for example a warranty repair)?', confirmText: 'Send at $0' }))) return false;
+  }
+  return true;
 }
 
 function lineRowHtml(l, i, editable){
@@ -178,7 +260,7 @@ function lineRowHtml(l, i, editable){
 }
 
 function approvalInfoHtml(doc){
-  if(doc.kind !== 'estimate') return doc.due_date ? `<p class="meta">Due ${fmtDate(doc.due_date)}</p>` : '';
+  if(doc.kind !== 'estimate') return doc.due_date && doc.status !== 'void' ? `<p class="meta">Due ${fmtDate(doc.due_date)}</p>` : '';
   if(doc.status === 'approved') return `<div class="auth-banner ok">Approved by <b>${esc(doc.approved_by_name || '')}</b> · ${fmtDateTime(doc.responded_at)} · ${doc.approved_via === 'link' ? 'online' : 'recorded by shop'} · ${money2(doc.approved_amount)}
       ${doc.approval_note ? `<div class="meta">“${esc(doc.approval_note)}”</div>` : ''}
       ${doc.approval_signature ? `<img class="est-sig" src="${esc(doc.approval_signature)}" alt="Customer signature">` : ''}
@@ -199,13 +281,18 @@ function actionsHtml(doc, editable){
     if(['sent','approved','declined','changes_requested'].includes(doc.status)) b.push('<button type="button" class="ghost-btn" id="estRevise">Revise</button>');
     if(doc.status === 'approved') b.push('<button type="button" id="estConvert">Turn into invoice</button>');
   } else {
+    const billing = typeof can !== 'function' || can('billing');
     if(doc.status === 'draft') b.push('<button type="button" id="estEmailInv">Email invoice</button>');
-    if(doc.status === 'unpaid') b.push('<button type="button" id="estPaid">Mark paid in full</button>');
+    if(docCanUnlock(doc) && billing) b.push('<button type="button" class="ghost-btn" id="estEdit">Edit</button>');
+    if(['unpaid','sent'].includes(doc.status)) b.push(`<button type="button" ${doc.edited_after_send_at || editable ? '' : 'class="ghost-btn" '}id="estEmailInv">Resend invoice</button>`);
+    if(['unpaid','sent'].includes(doc.status) && !editable) b.push('<button type="button" id="estRecordPay">Record payment</button><button type="button" class="ghost-btn" id="estPaid">Mark paid in full</button>');
     if(doc.status === 'paid') b.push('<button type="button" id="estEmailPaid">Email paid invoice</button>');
+    if(['unpaid','sent','paid'].includes(doc.status) && !editable && billing && Number(doc.total) - Number(doc.credited_amount || 0) > 0.004) b.push('<button type="button" class="ghost-btn" id="estCredit">Credit note…</button>');
+    if(['unpaid','sent'].includes(doc.status) && !editable && billing && !(Number(doc.amount_paid) > 0) && !(Number(doc.credited_amount) > 0) && !(Number(doc.written_off_amount) > 0)) b.push('<button type="button" class="ghost-btn est-del" id="estVoid">Void…</button>');
   }
   b.push('<button type="button" class="ghost-btn" id="estPdf">PDF</button>');
   b.push('<button type="button" class="ghost-btn" id="estPrint">Print</button>');
-  if(typeof can !== 'function' || can('billing')) b.push(`<button type="button" class="ghost-btn est-del" id="estDelete">${doc.status === 'draft' ? 'Delete draft' : 'Delete…'}</button>`);
+  if((typeof can !== 'function' || can('billing')) && (typeof canDeleteDocs !== 'function' || canDeleteDocs()) && !(doc.kind === 'invoice' && Number(doc.credited_amount) > 0)) b.push(`<button type="button" class="ghost-btn est-del" id="estDelete">${doc.status === 'draft' ? 'Delete draft' : 'Delete…'}</button>`);
   return b.join('');
 }
 
@@ -227,6 +314,10 @@ function collectEditor(){
     l.taxable = r.querySelector('.el-taxable').checked;
   });
   if(document.getElementById('estPo') && !document.getElementById('estPo').disabled){
+    const cu = document.getElementById('estCust'); if(cu) d.customer_name = cu.value.trim();
+    const ad = document.getElementById('estAddr'); if(ad) d.customer_address = ad.value.trim() || null;
+    const un = document.getElementById('estUnit'); if(un) d.unit_number = un.value.trim() || null;
+    const dt = document.getElementById('estDate'); if(dt && dt.value) d.invoice_date = dt.value;
     d.po_number = document.getElementById('estPo').value.trim() || null;
     d.payment_terms = document.getElementById('estTerms').value;
     d.tax_rate = Math.min(30, Math.max(0, Number(document.getElementById('estTax').value) || 0));
@@ -241,6 +332,9 @@ function wireEditor(editable){
   const rerender = () => { collectEditor(); renderEstimateEditor(); };
   if(editable){
     body.querySelectorAll('.est-line[data-i] input, .est-line[data-i] select, #estTax, #estDisc').forEach(el => el.addEventListener('change', rerender));
+    const dt = document.getElementById('estDate');
+    if(dt) dt.addEventListener('change', () => { const n = document.getElementById('estDateNote'); const ahead = estDaysAhead(dt.value);
+      if(n) n.innerHTML = ahead > 30 ? `<b class="neg">${ahead} days ahead: is that right?</b> The due date is worked out when you save.` : 'The due date is worked out when you save.'; });
     body.querySelectorAll('.el-del').forEach(b => b.onclick = () => { collectEditor(); estCurrent.lines.splice(Number(b.closest('.est-line').dataset.i), 1); renderEstimateEditor(); });
     body.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
       collectEditor();
@@ -275,6 +369,7 @@ function wireEditor(editable){
       estCurrent.lines.push({ item_type: 'labor', description: 'Labor (tracked time)', quantity: Math.max(0.25, Math.round(estCurrent.laborMinutes / 15) / 4), unit_price: Number(estCurrent.org.labor_rate || 0), taxable: false });
       renderEstimateEditor();
     };
+    if(typeof sjWireAdd === 'function') sjWireAdd();   // + Standard job (v2 feature 6, shopkit.js)
     const ar = document.getElementById('estAddRecs');
     if(ar) ar.onclick = () => { collectEditor(); addRecommendedLines(); renderEstimateEditor(); };
     document.getElementById('estSave').onclick = async () => { if(await saveEstimate()) recordsToast('Saved'); };
@@ -307,12 +402,35 @@ function wireEditor(editable){
   on('estEmailInv', async () => {
     const id = estCurrent.doc.id;
     collectEditor();
+    if(!(await sendCheckOk(true)) || !estCurrent) return;
     if(!(await saveEstimate())) return;
     if(!estCurrent){ return; }
     if(!estCurrent.doc.customer_email){ showEstError('Add the customer\'s email first.'); return; }
-    await emailDoc(id, estCurrent.doc.customer_email);
+    if(await emailDoc(id, estCurrent.doc.customer_email)) estEditUnlocked = null;   // sent: back to read-only
     afterChange(id);
   });
+  // a sent invoice: ask, then unlock it (the database keeps the version before every change)
+  on('estEdit', async () => {
+    const d = estCurrent.doc;
+    const paidNote = Number(d.amount_paid) > 0 ? ` ${money2(d.amount_paid)} is already paid, so the total can't go below that.` : '';
+    if(!(await relayConfirm({ title: 'Edit a sent invoice?', message: 'This was already sent to the customer. Edit it, then resend it? Relay keeps a copy of the version the customer has.' + paidNote, confirmText: 'Edit it' }))) return;
+    if(!estCurrent || estCurrent.doc.id !== d.id) return;
+    estEditUnlocked = d.id;
+    renderEstimateEditor();
+  });
+  on('estVoid', async () => {
+    const d = estCurrent.doc;
+    const reason = await relayAsk({ title: 'Void ' + docNo(d) + '?', message: 'Voiding cancels the invoice: nothing is owed on it and it leaves Reports. It stays in your records, stamped VOID. This cannot be undone.',
+      label: 'Why is it being voided?', placeholder: 'e.g. Billed the wrong customer', confirmText: 'Void invoice', danger: true, minLength: 3 });
+    if(!reason || !estCurrent) return;
+    const { error } = await sb.rpc('void_invoice', { p_invoice: d.id, p_reason: reason });
+    if(error){ showEstError(friendlyError(error).message); return; }
+    recordsToast('Invoice voided');
+    estEditUnlocked = null;
+    afterChange(d.id);
+  });
+  on('estCredit', () => { if(typeof openCreditNoteForm === 'function') openCreditNoteForm(estCurrent); });
+  on('estRecordPay', () => { if(typeof focusPaymentForm === 'function') focusPaymentForm(); });
   on('estPaid', async () => {
     const id = estCurrent.doc.id;
     const { error } = await sb.from('invoices').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('id', id);
@@ -363,9 +481,12 @@ async function saveEstimate(){
   const cur = estCurrent, d = cur.doc;   // the editor can be closed or reloaded while we wait on the database
   const bad = cur.lines.find(l => l.description.trim() && (!(l.quantity > 0) || l.unit_price < 0));
   if(bad){ showEstError('Each line needs a quantity above 0 and a price of 0 or more.'); return false; }
+  const custEl = document.getElementById('estCust');
+  if(docEditable(d) && custEl && !custEl.value.trim()){ showEstError('Enter the customer\'s name.'); return false; }
   const btn = document.getElementById('estSave'); if(btn) btn.disabled = true;
   const up = docEditable(d)
-    ? { po_number: d.po_number, payment_terms: d.payment_terms, tax_rate: d.tax_rate, discount_amount: d.discount_amount, notes: d.notes, customer_email: d.customer_email }
+    ? { po_number: d.po_number, payment_terms: d.payment_terms, tax_rate: d.tax_rate, discount_amount: d.discount_amount, notes: d.notes, customer_email: d.customer_email,
+        customer_name: d.customer_name, customer_address: d.customer_address, unit_number: d.unit_number, invoice_date: d.invoice_date }
     : { customer_email: d.customer_email };
   const { error: e1 } = await sb.from('invoices').update(up).eq('id', d.id);
   let e2 = null;
@@ -387,9 +508,10 @@ async function reloadDoc(id){
 async function sendEstimate(){
   if(!estCurrent) return;
   const id = estCurrent.doc.id;
+  collectEditor();
+  if(!(await sendCheckOk(false)) || !estCurrent) return;   // the editor may have been closed meanwhile
   if(docEditable(estCurrent.doc) && !(await saveEstimate())) return;
   const cur = estCurrent; if(!cur) return;   // saving reloads the editor: use the fresh copy, and stop if it was closed
-  if(!cur.lines.filter(l => l.description.trim()).length){ showEstError('Add at least one line before sending.'); return; }
   const { data: token, error } = await sb.rpc('send_estimate_for_approval', { p_invoice: id });
   if(error){ showEstError(error.message); return; }
   const emailEl = document.getElementById('estEmail'), email = ((emailEl && emailEl.value) || '').trim();
@@ -440,7 +562,7 @@ function closeEstimateEditor(){
   document.getElementById('estModal').classList.add('hidden');
   const ro = document.getElementById('roModal');
   if(!ro || ro.classList.contains('hidden')) document.body.classList.remove('modal-open');
-  estCurrent = null;
+  estCurrent = null; estEditUnlocked = null;
 }
 
 document.addEventListener('click', (e) => {

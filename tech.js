@@ -82,12 +82,14 @@ async function renderWorkScreen(){
     ${waitingNote}
     <p class="form-error" id="workError"></p>
     <div class="work-buttons">${buttons.map(b => `<button type="button" class="work-btn ${b.cls}" data-action="${b.action}">${esc(b.label)}</button>`).join('') || (isClosedStatus(job.status) ? '<p class="meta">This job is closed.</p>' : '')}</div>
+    <section class="work-story" id="workStory"></section>
     <div class="work-links">
       <button type="button" class="ghost-btn j-open-ro" data-job="${job.id}">Work order, inspection &amp; photos</button>
       ${job.job_type === 'mobile' && job.dest_lat ? `<a class="ghost-btn" href="https://www.google.com/maps/dir/?api=1&destination=${job.dest_lat},${job.dest_lng}" target="_blank" rel="noopener">Directions</a>` : ''}
     </div>`;
   body.querySelectorAll('.work-btn').forEach(b => b.onclick = () => doWorkAction(job, b.dataset.action, b));
   if(typeof renderVoiceBar === 'function') renderVoiceBar(job, buttons);
+  if(typeof renderStoryCard === 'function') renderStoryCard(document.getElementById('workStory'), job, { mechanic: true });   // v2 feature 12
   clearInterval(workTimer);
   if(runningHere) workTimer = setInterval(() => {
     const c = document.getElementById('workClock');

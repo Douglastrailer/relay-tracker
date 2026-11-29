@@ -1,3 +1,5 @@
+// a local day as YYYY-MM-DD (invoices are exported by the date printed on them)
+function r4Ymd(dt){ return new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 // ============================================================
 // RelayFleet — Redesign R4a: more than one technician per work order,
 // and a QuickBooks Online-ready export. The database (migration 0017)
@@ -77,15 +79,15 @@ function qboRange(){
   return { from: new Date(now.getFullYear(), now.getMonth(), 1), to: new Date(now.getFullYear(), now.getMonth() + 1, 1) };
 }
 async function loadQboInvoices(rg){
-  const { data } = await sb.from('invoices').select('doc_number, id, job_id, customer_name, created_at, due_date, payment_terms, total, tax_amount, discount_amount, status, unit_number, invoice_items(description, quantity, unit_price, item_type, customer_decision), jobs(ro_number, vehicle, completed_at)')
-    .eq('org_id', session.orgId).eq('kind', 'invoice').neq('status', 'draft').gte('created_at', rg.from.toISOString()).lt('created_at', rg.to.toISOString()).order('created_at').limit(5000);
+  const { data } = await sb.from('invoices').select('doc_number, id, job_id, customer_name, created_at, invoice_date, due_date, payment_terms, total, tax_amount, discount_amount, status, unit_number, invoice_items(description, quantity, unit_price, item_type, customer_decision), jobs(ro_number, vehicle, completed_at)')
+    .eq('org_id', session.orgId).eq('kind', 'invoice').not('status', 'in', '(draft,void)').gte('invoice_date', r4Ymd(rg.from)).lt('invoice_date', r4Ymd(rg.to)).order('invoice_date').limit(5000);
   return data || [];
 }
 function qboInvoiceRows(invs){
   const head = ['InvoiceNo','Customer','InvoiceDate','DueDate','Terms','Memo','Item(Product/Service)','ItemDescription','ItemQuantity','ItemRate','ItemAmount','Service Date'];
   const groups = invs.map(i => {
     const j = i.jobs || {};
-    const base = [String(i.doc_number || i.id), i.customer_name || 'Customer', qboDate(i.created_at), qboDate(i.due_date || i.created_at), QBO_TERMS[i.payment_terms] || '',
+    const base = [String(i.doc_number || i.id), i.customer_name || 'Customer', qboDate(i.invoice_date ? i.invoice_date + 'T12:00:00' : i.created_at), qboDate(i.due_date ? i.due_date + 'T12:00:00' : (i.invoice_date ? i.invoice_date + 'T12:00:00' : i.created_at)), QBO_TERMS[i.payment_terms] || '',
                   [j.ro_number, i.unit_number || j.vehicle].filter(Boolean).join(' · ')];
     const lines = (i.invoice_items || []).filter(l => l.customer_decision !== 'declined').map(l => base.concat([QBO_ITEM[l.item_type] || 'Other', l.description, Number(l.quantity), Number(l.unit_price),
       (Math.round(Number(l.quantity) * Number(l.unit_price) * 100) / 100).toFixed(2), qboDate(j.completed_at)]));
@@ -125,11 +127,11 @@ async function qboExport(kind){
     files.forEach((rows, k) => downloadCsv(`relay-qbo-invoices-${stamp}${files.length > 1 ? '-part' + (k + 1) : ''}.csv`, rows));
     renderQboWarnings(invs, files.length);
   } else if(kind === 'payments'){
-    const { data } = await sb.from('payments').select('amount, method, reference, paid_on, note, invoices(id, doc_number, customer_name)').eq('org_id', session.orgId)
-      .gte('paid_on', rg.from.toISOString().slice(0, 10)).lt('paid_on', rg.to.toISOString().slice(0, 10)).order('paid_on').limit(5000);
+    const { data } = await sb.from('payments').select('amount, method, reference, paid_on, note, invoices(id, doc_number, customer_name)').eq('org_id', session.orgId).eq('kind', 'payment')   // money received only: write-offs, refunds and customer credit are not QuickBooks payments
+      .gte('paid_on', r4Ymd(rg.from)).lt('paid_on', r4Ymd(rg.to)).order('paid_on').limit(5000);
     if(!(data || []).length){ err.textContent = 'No payments in this period.'; return; }
     downloadCsv(`relay-qbo-payments-${stamp}.csv`, [['Date','Invoice No','Customer','Amount','Payment method','Reference','Memo']]
-      .concat(data.map(p => [qboDate(p.paid_on), p.invoices ? (p.invoices.doc_number || p.invoices.id) : '', p.invoices ? p.invoices.customer_name : '', Number(p.amount).toFixed(2), ({ cash:'Cash', check:'Check', card:'Credit card', ach:'ACH', other:'Other' })[p.method] || p.method, p.reference, p.note])));
+      .concat(data.map(p => [qboDate(p.paid_on), p.invoices ? (p.invoices.doc_number || p.invoices.id) : '', p.invoices ? p.invoices.customer_name : '', Number(p.amount).toFixed(2), ({ cash:'Cash', check:'Check', card:'Credit card', ach:'ACH', zelle:'Zelle', money_code:'Money code', other:'Other' })[p.method] || p.method, p.reference, p.note])));
   }
   recordsToast('Downloaded');
 }

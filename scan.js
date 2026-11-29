@@ -45,14 +45,15 @@ async function scanFile(file){
     if(f.size > 4.5 * 1024 * 1024) throw new Error(f.type === 'application/pdf' ? 'That PDF is too large. Use a PDF under 4 MB, or take a photo instead.' : 'That photo is too large to send. Try taking it again, a little further away.');
     const [data, locs, items] = await Promise.all([fileToBase64(f),
       sb.from('stock_locations').select('id, name, kind').eq('org_id', session.orgId).eq('active', true).order('kind').order('name'),
-      sb.from('inventory_items').select('id, name, part_number').eq('org_id', session.orgId).eq('active', true).order('name').limit(10000)]);
+      sb.from('inventory_items').select('id, name, part_number, cost').eq('org_id', session.orgId).eq('active', true).order('name').limit(10000)]);
     const { data: out, error } = await sb.functions.invoke('scan-invoice', { body: { data, media_type: f.type || 'image/jpeg' } });
     let msg = out && out.error;
     if(error){ msg = error.message; try { const b = error.context && typeof error.context.json === 'function' ? await error.context.clone().json() : null; if(b && b.error) msg = b.error; } catch(_){} if(error.context && error.context.status === 404) msg = 'Scanning is not set up yet (no Edge Function named "scan-invoice").';
       // No answer at all: usually the function isn't deployed, or it crashes on start-up (e.g. core.ts missing).
       if(error.name === 'FunctionsFetchError' || /Failed to send a request/i.test(error.message || '')) msg = 'Couldn\'t reach the scanning service. In Supabase, check that an Edge Function named exactly "scan-invoice" is deployed with both files (index.ts and core.ts), then try again.'; }
     if(msg) throw new Error(msg);
-    scanState = { scan: out, locs: locs.data || [], items: items.data || [] };
+    scanState = { scan: out, locs: locs.data || [], items: items.data || [], file: f };   // the photo is kept on the receiving record (v2 feature 7)
+    try { const { data: q } = await sb.rpc('scan_quota', { p_org: null }); scanState.quota = q; } catch(_){}
     scanState.lines = out.lines.map(l => ({ ...l, include: l.kind === 'part' && l.qty > 0, choice: l.match ? String(l.match.item_id) : 'new',
       sell: l.unit_cost != null ? Math.round(l.unit_cost * 1.4 * 100) / 100 : null }));
     renderScanReview();
@@ -97,11 +98,12 @@ function renderScanReview(){
         <div class="scan-nums">
           <div class="field"><label>Qty</label><input type="number" min="0" step="any" data-f="qty" value="${l.qty ?? ''}"></div>
           <div class="field"><label>Cost each</label><input type="number" min="0" step="0.01" data-f="unit_cost" value="${l.unit_cost ?? ''}"></div>
+          ${scanPriceWarn(l)}
           ${isNew(l) && l.kind === 'part' ? `<div class="field"><label>Sell price</label><input type="number" min="0" step="0.01" data-f="sell" value="${l.sell ?? ''}"></div>` : ''}
         </div></div>`).join('') || '<p class="meta">No lines were found on this invoice.</p>'}
     </div>
     <p class="form-error" id="scErr"></p>
-    <div class="scan-foot"><span>${picked.length} line${picked.length === 1 ? '' : 's'} · ${scanMoney(value)} at cost${s.total != null ? ` · invoice total ${scanMoney(s.total)}` : ''}</span>
+    <div class="scan-foot"><span>${picked.length} line${picked.length === 1 ? '' : 's'} · ${scanMoney(value)} at cost${s.total != null ? ` · invoice total ${scanMoney(s.total)}` : ''}${scanState.quota ? ` · <span class="meta">${esc(relayFmt('{n} of {m} scans left this month', { n: scanState.quota.left, m: scanState.quota.limit }))}</span>` : ''}</span>
       <div class="job-actions"><button type="button" class="ghost-btn" id="scCancel">Cancel</button><button type="button" id="scGo" ${picked.length ? '' : 'disabled'}>Receive ${picked.length} line${picked.length === 1 ? '' : 's'} into stock</button></div></div>`);
   const body = document.getElementById('scanBody');
   body.querySelectorAll('.scan-line').forEach(row => {
@@ -132,7 +134,7 @@ async function receiveScan(force){
     ? { name: l.description, part_number: l.part_number, brand: l.brand, qty: l.qty, unit_cost: l.unit_cost, sell_price: l.sell }
     : { item_id: Number(l.choice), qty: l.qty, unit_cost: l.unit_cost });
   const btn = document.getElementById('scGo'); btn.disabled = true; btn.textContent = 'Receiving…';
-  const { error } = await sb.rpc('receive_vendor_bill', { p_vendor_name: vendor, p_bill_number: document.getElementById('scNumber').value.trim() || null,
+  const { data: billId, error } = await sb.rpc('receive_vendor_bill', { p_vendor_name: vendor, p_bill_number: document.getElementById('scNumber').value.trim() || null,
     p_bill_date: document.getElementById('scDate').value || null, p_total: scanState.scan.total, p_location: Number(document.getElementById('scLoc').value),
     p_lines: lines, p_vendor_id: scanState.scan.vendor_id && vendor.toLowerCase() === String(scanState.scan.vendor_name || '').toLowerCase() ? scanState.scan.vendor_id : null, p_force: force });
   if(error){
@@ -143,9 +145,27 @@ async function receiveScan(force){
     }
     err.textContent = error.message; return;
   }
+  // keep the invoice photo on the receiving record (v2 feature 7); if it cannot be kept, the stock is still received
+  if(billId && scanState.file){
+    try {
+      const ext = scanState.file.type === 'application/pdf' ? 'pdf' : /png/.test(scanState.file.type) ? 'png' : 'jpg';
+      const p = `${session.orgId}/${billId}/invoice.${ext}`;
+      const up = await sb.storage.from('vendor-bills').upload(p, scanState.file, { contentType: scanState.file.type || 'image/jpeg', upsert: true });
+      if(!up.error) await sb.rpc('set_vendor_bill_photo', { p_bill: billId, p_path: p });
+    } catch(_){}
+  }
   closeScanModal();
   recordsToast(`Received ${picked.length} line${picked.length === 1 ? '' : 's'} into stock`);
   if(typeof refreshInventoryV2 === 'function') refreshInventoryV2();
+}
+// v2 feature 7: a part that costs more than 10% above what it cost last time is pointed out before it goes into stock
+function scanPriceWarn(l){
+  if(l.kind !== 'part' || l.choice === 'new' || l.unit_cost == null) return '';
+  const it = scanState.items.find(i => i.id === Number(l.choice));
+  const last = it && Number(it.cost);
+  if(!(last > 0) || !(Number(l.unit_cost) > last * 1.1)) return '';
+  const pct = Math.round((Number(l.unit_cost) - last) / last * 100);
+  return `<div class="scan-warn" role="note">${esc(relayFmt('Costs {p}% more than last time ({m}). Check the price.', { p: pct, m: scanMoney(last) }))}</div>`;
 }
 function openScanModal(html){
   document.getElementById('scanBody').innerHTML = html;

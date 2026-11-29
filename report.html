@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en" data-page="report">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Report a problem · Relay</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+  /* v2 feature 13 (migration 0081): a driver scans the QR sticker on a truck or trailer and reports what is wrong.
+     No app, no login. Defects only (Douglas, 27 Nov). The report goes into the shop's requests. */
+  :root{ --ink:#0E2A31; --soft:#4A5B62; --line:#D5DEE2; --bg:#F3F5F7; --teal:#0D5C6E; --red:#B42318; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--ink); font-family:'IBM Plex Sans', Arial, sans-serif; line-height:1.5; padding:env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
+  main{ max-width:520px; margin:0 auto; padding:20px 16px 48px; }
+  .brand{ font-family:'Archivo', sans-serif; font-weight:800; color:var(--teal); }
+  h1{ font-family:'Archivo', sans-serif; font-size:1.6rem; margin:8px 0 2px; }
+  .meta{ color:var(--soft); font-size:.92rem; }
+  .card{ background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; margin-top:14px; }
+  .items{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .item{ display:flex; align-items:center; gap:10px; min-height:56px; padding:10px 12px; border:2px solid var(--line); border-radius:12px; font-weight:700; font-size:1.05rem; background:#fff; cursor:pointer; }
+  .item input{ width:22px; height:22px; accent-color:var(--teal); }
+  .item.on{ border-color:var(--teal); background:#E8F3F5; }
+  label.f{ display:block; font-weight:700; margin:14px 0 4px; }
+  input[type=text], input[type=tel], textarea{ width:100%; font:inherit; font-size:16px; padding:12px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); }
+  textarea{ min-height:90px; }
+  .urgent{ display:flex; gap:10px; align-items:flex-start; margin-top:14px; padding:12px; border-radius:12px; background:#FFF1EF; color:var(--red); font-weight:700; }
+  .urgent input{ width:22px; height:22px; accent-color:var(--red); margin-top:2px; }
+  button.go{ width:100%; margin-top:18px; min-height:54px; border:0; border-radius:12px; background:var(--teal); color:#fff; font:inherit; font-weight:700; font-size:1.1rem; }
+  button.go:disabled{ opacity:.6; }
+  .err{ color:var(--red); font-weight:600; min-height:1.2em; margin-top:10px; }
+  .done{ text-align:center; }
+  .done b{ display:block; font-size:1.3rem; margin-bottom:6px; }
+  a.tel{ color:var(--teal); font-weight:700; }
+</style>
+</head>
+<body>
+<main id="main">
+  <div class="brand">Relay</div>
+  <div id="app"><p class="meta">Loading…</p></div>
+</main>
+<script src="vendor-supabase-2.119.0.js"></script>
+<script>
+(function(){
+  const SUPABASE_URL = 'https://okcogufppsubntrchfuf.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_Z8qgdFjVetqSOfmZKhxkpQ_XX2tYHDp';
+  const ITEMS = [['tires', 'Tires'], ['lights', 'Lights'], ['brakes', 'Brakes'], ['air_leak', 'Air leak'], ['engine_light', 'Engine light'], ['other', 'Something else']];
+  const token = new URLSearchParams(location.search).get('u') || '';
+  const app = document.getElementById('app');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
+  const rid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
+  // photos are made smaller on the phone before they are sent (faster on a weak signal)
+  function shrink(file){
+    return new Promise((res) => {
+      if(!/^image\//.test(file.type)) return res(file);
+      const img = new Image(), url = URL.createObjectURL(file);
+      img.onload = () => { const max = 1600, k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); c.toBlob((b) => res(b ? new File([b], 'photo.jpg', { type: 'image/jpeg' }) : file), 'image/jpeg', 0.8); };
+      img.onerror = () => { URL.revokeObjectURL(url); res(file); };
+      img.src = url;
+    });
+  }
+  async function start(){
+    if(!/^[0-9a-f]{32,64}$/.test(token)){ app.innerHTML = '<div class="card">This code is not complete. Scan the sticker again, or call the shop.</div>'; return; }
+    const { data: u } = await sb.rpc('qr_unit_info', { p_token: token });
+    if(!u){ app.innerHTML = '<div class="card">This sticker is not active any more. Please call the shop.</div>'; return; }
+    app.innerHTML = `<h1>${esc(u.type === 'trailer' ? 'Trailer' : 'Unit')} ${esc(u.unit)}</h1><p class="meta">Report a problem to ${esc(u.shop)}.${u.phone ? ` For an emergency, call <a class="tel" href="tel:${esc(u.phone)}">${esc(u.phone)}</a>.` : ''}</p>
+      <div class="card"><b>What is wrong?</b><p class="meta">Choose everything that applies.</p>
+        <div class="items">${ITEMS.map(([k, l]) => `<label class="item"><input type="checkbox" value="${k}"> ${l}</label>`).join('')}</div>
+        <label class="f" for="note">What do you see? (optional)</label><textarea id="note" maxlength="1000" placeholder="e.g. Left rear marker light out"></textarea>
+        <label class="f" for="photos">Photos (up to 4, optional)</label><input id="photos" type="file" accept="image/*" multiple capture="environment">
+        <label class="f" for="name">Your name (optional)</label><input id="name" type="text" maxlength="120" autocomplete="name">
+        <label class="f" for="phone">Your phone, so the shop can call you</label><input id="phone" type="tel" maxlength="40" autocomplete="tel">
+        <label class="urgent"><input type="checkbox" id="urgent"> It is not safe to drive (urgent)</label>
+        <div class="err" id="err" role="alert"></div>
+        <button class="go" id="send" type="button">Send to the shop</button></div>`;
+    app.querySelectorAll('.item input').forEach(i => i.onchange = () => i.closest('.item').classList.toggle('on', i.checked));
+    document.getElementById('send').onclick = () => send(u);
+  }
+  async function send(u){
+    const err = document.getElementById('err'), btn = document.getElementById('send'); err.textContent = '';
+    const items = [...app.querySelectorAll('.item input:checked')].map(i => i.value);
+    if(!items.length){ err.textContent = 'Choose what is wrong.'; return; }
+    const files = [...(document.getElementById('photos').files || [])];
+    if(files.length > 4){ err.textContent = 'Choose up to 4 photos.'; return; }
+    btn.disabled = true; const paths = [], folder = u.org_id + '/public/' + rid();
+    for(let i = 0; i < files.length; i++){
+      btn.textContent = 'Sending photo ' + (i + 1) + ' of ' + files.length + '…';
+      let f = files[i]; try { f = await Promise.race([shrink(f), new Promise(r => setTimeout(() => r(files[i]), 8000))]); } catch(_){}
+      const path = folder + '/' + Date.now() + '-' + i + '.jpg';
+      const { error } = await sb.storage.from('request-photos').upload(path, f, { contentType: f.type || 'image/jpeg', upsert: false });
+      if(error){ err.textContent = 'Photo ' + (i + 1) + ' could not be sent. Remove it or try again.'; btn.disabled = false; btn.textContent = 'Send to the shop'; return; }
+      paths.push(path);
+    }
+    btn.textContent = 'Sending…';
+    const { error } = await sb.rpc('qr_report', { p_token: token, p_items: items, p_note: document.getElementById('note').value.trim() || null,
+      p_name: document.getElementById('name').value.trim() || null, p_phone: document.getElementById('phone').value.trim() || null,
+      p_urgent: document.getElementById('urgent').checked, p_photos: paths });
+    if(error){ err.textContent = error.message || 'It could not be sent. Please call the shop.'; btn.disabled = false; btn.textContent = 'Send to the shop'; return; }
+    app.innerHTML = `<div class="card done"><b>Sent. Thank you.</b><span class="meta">${esc(u.shop)} has your report for ${esc(u.unit)}.${u.phone ? ` If it is urgent, call <a class="tel" href="tel:${esc(u.phone)}">${esc(u.phone)}</a>.` : ''}</span></div>`;
+  }
+  start();
+})();
+</script>
+</body>
+</html>

@@ -66,7 +66,8 @@ function renderAnalyticsV2(){
     ${anByLocationHtml(d.by_location)}
     <div class="an-tiles">
       ${tile('Revenue billed', anMoney0(s.revenue), relayFmt(s.invoices === 1 ? '{n} invoice' : '{n} invoices', { n: s.invoices }), '', delta('revenue', false))}
-      ${tile('Collected', anMoney0(s.collected), 'payments received in this period', '', delta('collected', false))}
+      ${tile('Collected', anMoney0(s.collected), 'payments received, less refunds', '', delta('collected', false))}
+      ${Number(s.written_off) > 0 ? tile('Written off', anMoney0(s.written_off), 'not collected', '', '') : ''}
       ${tile('Average work order', anMoney(s.avg_ro), '', '', delta('avg_ro', false))}
       ${tile('Gross margin', anMoney0(s.gross_margin), marginPct == null ? 'after parts cost' : relayFmt('{p}% after {m} parts cost', { p: marginPct, m: anMoney0(s.parts_cost) }), '', delta('gross_margin', false))}
       ${tile('Jobs completed', s.jobs_completed, relayFmt('{n} opened', { n: s.jobs_opened }), '', delta('jobs_completed', false))}

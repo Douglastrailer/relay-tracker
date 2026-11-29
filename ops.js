@@ -6,7 +6,7 @@
 
 const opsMoney = n => '$' + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits:2, maximumFractionDigits:2 });
 const opsH = h => (Math.round(Number(h || 0) * 10) / 10).toLocaleString() + ' h';
-const PAY_METHODS = { cash:'Cash', check:'Check', card:'Card', ach:'ACH / bank transfer', other:'Other' };
+const PAY_METHODS = { cash:'Cash', check:'Check', zelle:'Zelle', ach:'ACH / bank transfer', money_code:'Money code (Comdata/EFS)', card:'Card (taken outside Relay)', other:'Other', credit:'Customer credit' };
 const canBill = () => typeof can !== 'function' || can('billing');
 
 // ================= Customer profile =================
@@ -31,7 +31,7 @@ async function openCustomerProfile(customerId){
   ]);
   const docs = dRes.data || [];
   const docIds = docs.filter(d => d.kind === 'invoice').map(d => d.id);
-  const payRes = billing && docIds.length ? await sb.from('payments').select('id, invoice_id, amount, method, reference, paid_on, note').in('invoice_id', docIds).order('paid_on', { ascending:false }).limit(100) : { data:[] };
+  const payRes = billing && docIds.length ? await sb.from('payments').select('id, invoice_id, amount, method, kind, reference, paid_on, note').in('invoice_id', docIds).order('paid_on', { ascending:false }).limit(100) : { data:[] };
   const s = sRes.data || {};
   const open = jobs.filter(j => !isClosedStatus(j.status)), past = jobs.filter(j => isClosedStatus(j.status));
   const roOf = id => (jobs.find(j => j.id === id) || {}).ro_number || '';
@@ -52,7 +52,7 @@ async function openCustomerProfile(customerId){
     <div class="wo-summary cp-tiles">
       ${tile('Open work orders', s.open_work_orders ?? open.length)}
       ${tile('Units', s.units ?? (uRes.data || []).length)}
-      ${billing ? tile('Spent this year', opsMoney(s.year_spend)) + tile('Lifetime', opsMoney(s.lifetime_spend)) + tile('Balance owed', `<span class="${Number(s.balance) > 0 ? 'neg' : ''}">${opsMoney(s.balance)}</span>`) : ''}
+      ${billing ? tile('Spent this year', opsMoney(s.year_spend)) + tile('Lifetime', opsMoney(s.lifetime_spend)) + tile('Balance owed', `<span class="${Number(s.balance) > 0 ? 'neg' : ''}">${opsMoney(s.balance)}</span>`) + (Number(s.credit) > 0.004 ? tile('Customer credit', `<span class="pos">${opsMoney(s.credit)}</span>`) : '') : ''}
       ${tile('Last visit', s.last_visit ? fmtDate(s.last_visit) : '—')}
     </div>
     <div class="ro-grid">
@@ -65,7 +65,7 @@ async function openCustomerProfile(customerId){
     ${billing ? `<section class="ro-sec"><h4>Estimates &amp; invoices</h4>${docs.length ? docs.map(d => { const bal = d.kind === 'invoice' ? Number(d.total) - Number(d.amount_paid || 0) : 0;
         return `<div class="ro-inv"><button type="button" class="text-btn cp-doc" data-doc="${d.id}">${d.kind === 'estimate' ? 'Estimate' : 'Invoice'} ${esc(docNo(d))}</button><span class="meta">${esc(roOf(d.job_id))} · ${fmtDate(d.created_at)}</span>
           <span class="rec-tag">${esc(d.kind === 'invoice' && d.status !== 'paid' && Number(d.amount_paid) > 0 ? 'partly paid' : String(d.status).replace(/_/g, ' '))}</span><b>${opsMoney(d.total)}</b>${bal > 0.005 && d.status !== 'draft' ? `<span class="neg">${opsMoney(bal)} due</span>` : ''}</div>`; }).join('') : '<p class="meta">None yet.</p>'}</section>
-      <section class="ro-sec"><h4>Payments</h4>${(payRes.data || []).length ? (payRes.data || []).map(p => `<div class="ro-inv"><span>${fmtDate(p.paid_on)}</span><span>${esc(PAY_METHODS[p.method] || p.method)}${p.reference ? ' ' + esc(p.reference) : ''}</span><span class="meta">Invoice ${esc(docNo(docs.find(d => d.id === p.invoice_id) || { id: p.invoice_id }))}${p.note ? ' · ' + esc(p.note) : ''}</span><b class="pos">${opsMoney(p.amount)}</b></div>`).join('') : '<p class="meta">No payments yet.</p>'}</section>` : ''}
+      <section class="ro-sec"><h4>Payments</h4>${(payRes.data || []).length ? (payRes.data || []).map(p => `<div class="ro-inv"><span>${fmtDate(p.paid_on)}</span><span>${p.kind && p.kind !== 'payment' && typeof PAY_KIND !== 'undefined' ? '<b>' + esc(PAY_KIND[p.kind]) + '</b> ' : ''}${esc(PAY_METHODS[p.method] || p.method)}${p.reference ? ' ' + esc(p.reference) : ''}</span><span class="meta">Invoice ${esc(docNo(docs.find(d => d.id === p.invoice_id) || { id: p.invoice_id }))}${p.note ? ' · ' + esc(p.note) : ''}</span><b class="${p.kind === 'refund' ? 'neg' : p.kind === 'write_off' ? '' : 'pos'}">${p.kind === 'refund' ? '−' : ''}${opsMoney(p.amount)}</b></div>`).join('') : '<p class="meta">No payments yet.</p>'}</section>` : ''}
     <section class="ro-sec"><h4>Notes</h4><p>${c.notes ? esc(c.notes) : '<span class="meta">No notes. Add them with Edit customer.</span>'}</p></section>
     <section class="ro-sec"><h4>Customer updates sent</h4>${(msgRes.data || []).length ? `<div class="comm-list">${(msgRes.data || []).map(m => `<div class="comm-row st-${esc(m.status)}"><div class="comm-main"><b>${esc((typeof EVENT_LABEL !== 'undefined' && EVENT_LABEL[m.event]) || m.event)}</b> <span class="meta">· ${esc(roOf(m.job_id))}</span></div><div class="comm-side"><span class="comm-status">${esc(m.status)}</span><span class="meta">${fmtDateTime(m.created_at)}</span></div></div>`).join('')}</div>` : '<p class="meta">None yet.</p>'}</section>`;
   renderContacts(c, contacts);
@@ -124,45 +124,7 @@ function closeCustomerProfile(){
 }
 
 // ================= Payments (invoice editor) =================
-async function loadInvoicePayments(doc){
-  const box = document.getElementById('estPayments');
-  if(!box || doc.kind !== 'invoice' || doc.status === 'draft' || !canBill()) return;
-  const { data } = await sb.from('payments').select('id, amount, method, reference, paid_on, note').eq('invoice_id', doc.id).order('paid_on');
-  const pays = data || [];
-  const paid = pays.reduce((s, p) => s + Number(p.amount), 0);
-  const bal = Math.max(0, Math.round((Number(doc.total || 0) - paid) * 100) / 100);
-  box.innerHTML = `<section class="ro-sec"><h4>Payments</h4>
-    <div class="pay-sum"><span>Total <b>${opsMoney(doc.total)}</b></span><span>Paid <b class="pos">${opsMoney(paid)}</b></span><span>Balance <b class="${bal > 0 ? 'neg' : 'pos'}">${opsMoney(bal)}</b></span></div>
-    ${pays.map(p => `<div class="ro-inv"><span>${fmtDate(p.paid_on)}</span><span>${esc(PAY_METHODS[p.method] || p.method)}${p.reference ? ' ' + esc(p.reference) : ''}</span><span class="meta">${esc(p.note || '')}</span><b>${opsMoney(p.amount)}</b><button type="button" class="text-btn danger" data-pdel="${p.id}">Delete</button></div>`).join('')}
-    ${bal > 0 ? `<div class="pay-form">
-      <div class="field"><label>Amount</label><input type="number" id="payAmt" min="0.01" step="0.01" value="${bal.toFixed(2)}"></div>
-      <div class="field"><label>Method</label><select id="payMethod">${Object.entries(PAY_METHODS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
-      <div class="field"><label>Check # / reference</label><input id="payRef" maxlength="80"></div>
-      <div class="field"><label>Date</label><input type="date" id="payDate" value="${new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10)}"></div>
-      <button type="button" id="payAdd">Record payment</button></div><p class="form-error" id="payErr"></p>` : '<p class="meta">Paid in full.</p>'}
-  </section>`;
-  const add = document.getElementById('payAdd');
-  if(add) add.onclick = async () => {
-    const amount = parseFloat(document.getElementById('payAmt').value);
-    const err = document.getElementById('payErr');
-    if(!(amount > 0)){ err.textContent = 'Enter an amount above 0.'; return; }
-    if(amount > bal + 0.005){ err.textContent = `That is more than the balance of ${opsMoney(bal)}.`; return; }
-    add.disabled = true;
-    const { error } = await sb.from('payments').insert([{ invoice_id: doc.id, amount, method: document.getElementById('payMethod').value,
-      reference: document.getElementById('payRef').value.trim() || null, paid_on: document.getElementById('payDate').value || null }]);
-    add.disabled = false;
-    if(error){ err.textContent = error.message; return; }
-    recordsToast(amount >= bal - 0.005 ? 'Paid in full' : 'Payment recorded');
-    if(typeof notifyKick === 'function') notifyKick();
-    openEstimateEditor(doc.id);
-  };
-  box.querySelectorAll('[data-pdel]').forEach(b => b.onclick = async () => {
-    if(!(await relayConfirm({ message: 'Delete this payment? The invoice balance goes back up.' }))) return;
-    const { error } = await sb.from('payments').delete().eq('id', Number(b.dataset.pdel));
-    if(error){ relayFail(error.message); return; }
-    openEstimateEditor(doc.id);
-  });
-}
+// loadInvoicePayments (the Payments box of an invoice) is in pay.js (v2 feature 2).
 
 // ================= Clock in / out (mechanic) =================
 let clockTimer = null;

@@ -269,6 +269,7 @@ function openShopPanel(org){
       ${aiBlocks && !archived ? '<p class="as-p-help">Turn off the AI phone line before archiving (AI phone lines screen).</p>' : ''}
     </section>`;
   if(typeof openFormSheet === 'function') openFormSheet('Shop', [body]);
+  if(!archived && typeof wo2AdminSection === 'function') wo2AdminSection(body, org);   // Work orders 2.0 switch (wo2.js)
   const on = (id, fn) => { const b = body.querySelector('#' + id); if(b) b.onclick = fn; };
   const after = () => { if(typeof closeFormSheet === 'function') closeFormSheet(); };
   on('asOpenBilling', () => { after(); const tab = document.querySelector('#adminView .dash-tab[data-target="admin-subs"]'); if(tab) tab.click(); setTimeout(() => openBillingPanel(org), 350); });

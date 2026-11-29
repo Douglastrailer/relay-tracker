@@ -70,6 +70,7 @@ function serviceDueHtml(u, lastJob){
 
 function renderUnitHistory(){
   const { u, sum, jobs, insps, docs, photos, customer } = unitHistCurrent;
+  setTimeout(() => { if(typeof fcUnitBox === 'function') fcUnitBox(u); }, 0);   // schedules, documents, QR sticker (v2 features 8, 13: fleetcare.js)
   const isShop = session.role === 'shop' || session.role === 'admin';
   const open = jobs.find(j => !isClosedStatus(j.status));
   const done = jobs.filter(j => j.completed_at && DONE_STATUSES.includes(j.status)).sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at));

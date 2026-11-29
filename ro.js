@@ -11,7 +11,9 @@ const UNIT_TYPE_LABELS = { truck:'Truck', trailer:'Trailer', other:'Other' };
 let recordsCustomers = [];
 let recordsUnits = [];
 
-function fmtDate(d){ return d ? new Date(d).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' }) : ''; }
+// A plain date (YYYY-MM-DD, e.g. an invoice or due date) is that day where the shop is, not midnight UTC (which in the
+// US would show the day before).
+function fmtDate(d){ if(!d) return ''; const plain = typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d); return new Date(plain ? d + 'T12:00:00' : d).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' }); }
 function fmtDateTime(d){ return d ? new Date(d).toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }) : ''; }
 function nullIfBlank(v){ v = (v == null ? '' : String(v)).trim(); return v === '' ? null : v; }
 function intOrNull(v){ v = nullIfBlank(v); if(v === null) return null; const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; }
@@ -392,6 +394,7 @@ async function openRepairOrder(jobId){
           <p>${job.diagnosis ? esc(job.diagnosis) : '<span class="meta">No diagnosis yet.</span>'}</p>
           ${job.fault_codes ? `<p class="meta">Fault codes: ${esc(job.fault_codes)}</p>` : ''}`}
       </section>
+      <section class="ro-sec" id="roStory"></section>
       <section class="ro-sec" id="roRecommended"></section>
     </div>
 
@@ -423,13 +426,16 @@ async function openRepairOrder(jobId){
   if(typeof loadWoSummary === 'function') loadWoSummary(job, { billing });
   if(isShop && typeof renderWoSide === 'function') renderWoSide(job);
   wireWoActions(job, { isShop, billing });
+  if(typeof wo2DecorateOrder === 'function') wo2DecorateOrder(job, { isShop, billing });   // Work orders 2.0 (wo2.js)
   if(typeof loadWoBay === 'function') loadWoBay(job);
+  if(isShop && typeof rrWarn === 'function') rrWarn(job);   // the same unit back within 90 days, or under warranty (v2 feature 6, shopkit.js)
   if(typeof loadWoTechs === 'function') loadWoTechs(job);
   if(typeof loadWoLocation === 'function') loadWoLocation(job);
 
   wireCommentToggles(body);
   wireAttachmentToggles(body);
   if(typeof loadRoInspections === 'function') loadRoInspections(job, { canWork: canEditDiagnosis, isShop });
+  if(typeof renderStoryCard === 'function') renderStoryCard(document.getElementById('roStory'), job, {});   // v2 feature 12
   if(typeof loadRoEstimates === 'function') loadRoEstimates(job, { isShop: isShop && (typeof can !== 'function' || can('billing')) });
   if(typeof loadRoTime === 'function') loadRoTime(job, { canWork: canEditDiagnosis });
   if(typeof loadRoWarranty === 'function') loadRoWarranty(job, { isShop });
@@ -562,7 +568,7 @@ function wireWoActions(job, opts){
   on('woActPrint', () => { if(typeof printWorkOrder === 'function') printWorkOrder(job.id); });
   on('woActDelete', async () => {
     const m = document.querySelector('.wo-more'); if(m) m.open = false;
-    if(!(await relayConfirm({ title: 'Delete work order', message: `Delete ${job.ro_number || 'this work order'}? Its notes, photos, time and parts records are deleted with it. Its estimates and invoices are kept. This cannot be undone.`, confirmText: 'Delete', danger: true }))) return;
+    if(!(await relayConfirm({ title: 'Delete work order', message: `Delete ${job.ro_number || 'this work order'}? Its notes, photos, time and parts records go with it. Its estimates and invoices are kept. It goes to the Trash for 90 days, where you can put it back.`, confirmText: 'Delete', danger: true }))) return;
     const { error } = await sb.from('jobs').delete().eq('id', job.id);
     if(error){ relayFail(error, 'Could not delete'); return; }
     closeRepairOrder(); if(typeof refreshCurrentView === 'function') refreshCurrentView();

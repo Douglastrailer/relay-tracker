@@ -14,9 +14,9 @@ async function deleteDocument(id, info){
   const label = (est ? 'estimate ' : 'invoice ') + (d.doc_number || '#' + d.id);
   const paid = Number(d.amount_paid || 0);
   const money = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  let msg = `Delete ${label}? This cannot be undone.`;
-  if(!est && paid > 0) msg = `Delete ${label}? It has ${money(paid)} in recorded payments. Those payment records are deleted with it, and your reports will no longer count them. This cannot be undone.`;
-  else if(d.status && d.status !== 'draft') msg = `Delete ${label}? The customer may already have a copy, and ${est ? 'their approval link' : 'their link'} will stop working. This cannot be undone.`;
+  let msg = `Delete ${label}? It goes to the Trash for 90 days, where you can put it back.`;
+  if(!est && paid > 0) msg = `Delete ${label}? It has ${money(paid)} in recorded payments. Those payment records go with it, and your reports will no longer count them. It goes to the Trash for 90 days, where you can put it back.`;
+  else if(d.status && d.status !== 'draft') msg = `Delete ${label}? The customer may already have a copy, and ${est ? 'their approval link' : 'their link'} will stop working. It goes to the Trash for 90 days, where you can put it back.`;
   if(!(await relayConfirm({ title: 'Delete ' + (est ? 'estimate' : 'invoice'), message: msg, confirmText: 'Delete', danger: true }))) return false;
   const { data, error } = await sb.rpc('delete_document', { p_id: id });
   if(error){

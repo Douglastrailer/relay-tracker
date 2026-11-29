@@ -52,7 +52,8 @@ const HDR_NEW = [
   ['Work order', 'shop-jobs', 'createJobBtn'],
   ['Estimate or invoice', 'shop-invoices', 'docNewBtn'],
   ['Customer', 'shop-customers', 'addCustomerBtn'],
-  ['Unit (truck or trailer)', 'shop-units', 'addUnitBtn']];
+  ['Unit (truck or trailer)', 'shop-units', 'addUnitBtn'],
+  ['Receive parts (scan a vendor invoice)', 'shop-inventory', 'invScan']];   // v2 feature 7: easy to find
 function renderNew(panel){
   panel.innerHTML = '<div class="hdr-head">Create new</div>' + HDR_NEW.filter(([, , btn]) => document.getElementById(btn)).map(([label, target, btn]) => `<button type="button" class="hdr-row hdr-new" data-np="${target}" data-nb="${btn}">${HDR_ICONS.plus}<b>${esc(label)}</b></button>`).join('');
   panel.querySelectorAll('[data-nb]').forEach(b => b.onclick = () => {
@@ -70,8 +71,8 @@ async function loadMessages(){
 async function refreshMsgBadge(){
   const b = document.getElementById('hdrMsgCount'); if(!b || !session) return;
   let seen = 0; try { seen = Number(localStorage.getItem(hdrKey('msgseen')) || 0); } catch(_){}
-  const list = await loadMessages();
-  const n = list.filter(m => new Date(m.created_at).getTime() > seen).length;
+  const [list, customers] = await Promise.all([loadMessages(), typeof ibRefreshCount === 'function' ? ibRefreshCount() : 0]);   // v2 feature 11: customers' unread replies count too
+  const n = list.filter(m => new Date(m.created_at).getTime() > seen).length + Number(customers || 0);
   b.textContent = n > 9 ? '9+' : String(n); b.classList.toggle('hidden', n === 0);
   const btn = document.getElementById('hdrBtn-msg'); if(btn) btn.setAttribute('aria-label', n ? relayFmt('Messages, {n} new', { n }) : relayFmt('Messages'));
 }
@@ -81,12 +82,17 @@ async function renderMessages(panel){
   let seen = 0; try { seen = Number(localStorage.getItem(hdrKey('msgseen')) || 0); } catch(_){}
   try { localStorage.setItem(hdrKey('msgseen'), String(Date.now())); } catch(_){}
   refreshMsgBadge();
-  if(!list.length){ panel.innerHTML = '<div class="hdr-head">Messages</div><div class="hdr-empty">No messages yet. Messages on work orders show here.</div>'; return; }
+  // v2 feature 11: customers' email replies are in Messages; the list below is work order messages
+  const cust = typeof IB !== 'undefined' && typeof ibCan === 'function' && ibCan()
+    ? `<button type="button" class="hdr-row hdr-msg hdr-inbox${IB.unread ? ' is-new' : ''}" id="hdrOpenInbox"><span class="hdr-kind">Customers</span><b>${IB.unread ? relayFmt(IB.unread === 1 ? '{n} unread customer message' : '{n} unread customer messages', { n: IB.unread }) : 'Customer messages'}</b><span class="hdr-msg-body">Open Messages</span></button>` : '';
+  const wire = () => { const o = document.getElementById('hdrOpenInbox'); if(o) o.onclick = () => { closeHdr(); if(typeof ibGoTo === 'function') ibGoTo(); }; };
+  if(!list.length){ panel.innerHTML = '<div class="hdr-head">Messages</div>' + cust + '<div class="hdr-empty">No work order messages yet.</div>'; wire(); return; }
   const ago = ts => { const m = Math.round((Date.now() - new Date(ts).getTime()) / 60000); return m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' d'; };
-  panel.innerHTML = '<div class="hdr-head">Messages</div>' + list.map(m => `<button type="button" class="hdr-row hdr-msg${new Date(m.created_at).getTime() > seen ? ' is-new' : ''}" data-mj="${m.job_id}">
+  panel.innerHTML = '<div class="hdr-head">Messages</div>' + cust + list.map(m => `<button type="button" class="hdr-row hdr-msg${new Date(m.created_at).getTime() > seen ? ' is-new' : ''}" data-mj="${m.job_id}">
       <span class="hdr-kind">${esc((m.jobs && m.jobs.ro_number) || 'Work order')} · ${esc(ago(m.created_at))}</span>
       <b>${esc((m.profiles && m.profiles.name) || 'Someone')}</b><span class="hdr-msg-body">${esc(m.body.length > 110 ? m.body.slice(0, 108) + '…' : m.body)}</span></button>`).join('');
   panel.querySelectorAll('[data-mj]').forEach(b => b.onclick = () => { closeHdr(); openRepairOrder(Number(b.dataset.mj)); });
+  wire();
 }
 
 // ---- panels ----

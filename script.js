@@ -250,6 +250,7 @@ function showCompleteToast(job){
     durText = mins < 60 ? `${mins} min` : `${(mins/60).toFixed(1)} hrs`;
   }
   sub.textContent = job ? `${job.customer} — ${job.vehicle}` + (durText ? ` · ${durText}` : '') : '';
+  if(typeof relayWo2 !== 'undefined' && relayWo2.on && relayWo2.autoInvoice) sub.textContent += ' · ' + (typeof relayFmt === 'function' ? relayFmt('The office has been told. A draft invoice is ready for them.') : 'The office has been told. A draft invoice is ready for them.');
   el.classList.remove('hidden');
   clearTimeout(showCompleteToast._t);
   showCompleteToast._t = setTimeout(()=> el.classList.add('hidden'), 4500);
@@ -917,15 +918,18 @@ const tabLogin = document.getElementById('tabLogin'), tabSignup = document.getEl
 const loginForm = document.getElementById('loginForm'), signupForm = document.getElementById('signupForm');
 const completeProfileForm = document.getElementById('completeProfileForm');
 const authError = document.getElementById('authError');
+const checkEmailPanel = document.getElementById('checkEmailPanel');
 
 function showAuthForm(which){
-  [loginForm, signupForm, completeProfileForm].forEach(f=>f.classList.add('hidden'));
+  [loginForm, signupForm, completeProfileForm, checkEmailPanel].forEach(f=>{ if(f) f.classList.add('hidden'); });
   tabLogin.classList.remove('active'); tabSignup.classList.remove('active');
   authError.textContent = '';
+  if(which !== 'check') ceStopWait();
   if(which === 'login'){ loginForm.classList.remove('hidden'); tabLogin.classList.add('active'); }
   if(which === 'signup'){ signupForm.classList.remove('hidden'); tabSignup.classList.add('active'); }
   if(which === 'complete'){ completeProfileForm.classList.remove('hidden'); }
-  const T = { login:['Welcome back', 'Sign in to your shop, your road calls or your fleet.'], signup:['Set up your company', 'Create your account — it takes a few minutes. Mechanics and fleets join with your shop\'s code.'], complete:['Finish setting up', 'A few details and you\'re in.'] }[which];
+  if(which === 'check' && checkEmailPanel){ checkEmailPanel.classList.remove('hidden'); }
+  const T = { login:['Welcome back', 'Sign in to your shop, your road calls or your fleet.'], signup:['Set up your company', 'Create your account — it takes a few minutes. Mechanics and fleets join with your shop\'s code.'], complete:['Finish setting up', 'A few details and you\'re in.'], check:['Check your email', 'One last step: confirm your email address.'] }[which];
   const tt = document.getElementById('authTitle'), ts = document.getElementById('authSub');
   if(T && tt){ tt.textContent = T[0]; if(ts) ts.textContent = T[1]; }
 }
@@ -1008,20 +1012,119 @@ document.getElementById('signupSubmit').onclick = async (e)=>{
   if(pass.length < 8){ authError.textContent = 'Password must be at least 8 characters.'; btn.disabled=false; return; }
   if(!sb){ authError.textContent = 'Not connected to the database yet — reload and try again.'; btn.disabled=false; return; }
 
-  const { data, error } = await sb.auth.signUp({ email, password: pass });
+  // The sign-up details travel with the account (never the password), so the account can be finished
+  // automatically when the person clicks the link in the confirmation email, on any phone or computer.
+  const { data, error } = await sb.auth.signUp({ email, password: pass, options: {
+    emailRedirectTo: location.origin,
+    data: { relay_signup: signupDetailsForAccount({ role, name, phone, shopName, inviteCode, company }) } } });
   if(error){ authError.textContent = error.message; btn.disabled=false; return; }
 
   if(data.session && data.user){
+    // "Confirm email" is OFF: signed in straight away, as before
     const made = await createSignupProfile(data.user, { role, name, email, phone, shopName, inviteCode, company });
     if(made.error){ authError.textContent = made.error; btn.disabled=false; return; }
     onAuthed(data.session.user.id);
   } else {
-    authError.textContent = '';
-    relayNotice('Account created! Check your email to confirm it, then log in.', { kind: 'info' });
-    showAuthForm('login');
+    // "Confirm email" is ON: nothing is lost, the person just has to click the link
+    showCheckEmail(email, 'signup');
   }
   btn.disabled = false;
 };
+
+// ---------- "Check your email" (v2 feature 9) ----------
+// Only what is needed to finish the account; trimmed and capped so the account record stays small.
+function signupDetailsForAccount(f){
+  const t = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+  const role = ['shop', 'mechanic', 'fleet'].includes(f.role) ? f.role : 'shop';
+  return { role, name: t(f.name, 120), phone: t(f.phone, 40), shopName: role === 'shop' ? t(f.shopName, 160) : '',
+    inviteCode: role === 'mechanic' ? t(f.inviteCode, 40) : '', company: role === 'fleet' ? t(f.company, 160) : '' };
+}
+const CE_WAIT = 60;   // seconds between "send again" (Supabase also limits how often)
+let ceEmail = '', ceFrom = 'signup', ceTimer = null;
+function ceStopWait(){ if(ceTimer){ clearInterval(ceTimer); ceTimer = null; } }
+function ceStartWait(){
+  ceStopWait();
+  const b = document.getElementById('ceResend'); let left = CE_WAIT;
+  const draw = () => { b.disabled = left > 0; b.textContent = left > 0 ? relayFmt('Send again in {n} s', { n: left }) : 'Send the email again'; };
+  draw();
+  ceTimer = setInterval(() => { left--; draw(); if(left <= 0) ceStopWait(); }, 1000);
+}
+// why = 'signup' (the email was just sent) or 'login' (they tried to log in before confirming)
+function showCheckEmail(email, why){
+  ceEmail = email; ceFrom = why === 'login' ? 'login' : 'signup';
+  showPublicView('signin'); showAuthForm('check');
+  const lead = document.getElementById('ceLead'), help = document.getElementById('ceHelp');
+  lead.textContent = '';
+  const strong = document.createElement('strong'); strong.id = 'ceAddress'; strong.textContent = email;
+  if(ceFrom === 'signup'){
+    lead.append('We sent a link to ', strong, '. Click it to confirm your email and your account is ready.');
+    help.textContent = 'You can open it on this device or any other. It can take a minute, so check your spam folder too. If you already have a Relay account with this email, log in instead.';
+  } else {
+    lead.append('Your email ', strong, ' is not confirmed yet. Click the link we sent when you created your account.');
+    help.textContent = 'Can\'t find it? Check your spam folder, or send it again below.';
+  }
+  document.getElementById('ceNote').textContent = '';
+  document.getElementById('ceChange').textContent = ceFrom === 'signup' ? 'Use a different email' : 'Log in with a different email';
+  if(ceFrom === 'signup') ceStartWait();
+  else { ceStopWait(); const b = document.getElementById('ceResend'); b.disabled = false; b.textContent = 'Send the email again'; }
+}
+document.getElementById('ceResend').onclick = async () => {
+  const b = document.getElementById('ceResend'), note = document.getElementById('ceNote');
+  if(b.disabled || !ceEmail || !sb) return;
+  b.disabled = true; note.textContent = 'Sending…';
+  let res;
+  try { res = await sb.auth.resend({ type: 'signup', email: ceEmail, options: { emailRedirectTo: location.origin } }); }
+  catch(err){ res = { error: err }; }
+  const error = res && res.error;
+  if(error){
+    const msg = String(error.message || '');
+    note.textContent = (error.status === 429 || /rate limit|security purposes|seconds/i.test(msg))
+      ? 'Please wait a minute, then try again.' : 'Could not send it: ' + (msg || 'please try again.');
+    ceStartWait(); return;
+  }
+  note.textContent = relayFmt('Sent again to {email}. Check your inbox and spam folder.', { email: ceEmail });
+  ceStartWait();
+};
+document.getElementById('ceChange').onclick = () => {
+  const back = ceFrom === 'login' ? 'login' : 'signup';
+  showAuthForm(back);
+  const f = document.getElementById(back === 'login' ? 'loginEmail' : 'suEmail'); if(f){ f.focus(); f.select && f.select(); }
+};
+document.getElementById('ceToLogin').onclick = () => {
+  showAuthForm('login');
+  const le = document.getElementById('loginEmail'); if(le && !le.value) le.value = ceEmail;
+};
+function isEmailNotConfirmed(error){
+  return !!error && (error.code === 'email_not_confirmed' || /email not confirmed/i.test(String(error.message || '')));
+}
+
+// After the link is clicked the person is signed in with no profile yet. Finish the account from the
+// details kept at sign-up: once per person per page (the sign-in event and the saved session can both
+// arrive, and they share the same attempt), never in a loop. Returns { made } | { error } | {}.
+const signupFinishRuns = {};
+function finishSignupFromAccount(userId){
+  if(!signupFinishRuns[userId]) signupFinishRuns[userId] = (async () => {
+    let user = null;
+    try { const { data } = await sb.auth.getUser(); user = data && data.user; } catch(_){}
+    if(!user || user.id !== userId) return {};
+    // an accountant who confirmed their email on another device: the invitation travels with the account (finance.js)
+    const ai = user.user_metadata && user.user_metadata.relay_accountant_invite;
+    if(ai && typeof accAcceptFromAccount === 'function') return accAcceptFromAccount(ai, user.user_metadata.name);
+    const m = user.user_metadata && user.user_metadata.relay_signup;
+    if(!m || typeof m !== 'object') return {};
+    const f = Object.assign(signupDetailsForAccount(m), { email: user.email || '' });
+    prefillCompleteProfile(f);
+    if(!f.name || !f.phone || (f.role === 'fleet' && !f.company)) return {};   // the form asks for what is missing
+    const made = await createSignupProfile(user, f);
+    return made.error ? { error: made.error } : { made: true };
+  })();
+  return signupFinishRuns[userId];
+}
+function prefillCompleteProfile(f){
+  const set = (id, v) => { const e = document.getElementById(id); if(e && v) e.value = v; };
+  set('cpName', f.name); set('cpPhone', f.phone); set('cpShopName', f.shopName); set('cpInvite', f.inviteCode); set('cpCompany', f.company);
+  const r = document.getElementById('cpRole'); if(r && f.role){ r.value = f.role; updateRoleFields('cp'); }
+}
 
 document.getElementById('loginSubmit').onclick = async (e)=>{
   const btn = e.target; btn.disabled = true;
@@ -1031,6 +1134,7 @@ document.getElementById('loginSubmit').onclick = async (e)=>{
   if(!sb){ authError.textContent = 'Not connected to the database yet — reload and try again.'; btn.disabled=false; return; }
 
   const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
+  if(isEmailNotConfirmed(error)){ btn.disabled = false; showCheckEmail(email, 'login'); return; }   // v2 feature 9
   if(error){ authError.textContent = error.message; btn.disabled=false; return; }
   // Two-step sign-in: if this account uses it, ask for the code before going in.
   if(typeof mfaSignInStep === 'function'){
@@ -1045,27 +1149,40 @@ document.getElementById('loginSubmit').onclick = async (e)=>{
 function showMfaPrompt(factorId, userId){
   const card = document.getElementById('loginCard') || document.querySelector('#authView .auth-card');
   const box = document.getElementById('mfaPrompt') || (() => { const d = document.createElement('div'); d.id = 'mfaPrompt'; card.appendChild(d); return d; })();
+  // the email/password form has no .auth-form class, so it stayed on screen above the code step: hide it by id too
+  const loginForm = document.getElementById('loginForm');
   document.querySelectorAll('#authView .auth-form').forEach(f => f.classList.add('hidden'));
+  if(loginForm) loginForm.classList.add('hidden');
   box.classList.remove('hidden');
-  box.innerHTML = `<h3>One more step</h3><p class="meta">Type the 6-digit number from your authenticator app.</p>
+  // Design 2.0 (switch on): a lock tile above, and the liquid code boxes over the same input (design2.js)
+  const d2 = !!(window.relayDesign && window.relayDesign.on);
+  const lock = d2 ? '<div class="d2-lock" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14v-4a6 6 0 0 1 12 0v4"/><rect x="6.5" y="14" width="19" height="13" rx="3.5"/><path d="M16 19.5v2.5"/></svg></div>' : '';
+  box.innerHTML = `${lock}<h3>One more step</h3><p class="meta">Type the 6-digit number from your authenticator app.</p>
     <div class="field"><label for="mfaLoginCode">Code</label><input id="mfaLoginCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="mono"></div>
-    <p class="auth-error" id="mfaLoginErr"></p>
+    <p class="auth-error" id="mfaLoginErr" role="alert"></p>
     <button class="auth-submit" id="mfaLoginGo">Sign in</button>
     <button type="button" class="text-btn" id="mfaLoginCancel">Cancel</button>`;
-  const input = document.getElementById('mfaLoginCode'); input.focus();
+  const input = document.getElementById('mfaLoginCode');
+  let busy = false;
   const go = async () => {
+    if(busy) return; busy = true;   // the boxes check by themselves when the 6th digit is in; Enter or the button must not check twice
     const b = document.getElementById('mfaLoginGo'); b.disabled = true; b.textContent = 'Checking…';
     const res = await mfaSubmitCode(factorId, input.value);
-    b.disabled = false; b.textContent = 'Sign in';
-    if(res.error){ document.getElementById('mfaLoginErr').textContent = res.error.message; return; }
+    b.disabled = false; b.textContent = 'Sign in'; busy = false;
+    if(res.error){ document.getElementById('mfaLoginErr').textContent = res.error.message; if(codeBoxes) codeBoxes.bad(); return; }
+    document.getElementById('mfaLoginErr').textContent = '';
+    if(codeBoxes){ codeBoxes.joining(); b.classList.add('hidden'); await relayDone(box, 'Verified and secure'); }
     box.classList.add('hidden'); box.innerHTML = '';
     await onAuthed(userId);
   };
+  const codeBoxes = (d2 && typeof relayCodeBoxes === 'function') ? relayCodeBoxes(input, { onComplete: () => go() }) : null;
+  input.focus();
   document.getElementById('mfaLoginGo').onclick = go;
   input.addEventListener('keydown', e => { if(e.key === 'Enter') go(); });
   document.getElementById('mfaLoginCancel').onclick = async () => {
     await sb.auth.signOut(); box.classList.add('hidden'); box.innerHTML = '';
     document.querySelectorAll('#authView .auth-form').forEach(f => f.classList.remove('hidden'));
+    if(loginForm) loginForm.classList.remove('hidden');
   };
 }
 
@@ -1154,11 +1271,19 @@ const relayScriptsReady = new Promise(res => {
 });
 async function onAuthed(userId){
   await relayScriptsReady;
-  const profile = await fetchMyProfile(userId);
+  let profile = await fetchMyProfile(userId);
+  if(typeof accBeforeProfile === 'function') profile = await accBeforeProfile(userId, profile);   // an accountant invitation waiting (finance.js, v2 feature 10c)
   if(!profile){
-    showPublicView('signin');
-    showAuthForm('complete');
-    return;
+    // signed in but no profile yet: usually just after clicking the confirmation link (v2 feature 9)
+    const fin = await finishSignupFromAccount(userId);
+    if(fin.made) profile = await fetchMyProfile(userId);
+    if(!profile){
+      if(appEntered) return;   // a second, parallel sign-in call already finished and entered
+      showPublicView('signin');
+      showAuthForm('complete');
+      if(fin.error) authError.textContent = fin.error;
+      return;
+    }
   }
   let orgName = null, orgStatus = 'approved';
   if(profile.org_id){
@@ -1168,6 +1293,7 @@ async function onAuthed(userId){
   }
   session = { id:profile.id, name:profile.name, role:profile.role, staffRole:profile.staff_role || (profile.role === 'shop' ? 'owner' : profile.role === 'fleet' ? 'fleet_manager' : null), company:profile.company, orgId:profile.org_id, orgName, orgStatus };
   session.locationId = profile.location_id || null;
+  if(profile.role === 'accountant' && typeof accPrepareSession === 'function') await accPrepareSession();   // the shop they work on (their login has none)
   if(typeof initHelpExtras === 'function') setTimeout(initHelpExtras, 0);
   if(typeof initHeaderTools === 'function') setTimeout(initHeaderTools, 0);
   if(typeof applyStartupLocation === 'function') applyStartupLocation();   // the right location from the very first request
@@ -1176,7 +1302,7 @@ async function onAuthed(userId){
     showInactiveScreen();
     return;
   }
-  if(orgStatus !== 'approved'){
+  if(orgStatus !== 'approved' && profile.role !== 'accountant'){
     showPendingScreen(orgStatus);
     return;
   }
@@ -1464,7 +1590,6 @@ function enterApp(){
   appEntered = true;
   if(typeof relayLangInit === 'function') relayLangInit();   // language picker for shop staff and mechanics
   if(typeof initExportUI === 'function') initExportUI();
-  if(typeof renderRemovedBox === 'function') renderRemovedBox();
   if(typeof renderOverdueBox === 'function') renderOverdueBox();
   if(typeof initFeedbackUI === 'function') initFeedbackUI();
   if(typeof renderMfaBox === 'function') renderMfaBox();
@@ -1475,14 +1600,14 @@ function enterApp(){
   document.getElementById('whoBox').classList.remove('hidden');
   document.getElementById('whoName').textContent = session.name;
   document.getElementById('whoRole').textContent =
-    session.role === 'admin' ? 'Admin' :
+    session.role === 'admin' ? 'Admin' : session.role === 'accountant' ? 'Accountant' :
     session.role === 'shop' ? ({ owner:'Shop owner', manager:'Manager', dispatcher:'Dispatcher', advisor:'Service advisor' })[session.staffRole] || 'Shop owner' :
     session.role === 'fleet' ? (session.staffRole === 'fleet_user' ? 'Fleet user' : 'Fleet manager') : 'Mechanic';
   document.getElementById('whoOrg').textContent = session.orgName || '';
   document.getElementById('editCompanyBtn').classList.toggle('hidden', session.role !== 'shop');
 
   document.body.classList.add('in-app');
-  if(session.role === 'shop' || session.role === 'admin' || session.role === 'fleet'){   // fleet portal uses the same left menu
+  if(session.role === 'shop' || session.role === 'admin' || session.role === 'fleet' || session.role === 'accountant'){   // fleet portal uses the same left menu
     document.body.classList.add('has-sidebar');
     document.getElementById('navToggle').classList.remove('hidden');
   }
@@ -1491,12 +1616,14 @@ function enterApp(){
   if(session.role === 'mechanic'){ document.getElementById('mechanicView').classList.remove('hidden'); initMechanicView(); }
   else if(session.role === 'shop'){ document.getElementById('shopView').classList.remove('hidden'); initShopView(); if(typeof checkShopSetupGate === 'function') checkShopSetupGate(); if(typeof maybeStartTour === 'function') maybeStartTour(); }
   else if(session.role === 'admin'){ document.getElementById('adminView').classList.remove('hidden'); initAdminView(); if(typeof watchDemoRequests === 'function') watchDemoRequests(); if(typeof renderDemoRequests === 'function') renderDemoRequests(); }
+  else if(session.role === 'accountant'){ if(typeof accEnter === 'function') accEnter(); }   // Finance and invoices only (finance.js, v2 feature 10c)
   else { document.getElementById('fleetView').classList.remove('hidden'); initFleetView(); }
+  if(typeof wo2Init === 'function') wo2Init();   // Work orders 2.0, for shops Relay switched on (wo2.js)
   // a refresh comes back to the same screen, section and work order (route.js)
   if(typeof restoreRoute === 'function') restoreRoute();
 
 
-  setupRealtimeSync();
+  if(session.role !== 'accountant') setupRealtimeSync();   // the accountant's screens refresh when opened
 
   // Watch for admin deactivating this account WHILE they're using the app —
   // kicks them out immediately instead of waiting for their next reload.
@@ -1871,7 +1998,7 @@ async function sendReviewRequest(invoiceId, email){
 // Any estimate or invoice, not only drafts (shop-tools.js: deleteDocument, migration 0065).
 async function deleteInvoiceDraft(invoiceId){
   if(typeof deleteDocument === 'function'){ const ok = await deleteDocument(invoiceId); if(ok) refreshInvoices(); return ok; }
-  if(!(await relayConfirm({ message: 'Delete this draft? This cannot be undone.' }))) return false;
+  if(!(await relayConfirm({ message: 'Delete this draft? It goes to the Trash for 90 days, where you can put it back.' }))) return false;
   const { error } = await sb.from('invoices').delete().eq('id', invoiceId);
   if(error){ relayFail(error, 'Could not delete'); return false; }
   refreshInvoices(); return true;
@@ -2000,7 +2127,7 @@ function initInvoicesUI(){
 // ================= billing profile UI =================
 async function fetchBillingProfile(){
   const { data, error } = await sb.from('organizations')
-    .select('name, billing_email, billing_phone, billing_address, payment_instructions, logo_path, review_link, default_tax_rate, labor_rate, invoice_terms')
+    .select('name, billing_email, billing_phone, billing_address, payment_instructions, logo_path, review_link, default_tax_rate, labor_rate, invoice_terms, story_on_invoice')
     .eq('id', session.orgId).single();
   if(error){ console.error('fetchBillingProfile', error); return null; }
   return data;
@@ -2020,6 +2147,7 @@ async function populateBillingForm(){
   document.getElementById('billingAddress').value = profile.billing_address || '';
   document.getElementById('billingPaymentInstructions').value = profile.payment_instructions || '';
   { const it = document.getElementById('billingInvoiceTerms'); if(it) it.value = profile.invoice_terms || ''; }
+  { const so = document.getElementById('billingStoryOnInvoice'); if(so) so.checked = profile.story_on_invoice !== false; }   // v2 feature 12: on unless turned off
   document.getElementById('billingReviewLink').value = profile.review_link || '';
   const tr = document.getElementById('billingTaxRate'); if(tr) tr.value = profile.default_tax_rate != null ? Number(profile.default_tax_rate) : '';
   const lr = document.getElementById('billingLaborRate'); if(lr) lr.value = profile.labor_rate != null ? Number(profile.labor_rate) : '';
@@ -2061,6 +2189,7 @@ async function saveBillingProfile(){
     billing_address: document.getElementById('billingAddress').value.trim() || null,
     payment_instructions: document.getElementById('billingPaymentInstructions').value.trim() || null,
     ...(document.getElementById('billingInvoiceTerms') ? { invoice_terms: document.getElementById('billingInvoiceTerms').value.trim() || null } : {}),
+    ...(document.getElementById('billingStoryOnInvoice') ? { story_on_invoice: document.getElementById('billingStoryOnInvoice').checked } : {}),
     review_link: document.getElementById('billingReviewLink').value.trim() || null,
     ...billingRatesUpdate(),
     ...logoPathUpdate,
@@ -3141,7 +3270,7 @@ async function refreshAdminData(){
   list.querySelectorAll('.j-delete').forEach(btn=>{
     btn.onclick = async ()=>{
       const jobId = Number(btn.closest('.job-card').dataset.job);
-      if(!(await relayConfirm({ message: 'Delete this job? Its estimates and invoices are kept. This cannot be undone.', confirmText: 'Delete', danger: true }))) return;
+      if(!(await relayConfirm({ message: 'Delete this job? Its estimates and invoices are kept. It goes to the Trash for 90 days, where you can put it back.', confirmText: 'Delete', danger: true }))) return;
       const { error } = await sb.from('jobs').delete().eq('id', jobId);
       if(error){ relayFail(error, 'Could not delete the job'); return; }
       refreshAdminData();

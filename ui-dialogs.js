@@ -85,6 +85,38 @@ function relayConfirm(opts){
   });
 }
 
+// A question that needs a short typed answer (e.g. the reason for voiding). Resolves the trimmed text, or null on Cancel.
+// opts: { title, message, label, placeholder, confirmText, danger, minLength }
+function relayAsk(opts){
+  opts = opts || {};
+  const text = opts.message || '';
+  if(typeof window !== 'undefined' && window.__relayTestHooks && window.__relayTestHooks.ask){ return Promise.resolve(window.__relayTestHooks.ask(text, opts)); }
+  const min = opts.minLength || 0;
+  return new Promise((resolve) => {
+    const id = 'relayDlg' + (++relayDialogSeq);
+    const wrap = document.createElement('div');
+    wrap.className = 'relay-dlg-backdrop';
+    wrap.innerHTML = `<div class="relay-dlg relay-dlg-confirm" role="dialog" aria-modal="true" aria-labelledby="${id}t">
+      <h2 id="${id}t">${relayEsc(opts.title || 'Please confirm')}</h2>
+      ${text ? `<p>${relayEsc(text)}</p>` : ''}
+      <div class="field"><label for="${id}i">${relayEsc(opts.label || 'Reason')}</label><textarea id="${id}i" rows="2" maxlength="500" placeholder="${relayEsc(opts.placeholder || '')}"></textarea></div>
+      <p class="form-error" id="${id}e" role="alert"></p>
+      <div class="relay-dlg-actions"><button type="button" class="relay-dlg-no">Cancel</button><button type="button" class="relay-dlg-yes${opts.danger ? ' is-danger' : ''}">${relayEsc(opts.confirmText || 'OK')}</button></div></div>`;
+    document.body.appendChild(wrap);
+    const input = wrap.querySelector('textarea');
+    const done = (v) => { document.removeEventListener('keydown', onKey); wrap.remove(); resolve(v); };
+    const onKey = (e) => { if(e.key === 'Escape') done(null); };
+    wrap.querySelector('.relay-dlg-no').onclick = () => done(null);
+    wrap.querySelector('.relay-dlg-yes').onclick = () => {
+      const v = input.value.trim();
+      if(v.length < min){ wrap.querySelector('#' + id + 'e').textContent = min > 1 ? `Please write at least ${min} characters.` : 'Please fill this in.'; input.focus(); return; }
+      done(v);
+    };
+    document.addEventListener('keydown', onKey);
+    input.focus();
+  });
+}
+
 function relayEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
 
 // Shows a failure in plain words, with the original detail kept for support.

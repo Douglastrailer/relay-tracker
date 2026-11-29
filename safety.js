@@ -3,34 +3,7 @@
 // join duplicate customers, tell Relay something, and (for Relay) see which shops are active.
 // ============================================================
 
-// ---------- Recently removed, and putting things back ----------
-const REMOVED_KINDS = [['customers', 'customer', 'Customers'], ['units', 'unit', 'Units'], ['parts', 'part', 'Parts'], ['cancelled_work_orders', 'work_order', 'Cancelled work orders']];
-async function renderRemovedBox(){
-  const box = document.getElementById('removedBox');
-  if(!box || !session || session.role !== 'shop'){ if(box) box.classList.add('hidden'); return; }
-  box.classList.remove('hidden');
-  box.innerHTML = '<div class="section-head"><h3>Recently removed</h3></div>' + skelRows(3);
-  const { data, error } = await sb.rpc('recently_removed', { p_days: 90 });
-  if(error || !data){ box.innerHTML = `<div class="section-head"><h3>Recently removed</h3></div><p class="form-error">${esc(error ? error.message : 'Could not load this.')}</p>`; return; }
-  const groups = REMOVED_KINDS.map(([key, kind, label]) => ({ kind, label, rows: data[key] || [] })).filter(g => g.rows.length);
-  const when = t => t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '';
-  box.innerHTML = `<div class="section-head"><h3>Recently removed</h3></div>
-    <p class="meta">Nothing is ever really deleted. Anything removed in the last 90 days can be put back here.</p>
-    <p class="form-error" id="removedErr"></p>
-    ${groups.length ? groups.map(g => `<h4 class="rec-subhead">${esc(g.label)}</h4><div class="rec-list">${g.rows.map(r => `
-      <div class="rec-row-static"><div class="rec-main"><b>${esc(r.name || '#' + r.id)}</b><div class="meta">${esc(r.customer ? r.customer + ' · ' : '')}removed ${esc(when(r.removed_at))}</div></div>
-      <button type="button" class="text-btn" data-restore="${g.kind}" data-rid="${r.id}">Put back</button></div>`).join('')}</div>`).join('')
-      : '<div class="empty-note">Nothing has been removed in the last 90 days.</div>'}`;
-  box.querySelectorAll('[data-restore]').forEach(b => b.onclick = async () => {
-    b.disabled = true;
-    const { data: ok, error: e2 } = await sb.rpc('restore_record', { p_kind: b.dataset.restore, p_id: Number(b.dataset.rid) });
-    if(e2 || !ok){ const el = document.getElementById('removedErr'); if(el) el.textContent = e2 ? e2.message : 'That could not be put back — it may already be active.'; b.disabled = false; return; }
-    if(typeof recordsToast === 'function') recordsToast('Put back');
-    renderRemovedBox();
-    if(typeof refreshCustomersPage === 'function') refreshCustomersPage();
-    if(typeof refreshInventoryV2 === 'function' && b.dataset.restore === 'part') refreshInventoryV2();
-  });
-}
+// (Recently removed moved out of Settings into the Trash: trash.js, migration 0082.)
 
 // ---------- Unpaid invoices past their due date ----------
 async function renderOverdueBox(){
@@ -53,7 +26,7 @@ async function renderOverdueBox(){
       <td class="cw-acts"><button type="button" class="text-btn" data-odpdf="${r.id}">PDF</button></td></tr>`).join('')}
     </tbody></table></div>
     <div class="job-actions" style="margin-top:10px;"><button type="button" class="ghost-btn" id="odRemind">Send reminders now</button></div>
-    <p class="meta">Reminders go out once a week, three at most per invoice, and never for an invoice that has been paid.</p>`;
+    <p class="meta">Reminders go out 3 days before the due date, on it, and 7 and 14 days after (each can be turned off in Settings → Customer updates), and never for an invoice that has been paid.</p>`;
   box.querySelectorAll('[data-odpdf]').forEach(b => b.onclick = () => { if(typeof viewInvoicePdf === 'function') viewInvoicePdf(Number(b.dataset.odpdf)); });
   document.getElementById('odRemind').onclick = async () => {
     const btn = document.getElementById('odRemind'); btn.disabled = true; btn.textContent = 'Sending…';

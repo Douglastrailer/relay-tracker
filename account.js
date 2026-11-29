@@ -94,18 +94,27 @@ async function renderMfaBox(){
       <div class="field"><label for="mfaCode">The 6-digit number</label><input id="mfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" class="mono"></div>
       <div class="job-actions"><button type="button" id="mfaVerify">Finish</button><button type="button" class="ghost-btn" id="mfaCancel">Cancel</button></div>`;
     document.getElementById('mfaCancel').onclick = async () => { await sb.auth.mfa.unenroll({ factorId: data.id }); renderMfaBox(); };
-    document.getElementById('mfaVerify').onclick = async () => {
+    // Design 2.0 (switch on): liquid code boxes over the same input; they check by themselves at the 6th digit
+    let codeBoxes = null, checking = false;
+    const finish = async () => {
+      if(checking) return;
       const code = (document.getElementById('mfaCode').value || '').replace(/\D/g, '');
       if(code.length !== 6){ err('Type the 6-digit number from your app.'); return; }
+      checking = true;
       const btn = document.getElementById('mfaVerify'); btn.disabled = true; btn.textContent = 'Checking…';
       const ch = await sb.auth.mfa.challenge({ factorId: data.id });
-      if(ch.error){ err(ch.error.message); btn.disabled = false; btn.textContent = 'Finish'; return; }
+      if(ch.error){ err(ch.error.message); btn.disabled = false; btn.textContent = 'Finish'; checking = false; if(codeBoxes) codeBoxes.bad(); return; }
       const v = await sb.auth.mfa.verify({ factorId: data.id, challengeId: ch.data.id, code });
-      btn.disabled = false; btn.textContent = 'Finish';
-      if(v.error){ err(v.error.message); return; }
+      btn.disabled = false; btn.textContent = 'Finish'; checking = false;
+      if(v.error){ err(v.error.message); if(codeBoxes) codeBoxes.bad(); return; }
+      err('');
+      if(codeBoxes && typeof relayDone === 'function'){ codeBoxes.joining(); await relayDone(document.getElementById('mfaSetup'), 'Two-step sign-in is on'); }
       if(typeof recordsToast === 'function') recordsToast('Two-step sign-in is on');
       renderMfaBox();
     };
+    document.getElementById('mfaVerify').onclick = finish;
+    if(window.relayDesign && window.relayDesign.on && typeof relayCodeBoxes === 'function')
+      codeBoxes = relayCodeBoxes(document.getElementById('mfaCode'), { onComplete: () => finish() });
   };
   const offBtn = document.getElementById('mfaOff');
   if(offBtn) offBtn.onclick = async () => {

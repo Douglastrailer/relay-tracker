@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-page="tv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Shop board · Relay</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+  /* v2 feature 6 (migration 0080): the shop board for a bay TV, from a private link. Unit numbers only: never customer
+     names, complaints or prices. Refreshes itself every 30 seconds; no sign-in. */
+  :root{ --bg:#0B1F24; --card:#123139; --ink:#F2F7F8; --soft:#9FB6BC; --teal:#2BA6BE; --green:#3CC47C; --amber:#F2B13C; --red:#F26B5B; }
+  *{ box-sizing:border-box; }
+  html, body{ margin:0; background:var(--bg); color:var(--ink); font-family:'IBM Plex Sans', Arial, sans-serif; }
+  body{ padding:2vh 2vw; min-height:100vh; }
+  header{ display:flex; justify-content:space-between; align-items:baseline; gap:16px; flex-wrap:wrap; margin-bottom:2vh; }
+  h1{ font-family:'Archivo', sans-serif; font-size:clamp(22px, 3vw, 44px); margin:0; }
+  .meta{ color:var(--soft); font-size:clamp(14px, 1.4vw, 22px); }
+  h2{ font-family:'Archivo', sans-serif; color:var(--soft); font-size:clamp(16px, 1.6vw, 26px); margin:2.5vh 0 1vh; text-transform:uppercase; letter-spacing:.06em; }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(clamp(220px, 18vw, 360px), 1fr)); gap:1.4vw; }
+  .tile{ background:var(--card); border-radius:16px; padding:1.4vw 1.6vw; border-left:8px solid var(--teal); min-height:clamp(110px, 14vh, 200px); }
+  .tile.free{ border-left-color:#33525A; opacity:.65; }
+  .tile.st-waiting_parts, .tile.st-waiting_approval{ border-left-color:var(--amber); }
+  .tile.st-quality_control{ border-left-color:var(--green); }
+  .bay{ color:var(--soft); font-weight:700; font-size:clamp(14px, 1.3vw, 22px); }
+  .unit{ font-family:'Archivo', sans-serif; font-weight:800; font-size:clamp(26px, 3vw, 56px); line-height:1.1; margin:.3vh 0; overflow-wrap:anywhere; }
+  .row{ display:flex; justify-content:space-between; gap:10px; font-size:clamp(14px, 1.3vw, 22px); }
+  .stage{ font-weight:700; }
+  .empty{ color:var(--soft); font-size:clamp(14px, 1.4vw, 22px); }
+  .gone{ display:flex; align-items:center; justify-content:center; min-height:80vh; text-align:center; font-size:clamp(18px, 2vw, 30px); color:var(--soft); }
+</style>
+</head>
+<body>
+<header><h1 id="shop">Shop board</h1><span class="meta" id="stamp"></span></header>
+<main id="board"><div class="gone">Loading…</div></main>
+<script>
+(function(){
+  const SUPABASE_URL = 'https://okcogufppsubntrchfuf.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_Z8qgdFjVetqSOfmZKhxkpQ_XX2tYHDp';
+  const STAGE = { new: 'New', assigned: 'Assigned', en_route: 'On the way', on_site: 'On site', diagnosing: 'Diagnosing', waiting_approval: 'Waiting for approval',
+    waiting_parts: 'Waiting for parts', repairing: 'Repairing', quality_control: 'Quality check' };
+  const token = new URLSearchParams(location.search).get('t') || '';
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const board = document.getElementById('board');
+  const mins = (m) => m == null ? '' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+  function tile(title, j){
+    if(!j) return `<div class="tile free"><div class="bay">${esc(title)}</div><div class="unit">Available</div></div>`;
+    return `<div class="tile st-${esc(j.status)}"><div class="bay">${esc(title)}</div><div class="unit">${esc(j.unit || '—')}</div>
+      <div class="row"><span class="stage">${esc(STAGE[j.status] || j.status)}</span><span>${esc(j.tech || '')}</span></div>
+      <div class="row meta"><span>${esc(j.ro || '')}</span><span>${esc(mins(j.minutes))}</span></div></div>`;
+  }
+  async function load(){
+    if(!/^[0-9a-f]{32,64}$/.test(token)){ board.innerHTML = '<div class="gone">This link is not complete. Copy it again from Relay → Settings → Shop bays.</div>'; return; }
+    try {
+      const res = await fetch(SUPABASE_URL + '/rest/v1/rpc/tv_board', { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_token: token }) });
+      const d = res.ok ? await res.json() : null;
+      if(!d){ board.innerHTML = '<div class="gone">This TV link was turned off. Make a new one in Relay → Settings → Shop bays.</div>'; return; }
+      document.getElementById('shop').textContent = d.shop + (d.location ? ' · ' + d.location : '');
+      document.getElementById('stamp').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      board.innerHTML = `<h2>Bays</h2><div class="grid">${(d.bays || []).map(b => tile(b.bay, b.job)).join('') || '<div class="empty">No bays set up.</div>'}</div>
+        ${(d.waiting || []).length ? `<h2>In the shop, no bay</h2><div class="grid">${d.waiting.map(j => tile('No bay', j)).join('')}</div>` : ''}
+        <h2>Road calls</h2><div class="grid">${(d.road || []).map(j => tile('Road call', j)).join('') || '<div class="empty">No road calls right now.</div>'}</div>`;
+    } catch(_){ document.getElementById('stamp').textContent = 'No connection, trying again…'; }   // keep the last board on screen
+  }
+  load(); setInterval(load, 30000);
+})();
+</script>
+</body>
+</html>

@@ -11,12 +11,16 @@
 const STAFF_LABEL = { owner:'Owner', office:'Office staff' };
 function can(cap){
   if(!session) return false;
+  if(session.role === 'accountant') return cap === 'finance' || cap === 'billing';   // v2 feature 10c: the owner's accountant: Finance, invoices and payments only
+  if(cap === 'finance') return session.role === 'shop' && (session.staffRole || 'owner') === 'owner';   // v2 feature 10: the shop owner (and their accountant), never Relay admins
   if(session.role === 'admin') return true;
   if(session.role !== 'shop') return false;
   if((session.staffRole || 'owner') === 'owner') return true;
   return cap !== 'team';
 }
-const TAB_CAPS = { 'shop-invoices':'billing', 'shop-inventory':'inventory', 'shop-analytics':'analytics', 'shop-billing':'settings', 'shop-team':'team' };
+// invoices are made and deleted by the shop (from work orders); the accountant corrects, sends and records payments
+function canDeleteDocs(){ return can('billing') && !!session && session.role !== 'accountant'; }
+const TAB_CAPS = { 'shop-finance':'finance', 'shop-invoices':'billing', 'shop-messages':'billing', 'shop-inventory':'inventory', 'shop-analytics':'analytics', 'shop-billing':'settings', 'shop-team':'team', 'shop-trash':'trash' };
 
 function applyRoleUI(){
   if(!session) return;
