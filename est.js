@@ -280,6 +280,7 @@ function actionsHtml(doc, editable){
     if(['draft','sent','changes_requested'].includes(doc.status)) b.push('<button type="button" class="ghost-btn" id="estPhone">Approved by phone…</button>');
     if(['sent','approved','declined','changes_requested'].includes(doc.status)) b.push('<button type="button" class="ghost-btn" id="estRevise">Revise</button>');
     if(doc.status === 'approved') b.push('<button type="button" id="estConvert">Turn into invoice</button>');
+    if(doc.status === 'converted') b.push('<button type="button" id="estOpenInvoice">Open the invoice</button>');   // payments are recorded on the invoice, not on the estimate
   } else {
     const billing = typeof can !== 'function' || can('billing');
     if(doc.status === 'draft') b.push('<button type="button" id="estEmailInv">Email invoice</button>');
@@ -298,13 +299,14 @@ function actionsHtml(doc, editable){
   // The buttons are the same buttons with the same ids, so every click action keeps working.
   const idOf = h => (h.match(/id="(\w+)"/) || [])[1];
   const stateKind = doc.kind === 'estimate' ? 'estimate' : doc.status;
-  const show = doc.kind === 'estimate' ? ['estSave', 'estSend', 'estConvert']
+  const show = doc.kind === 'estimate' ? ['estSave', 'estSend', 'estConvert', 'estOpenInvoice']
     : stateKind === 'draft' ? ['estSave', 'estEmailInv']
     : ['unpaid', 'sent'].includes(stateKind) ? (editable ? ['estSave', 'estEmailInv'] : ['estRecordPay', 'estEmailInv'])
     : stateKind === 'paid' ? ['estEmailPaid'] : ['estSave'];
   const items = b.flatMap(h => h.split(/(?=<button )/).filter(Boolean));
   const main = show.map(id => items.find(h => idOf(h) === id)).filter(Boolean).map(h => h.replace('class="ghost-btn" ', ''));   // in the order of `show`: the strong button first
   const rest = items.filter(h => !show.includes(idOf(h)));
+  if(!main.length && rest.length) main.push(rest.shift().replace('class="ghost-btn" ', ''));   // never leave a stage with only "More": the first action becomes the main one
   // the first main button is the strong one; a second main button (Resend) is the quiet one
   const strong = main.map((h, i) => i === 0 || /id="est(Save)"/.test(h) ? h : h.replace('<button type="button" ', '<button type="button" class="ghost-btn" ').replace('class="ghost-btn" class="ghost-btn"', 'class="ghost-btn"'));
   return strong.join('') + (rest.length ? `<details class="est-more"><summary class="ghost-btn" aria-label="More actions">More \u22ef</summary><div class="est-more-menu">${rest.join('')}</div></details>` : '');
@@ -404,6 +406,12 @@ function wireEditor(editable){
     const { error } = await sb.rpc('revise_estimate', { p_invoice: id });
     if(error){ showEstError(error.message); return; }
     afterChange(id);
+  });
+  on('estOpenInvoice', async () => {
+    const { data } = await sb.from('invoices').select('id').eq('source_estimate_id', estCurrent.doc.id).order('id', { ascending: false }).limit(1);
+    const inv = data && data[0];
+    if(inv) openEstimateEditor(Number(inv.id));
+    else showEstError('The invoice for this estimate could not be found. Look for it in the list, marked INV.');
   });
   on('estConvert', async () => {
     if(!(await relayConfirm({ message: 'Create an invoice from the approved lines?' }))) return;

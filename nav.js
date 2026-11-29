@@ -7,7 +7,7 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.2', date: '2026-11-29', note: 'Account menu, Finance More menu, sidebar opens once on the new design' };
+const RELAY_VERSION = { n: '2.3', date: '2026-11-29', note: 'Converted estimate opens its invoice; every stage has a main button' };
 const NAV_GROUPS = [
   { id: 'overview',  label: 'Overview',            tabs: ['shop-overview'] },
   { id: 'work',      label: 'Work orders',         tabs: ['shop-jobs', 'shop-requests', 'shop-floor', 'shop-inspections', 'shop-history', 'shop-pastdue'] },

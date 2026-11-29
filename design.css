@@ -1,3 +1,5 @@
+/* 29 Nov 2026 (Douglas: "I want the old version" of the sign-in page): the new sign-in card / teal panel rules below are scoped with [data-d2-auth],
+   an attribute nothing sets, so the sign-in page looks as it always did. Set data-d2-auth on <html> to bring the new sign-in back. */
 /* ============================================================
    Relay Design 2.0: the liquid kit (v2 feature 16, decided by Douglas 23–24 Nov 2026).
    Every rule here is switched OFF unless <html data-design="2"> (set by design2.js), so shops keep
@@ -129,22 +131,22 @@ html[data-design="2"] .d2-done{ display:flex; flex-direction:column; align-items
 html[data-design="2"] .d2-done-text{ font:800 15px var(--d-font); color:var(--d-up); }
 
 /* ---------- 4. Sign-in in the new style ---------- */
-html[data-design="2"] #authView{ background:var(--d-ground); color:var(--d-ink); font-family:var(--d-font); }
-html[data-design="2"] #authView .auth-side .auth-card{ background:var(--d-surface); border:1px solid var(--d-line); border-radius:var(--d-r-xl); box-shadow:var(--d-shadow); }
-html[data-design="2"] #authView .auth-title{ font-family:var(--d-font-title); font-weight:800; letter-spacing:-.015em; color:var(--d-ink); }
-html[data-design="2"] #authView .auth-sub, html[data-design="2"] #authView .auth-note{ color:var(--d-soft); }
-html[data-design="2"] #authView .field label{ color:var(--d-soft); font-weight:600; }
-html[data-design="2"] #authView .field input, html[data-design="2"] #authView .field select{ border-radius:var(--d-r-md); border:1.5px solid var(--d-line); background:var(--d-field); color:var(--d-ink); font-size:16px; }
-html[data-design="2"] #authView .field input:focus, html[data-design="2"] #authView .field select:focus{ outline:0; border-color:var(--d-accent-text); box-shadow:0 0 0 4px var(--d-glow); background:var(--d-surface); }
-html[data-design="2"] #authView .auth-submit{ position:relative; overflow:hidden; isolation:isolate; min-height:50px; border-radius:var(--d-r-md) !important; background:var(--d-accent) !important; color:var(--d-on-accent); font-size:16px; font-weight:800; }
-html[data-design="2"] #authView .auth-submit:hover{ background:var(--d-accent-2) !important; }
-html[data-design="2"] #authView .auth-submit::after{ content:""; position:absolute; left:0; right:0; bottom:0; height:0; background:rgba(255,255,255,.26); z-index:-1; }
-html[data-design="2"] #authView .auth-submit:disabled::after{ animation:d2Rise 1.2s ease-out forwards; }
-html[data-design="2"] #authView .auth-error{ color:var(--d-down); }
-html[data-design="2"] #authView .auth-showcase{ position:relative; overflow:hidden; border-radius:var(--d-r-xl); background:var(--d-accent); color:#FFFFFF; isolation:isolate; padding:32px; }
-html[data-design="2"] #authView .auth-showcase .auth-brand, html[data-design="2"] #authView .auth-showcase .auth-promise{ color:#FFFFFF; }   /* white on teal (the panel had dark text on no background) */
-html[data-design="2"][data-theme="dark"] #authView .auth-showcase .auth-brand, html[data-design="2"][data-theme="dark"] #authView .auth-showcase .auth-promise{ color:#04191E; }
-html[data-design="2"] #authView .auth-showcase::before{ content:""; position:absolute; left:-20%; right:-20%; bottom:0; height:38%; z-index:-1;
+html[data-design="2"][data-d2-auth] #authView{ background:var(--d-ground); color:var(--d-ink); font-family:var(--d-font); }
+html[data-design="2"][data-d2-auth] #authView .auth-side .auth-card{ background:var(--d-surface); border:1px solid var(--d-line); border-radius:var(--d-r-xl); box-shadow:var(--d-shadow); }
+html[data-design="2"][data-d2-auth] #authView .auth-title{ font-family:var(--d-font-title); font-weight:800; letter-spacing:-.015em; color:var(--d-ink); }
+html[data-design="2"][data-d2-auth] #authView .auth-sub, html[data-design="2"][data-d2-auth] #authView .auth-note{ color:var(--d-soft); }
+html[data-design="2"][data-d2-auth] #authView .field label{ color:var(--d-soft); font-weight:600; }
+html[data-design="2"][data-d2-auth] #authView .field input, html[data-design="2"][data-d2-auth] #authView .field select{ border-radius:var(--d-r-md); border:1.5px solid var(--d-line); background:var(--d-field); color:var(--d-ink); font-size:16px; }
+html[data-design="2"][data-d2-auth] #authView .field input:focus, html[data-design="2"][data-d2-auth] #authView .field select:focus{ outline:0; border-color:var(--d-accent-text); box-shadow:0 0 0 4px var(--d-glow); background:var(--d-surface); }
+html[data-design="2"][data-d2-auth] #authView .auth-submit{ position:relative; overflow:hidden; isolation:isolate; min-height:50px; border-radius:var(--d-r-md) !important; background:var(--d-accent) !important; color:var(--d-on-accent); font-size:16px; font-weight:800; }
+html[data-design="2"][data-d2-auth] #authView .auth-submit:hover{ background:var(--d-accent-2) !important; }
+html[data-design="2"][data-d2-auth] #authView .auth-submit::after{ content:""; position:absolute; left:0; right:0; bottom:0; height:0; background:rgba(255,255,255,.26); z-index:-1; }
+html[data-design="2"][data-d2-auth] #authView .auth-submit:disabled::after{ animation:d2Rise 1.2s ease-out forwards; }
+html[data-design="2"][data-d2-auth] #authView .auth-error{ color:var(--d-down); }
+html[data-design="2"][data-d2-auth] #authView .auth-showcase{ position:relative; overflow:hidden; border-radius:var(--d-r-xl); background:var(--d-accent); color:#FFFFFF; isolation:isolate; padding:32px; }
+html[data-design="2"][data-d2-auth] #authView .auth-showcase .auth-brand, html[data-design="2"][data-d2-auth] #authView .auth-showcase .auth-promise{ color:#FFFFFF; }   /* white on teal (the panel had dark text on no background) */
+html[data-design="2"][data-theme="dark"][data-d2-auth] #authView .auth-showcase .auth-brand, html[data-design="2"][data-theme="dark"][data-d2-auth] #authView .auth-showcase .auth-promise{ color:#04191E; }
+html[data-design="2"][data-d2-auth] #authView .auth-showcase::before{ content:""; position:absolute; left:-20%; right:-20%; bottom:0; height:38%; z-index:-1;
   background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.16)); border-radius:45% 55% 0 0 / 22% 22% 0 0; animation:d2Wave 6s ease-in-out infinite alternate; }
 html[data-design="2"] #mfaPrompt h3{ font-family:var(--d-font-title); font-weight:800; font-size:1.5rem; text-align:center; margin:0 0 4px; color:var(--d-ink); }
 html[data-design="2"] #mfaPrompt .meta{ text-align:center; color:var(--d-soft); }
