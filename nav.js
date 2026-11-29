@@ -7,7 +7,7 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.3', date: '2026-11-29', note: 'Old sign-in page back; converted estimate opens its invoice; sign-up says when an email already has an account' };
+const RELAY_VERSION = { n: '2.4', date: '2026-11-29', note: 'Sign-up: no duplicate companies when the link is opened in a second tab; says when an email already has an account; old sign-in page; converted estimate opens its invoice' };
 const NAV_GROUPS = [
   { id: 'overview',  label: 'Overview',            tabs: ['shop-overview'] },
   { id: 'work',      label: 'Work orders',         tabs: ['shop-jobs', 'shop-requests', 'shop-floor', 'shop-inspections', 'shop-history', 'shop-pastdue'] },

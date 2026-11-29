@@ -959,6 +959,9 @@ updateRoleFields('su'); updateRoleFields('cp');
 //  - mechanic: joins through join_shop_as_staff, which checks the invite code and uses it up
 //  - fleet manager: signs up with no code and belongs to no shop; they join shops later with a fleet code
 async function createSignupProfile(user, f){
+  // Already set up (the confirmation link opened in a second tab, a double click, or the "Finish setup" form after the link):
+  // do nothing and make NO second company. (29 Nov: a second tab made two extra companies at once.)
+  try { const { data: existing } = await sb.from('profiles').select('id').eq('id', user.id).maybeSingle(); if(existing) return {}; } catch(_){}
   if(f.role === 'shop'){
     if(!f.shopName) return { error: 'Enter your company / shop name.' };
     let orgId = signupCreatedOrg && signupCreatedOrg.name.toLowerCase() === f.shopName.toLowerCase() ? signupCreatedOrg.orgId : null;
@@ -1121,7 +1124,9 @@ function finishSignupFromAccount(userId){
     const f = Object.assign(signupDetailsForAccount(m), { email: user.email || '' });
     prefillCompleteProfile(f);
     if(!f.name || !f.phone || (f.role === 'fleet' && !f.company)) return {};   // the form asks for what is missing
-    const made = await createSignupProfile(user, f);
+    // one tab at a time per person: the link opened in a second tab must wait for the first one to finish, then find the profile there
+    const run = () => createSignupProfile(user, f);
+    const made = (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) ? await navigator.locks.request('relay-finish-signup-' + userId, run) : await run();
     return made.error ? { error: made.error } : { made: true };
   })();
   return signupFinishRuns[userId];

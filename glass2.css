@@ -357,3 +357,7 @@ html[data-design="2"] .wo-summary > :nth-child(3), html[data-design="2"] .wo-sum
 @media (max-width:1100px){ html[data-design="2"] .wo-layout.has-side .wo-side{ display:none !important; } html[data-design="2"] .wo-layout.has-side{ display:block !important; } }
 html[data-design="2"] .g2-water{ padding:0 18px; min-height:44px; border-radius:14px; font:700 .9rem var(--d-font, inherit); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
 html[data-design="2"] .g2-water:hover{ filter:brightness(1.06); }
+
+/* ---- 17. Every floating box is solid (the tour box, Natasha's panel, notices, suggestion lists and small menus were see-through) ---- */
+html[data-design="2"] :is(.tour-pop, .assist-panel, .complete-toast, .address-suggestions, .wo-move-menu, .rss-list, .nav-fly, .map-satellite-toggle){
+  background:var(--g2-pop) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; border:1px solid var(--g2-edge); box-shadow:var(--g2-shadow); }
