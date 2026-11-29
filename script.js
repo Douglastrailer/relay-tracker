@@ -1018,6 +1018,12 @@ document.getElementById('signupSubmit').onclick = async (e)=>{
     emailRedirectTo: location.origin,
     data: { relay_signup: signupDetailsForAccount({ role, name, phone, shopName, inviteCode, company }) } } });
   if(error){ authError.textContent = error.message; btn.disabled=false; return; }
+  // An address that already has an account gets NO email (Supabase hides that on purpose and answers "ok" with no identities).
+  // Saying "check your email" would be a lie: say what is true and what to do.
+  if(data && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0){
+    authError.textContent = 'This email already has a Relay account, so no new email was sent. Sign in with it (use "Forgot password?" if needed), or use a different email address for a new account.';
+    btn.disabled = false; return;
+  }
 
   if(data.session && data.user){
     // "Confirm email" is OFF: signed in straight away, as before
