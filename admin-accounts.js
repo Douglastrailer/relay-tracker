@@ -1,7 +1,7 @@
 // ============================================================
 // RelayFleet — Admin → Accounts. Every person with a login: name, the email they sign in
 // with, and the company they belong to. Search, change role or company, turn the account on or
-// off, delete it, or turn a deleted login back on. The actual sign-in removal runs on the server
+// off, or turn it back on. Nothing is ever deleted (Nov 19: a deleted login cannot be brought back). The actual sign-in removal runs on the server
 // (admin-account function), because only the server can remove a login.
 // ============================================================
 
@@ -36,7 +36,7 @@ function accountRowHtml(p, o, role){
       <button type="button" class="toggle-btn ${p.active ? 'on' : 'off'}" data-active="${p.active ? 'true' : 'false'}">${p.active ? 'Active' : 'Turned off'}</button>
       <button type="button" class="j-edit acc-save">Save</button>
       ${p.active ? '' : '<button type="button" class="text-btn acc-restore">Turn login back on</button>'}
-      <button type="button" class="text-btn danger acc-delete" ${isMe ? 'disabled title="You cannot delete your own account"' : ''}>Delete account</button>
+      <button type="button" class="text-btn danger acc-delete" ${isMe ? 'disabled title="You cannot turn off your own login"' : ''} ${p.active ? '' : 'hidden'}>Turn login off</button>
     </div>
   </div>`;
 }
@@ -88,9 +88,9 @@ function renderAdminAccounts(o){
     const del = row.querySelector('.acc-delete');
     if(!del.disabled) del.onclick = async () => {
       if(!(await relayConfirm({
-        message: `Delete ${p ? p.name : 'this account'}? They will be signed out and cannot sign in again. If they have worked on jobs, invoices or time entries, Relay keeps that record and turns the login off instead, so the history stays correct.`,
-        confirmText: 'Delete account', danger: true }))) return;
-      runAccountAction(id, 'delete', p);
+        message: `Turn off ${p ? p.name : 'this person'}'s login? They are signed out and cannot sign in. Their shop, work orders, invoices and history all stay, and you can turn the login back on at any time.`,
+        confirmText: 'Turn login off', danger: true }))) return;
+      runAccountAction(id, 'disable', p);
     };
   });
 }
@@ -103,11 +103,10 @@ async function runAccountAction(profileId, action, p){
     try { const b = await error.context.json(); serverMsg = (b && b.error) || ''; } catch(e){}
   }
   const msg = error ? (serverMsg || error.message || 'Something went wrong') : (data && data.error);
-  if(msg){ relayFail({ message: msg }, action === 'restore' ? 'Could not turn the login back on' : 'Could not delete the account'); return; }
+  if(msg){ relayFail({ message: msg }, action === 'restore' ? 'Could not turn the login back on' : 'Could not turn the login off'); return; }
   const res = data || {};
   const name = res.name || (p && p.name) || 'Account';
   if(action === 'restore') recordsToast(`${name}'s login is back on.`);
-  else if(res.result === 'disabled') recordsToast(`${name} has work history, so the record is kept and the login is turned off.`);
-  else recordsToast(`${name} is deleted.`);
+  else recordsToast(`${name}'s login is turned off. Everything they made is kept; turn it back on any time.`);
   refreshAdminData();
 }

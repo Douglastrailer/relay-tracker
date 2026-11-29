@@ -71,7 +71,7 @@ function payRowHtml(p){
 
 function payMethodOptions(){ return Object.entries(PAY_METHODS).filter(([k]) => k !== 'credit').map(([k, l]) => `<option value="${k}">${l}</option>`).join(''); }
 function payFormHtml(bal, cust){
-  return `<div class="pay-form" id="payForm">
+  return `<div class="pay-form${window.relayDesign && window.relayDesign.on ? ' pay-collapsed' : ''}" id="payForm">
     <div class="field"><label for="payAmt">Amount</label><input type="number" id="payAmt" min="0.01" step="0.01" inputmode="decimal" value="${bal.toFixed(2)}">
       <span class="meta" id="payExtra" data-bal="${bal}" data-cust="${cust ? 1 : 0}"></span></div>
     <div class="field"><label for="payMethod">Method</label><select id="payMethod">${payMethodOptions()}</select></div>
@@ -264,6 +264,7 @@ async function uploadProof(doc, paymentId, files){
 
 // "Record payment" from the action bar or the invoice list: the form, ready to type in
 function focusPaymentForm(){
+  const pf = document.getElementById('payForm'); if(pf) pf.classList.remove('pay-collapsed');   // the new design keeps the form folded until someone asks to record a payment
   const a = document.getElementById('payAmt');
   if(a){ if(a.scrollIntoView) a.scrollIntoView({ block: 'center' }); a.focus(); if(a.select) a.select(); return true; }
   return false;

@@ -293,7 +293,21 @@ function actionsHtml(doc, editable){
   b.push('<button type="button" class="ghost-btn" id="estPdf">PDF</button>');
   b.push('<button type="button" class="ghost-btn" id="estPrint">Print</button>');
   if((typeof can !== 'function' || can('billing')) && (typeof canDeleteDocs !== 'function' || canDeleteDocs()) && !(doc.kind === 'invoice' && Number(doc.credited_amount) > 0)) b.push(`<button type="button" class="ghost-btn est-del" id="estDelete">${doc.status === 'draft' ? 'Delete draft' : 'Delete…'}</button>`);
-  return b.join('');
+  if(!(window.relayDesign && window.relayDesign.on)) return b.join('');
+  // New design: ONE main action for this stage (plus Save while editing), everything else behind a single "More" menu.
+  // The buttons are the same buttons with the same ids, so every click action keeps working.
+  const idOf = h => (h.match(/id="(\w+)"/) || [])[1];
+  const stateKind = doc.kind === 'estimate' ? 'estimate' : doc.status;
+  const show = doc.kind === 'estimate' ? ['estSave', 'estSend', 'estConvert']
+    : stateKind === 'draft' ? ['estSave', 'estEmailInv']
+    : ['unpaid', 'sent'].includes(stateKind) ? (editable ? ['estSave', 'estEmailInv'] : ['estRecordPay', 'estEmailInv'])
+    : stateKind === 'paid' ? ['estEmailPaid'] : ['estSave'];
+  const items = b.flatMap(h => h.split(/(?=<button )/).filter(Boolean));
+  const main = show.map(id => items.find(h => idOf(h) === id)).filter(Boolean).map(h => h.replace('class="ghost-btn" ', ''));   // in the order of `show`: the strong button first
+  const rest = items.filter(h => !show.includes(idOf(h)));
+  // the first main button is the strong one; a second main button (Resend) is the quiet one
+  const strong = main.map((h, i) => i === 0 || /id="est(Save)"/.test(h) ? h : h.replace('<button type="button" ', '<button type="button" class="ghost-btn" ').replace('class="ghost-btn" class="ghost-btn"', 'class="ghost-btn"'));
+  return strong.join('') + (rest.length ? `<details class="est-more"><summary class="ghost-btn" aria-label="More actions">More \u22ef</summary><div class="est-more-menu">${rest.join('')}</div></details>` : '');
 }
 
 function collectEditor(){

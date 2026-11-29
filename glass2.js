@@ -81,16 +81,64 @@
     label(); new MutationObserver(label).observe(g, { attributes: true, attributeFilter: ['class'], subtree: true });
     closeOnPick(det);
   }
-  function tidy(){ if(!(window.relayDesign && window.relayDesign.on)) return; FOLD.forEach(fold); PICKS.forEach(pick); }
+  // ---- the work order window: one main action, a few tabs, the rest behind "More" (same buttons, same ids, same click actions) ----
+  function tidyWo(){
+    var body = document.getElementById('roBody'); if(!body) return;
+    var acts = body.querySelector('.wo-actions');
+    var sum = body.querySelector('#woSummary');
+    if(acts && !acts.getAttribute('data-g2') && sum && (sum.textContent || '').trim()){   // wait until the summary has filled in: the main action depends on it
+      acts.setAttribute('data-g2', '1');
+      var b = function(id){ return acts.querySelector('#' + id); };
+      var noEstimate = /estimate\s*none yet/i.test((sum.textContent || '').replace(/\s+/g, ' '));
+      var primary = (noEstimate && b('woActEstimate')) || b('woActComplete') || b('woActEstimate') || b('woActUpdate');
+      var quiet = primary && primary.id !== 'woActUpdate' ? b('woActUpdate') : null;
+      var det = document.createElement('details'); det.className = 'g2-more g2-wo-more';
+      det.innerHTML = '<summary class="ghost-btn" aria-label="More actions">More \u22ef</summary><div class="g2-more-menu"></div>';
+      var menu = det.querySelector('.g2-more-menu'), old = acts.querySelector('details.wo-more');
+      Array.prototype.slice.call(acts.querySelectorAll(':scope > button')).forEach(function(x){ if(x !== primary && x !== quiet){ x.classList.add('g2-item'); menu.appendChild(x); } });
+      if(old){ Array.prototype.slice.call(old.querySelectorAll('button')).forEach(function(x){ x.classList.add('g2-item'); menu.appendChild(x); }); old.parentNode.removeChild(old); }
+      if(primary){ primary.classList.remove('ghost-btn'); primary.classList.add('g2-water'); acts.insertBefore(primary, acts.firstChild); }
+      if(quiet) acts.insertBefore(quiet, primary ? primary.nextSibling : acts.firstChild);
+      acts.appendChild(det); closeOnPick(det);
+    }
+    var tabs = body.querySelector('nav.wo-tabs');
+    if(tabs && !tabs.getAttribute('data-g2')){
+      tabs.setAttribute('data-g2', '1');
+      var all = Array.prototype.slice.call(tabs.querySelectorAll('.wo-tab')), extra = all.slice(4);
+      if(extra.length){
+        var td = document.createElement('details'); td.className = 'g2-tabmore';
+        td.innerHTML = '<summary class="wo-tab"><span class="g2-tabmore-l">More</span> \u25be</summary><div class="g2-more-menu"></div>';
+        var tm = td.querySelector('.g2-more-menu'); extra.forEach(function(x){ tm.appendChild(x); }); tabs.appendChild(td);
+        var lab = td.querySelector('.g2-tabmore-l');
+        var upd = function(){ var on = tm.querySelector('.active, [aria-selected="true"]'); lab.textContent = on ? on.textContent.replace(/\d+$/, '').trim() : 'More'; td.classList.toggle('on', !!on); };
+        upd(); new MutationObserver(upd).observe(tm, { attributes: true, subtree: true, attributeFilter: ['class', 'aria-selected'] }); closeOnPick(td);
+      }
+    }
+  }
+  function tidy(){ if(!(window.relayDesign && window.relayDesign.on)) return; FOLD.forEach(fold); PICKS.forEach(pick); tidyWo(); }
   var queued = false;
   function soon(){ if(queued) return; queued = true; requestAnimationFrame(function(){ queued = false; place(); }); }
+  // One time per browser: open the sidebar fully on the new design, so the account card is in the left menu where it belongs
+  // (a browser that had folded the old sidebar kept showing the small icon rail). After that the person's own choice is kept.
+  function openSidebarOnce(){
+    try {
+      if(!(window.relayDesign && window.relayDesign.on) || localStorage.getItem('relay_g2_nav_seen')) return;
+      localStorage.setItem('relay_g2_nav_seen', '1'); localStorage.setItem('relay_nav_collapsed', '0');
+      if(window.matchMedia && !window.matchMedia('(max-width: 900px)').matches){
+        document.body.classList.remove('nav-collapsed');
+        var t = document.getElementById('navToggle'); if(t) t.setAttribute('aria-expanded', 'true');
+      }
+    } catch(e){}
+  }
   function start(){
+    openSidebarOnce();
     place();
     var who = document.getElementById('whoBox');
     var opts = { attributes: true, attributeFilter: ['class'] };
     if(who) new MutationObserver(soon).observe(who, opts);
     new MutationObserver(soon).observe(document.body, opts);
     ['shopView', 'adminView', 'fleetView'].forEach(function(id){ var v = document.getElementById(id); if(v) new MutationObserver(soon).observe(v, opts); });
+    var rb = document.getElementById('roBody'); if(rb) new MutationObserver(soon).observe(rb, { childList: true, subtree: true });
     ['shop-inventory', 'shop-units', 'shop-time', 'shop-analytics'].forEach(function(id){ var v = document.getElementById(id); if(v) new MutationObserver(soon).observe(v, { childList: true, subtree: true }); });
     var name = document.getElementById('whoName');
     if(name) new MutationObserver(soon).observe(name, { childList: true, characterData: true, subtree: true });

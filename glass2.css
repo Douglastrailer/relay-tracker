@@ -235,7 +235,7 @@ html[data-design="2"][data-theme="dark"] body.in-app :is(.card,.job-card,.van-ca
 }
 
 /* -- main buttons: a glass capsule of water. The wave only shows and moves while hovered. -- */
-html[data-design="2"] body.in-app :is(button:not([class]):not([role]), .btn-primary, #docNewBtn){
+html[data-design="2"] body.in-app :is(.dash-panel, .section, .fleet-main) :is(button:not([class]):not([role]), .btn-primary, #docNewBtn){
   position:relative; color:#fff !important; border:0 !important; text-shadow:0 1px 2px rgba(0,0,0,.22);
   background-color:var(--wa-3) !important;
   background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 6"><path d="M0 3 Q10 0 20 3 T40 3 V6 H0Z" fill="%23bff4f9" fill-opacity=".55"/></svg>'),
@@ -245,9 +245,9 @@ html[data-design="2"] body.in-app :is(button:not([class]):not([role]), .btn-prim
   box-shadow:inset 0 1px 0 rgba(255,255,255,.65), inset 0 -6px 12px rgba(0,0,0,.18), 0 8px 18px -6px color-mix(in srgb, var(--wa-3) 70%, transparent) !important;
   transition:background-position .35s ease, transform .12s ease;
 }
-html[data-design="2"] body.in-app :is(button:not([class]):not([role]), .btn-primary, #docNewBtn):hover:not(:disabled){ background-position:0 2px, 0 0, 0 0; animation:g2Ripple 1.6s linear infinite; }
-html[data-design="2"] body.in-app :is(button:not([class]):not([role]), .btn-primary, #docNewBtn):active:not(:disabled){ transform:scale(.97); }
-html[data-design="2"] body.in-app :is(button:not([class]):not([role]), .btn-primary, #docNewBtn):disabled{ filter:grayscale(.5) opacity(.6); }
+html[data-design="2"] body.in-app :is(.dash-panel, .section, .fleet-main) :is(button:not([class]):not([role]), .btn-primary, #docNewBtn):hover:not(:disabled){ background-position:0 2px, 0 0, 0 0; animation:g2Ripple 1.6s linear infinite; }
+html[data-design="2"] body.in-app :is(.dash-panel, .section, .fleet-main) :is(button:not([class]):not([role]), .btn-primary, #docNewBtn):active:not(:disabled){ transform:scale(.97); }
+html[data-design="2"] body.in-app :is(.dash-panel, .section, .fleet-main) :is(button:not([class]):not([role]), .btn-primary, #docNewBtn):disabled{ filter:grayscale(.5) opacity(.6); }
 @keyframes g2Ripple{ from{ background-position:0 2px, 0 0, 0 0; } to{ background-position:40px 2px, 0 0, 0 0; } }
 
 /* -- the sidebar: each section has its own colour; the selected item is a light glass pill with a coloured edge -- */
@@ -306,3 +306,54 @@ html[data-design="2"] body.in-app .badge{ box-shadow:inset 0 1px 0 rgba(255,255,
 html[data-design="2"] body.in-app .nav-account #moreMenuBtn::before{ background:radial-gradient(circle at 35% 28%, rgba(255,255,255,.85) 0 14%, transparent 40%), linear-gradient(180deg,#ffc56e,#ff7b54); }
 @media (prefers-reduced-motion:reduce){ html[data-design="2"] body.in-app :is(button,.btn-primary){ animation:none !important; transition:none !important; } }
 html[data-design="2"] body.in-app :is(.nav-badge,.nav-sub-badge):not(.hidden){ display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:999px; font:700 11px/1 'Plus Jakarta Sans', var(--d-font); box-sizing:border-box; }
+
+/* ---- 14. Fixes from the live site (29 Nov, Douglas's screenshots) ---- */
+/* the account menu: plain, calm rows (no capsule buttons), clear spacing */
+html[data-design="2"] body.in-app .more-menu{ padding:8px; border-radius:18px; min-width:250px; }
+html[data-design="2"] body.in-app .more-menu button, html[data-design="2"] body.in-app .more-menu .acct-loc-opt{
+  display:block; width:100%; text-align:left; padding:10px 12px; border-radius:10px; border:0; background:transparent !important; color:var(--d-ink) !important;
+  box-shadow:none !important; font-weight:600; text-shadow:none; }
+html[data-design="2"] body.in-app .more-menu button:hover{ background:var(--d-tint) !important; }
+html[data-design="2"] body.in-app .more-menu #logoutBtn{ color:#d64545 !important; border-top:1px solid var(--g2-edge); border-radius:0 0 10px 10px; margin-top:4px; }
+/* Finance: the "More" menu must open fully on top of the page content (it was clipped by the tab row) */
+html[data-design="2"] #finRoot, html[data-design="2"] #finRoot .fin-head, html[data-design="2"] #finRoot .fin-tabs{ overflow:visible !important; }
+html[data-design="2"] .fin-more[open]{ z-index:70; }
+html[data-design="2"] #finRoot .fin-tabs{ position:relative; z-index:5; flex-wrap:wrap; }
+html[data-design="2"] .fin-more-menu{ z-index:70; }
+
+/* ---- 15. Invoice / estimate window: one main action + a "More" menu; payment form folded; solid footer ---- */
+html[data-design="2"] .pay-form.pay-collapsed{ display:none; }
+html[data-design="2"] .est-actions{ background:var(--g2-pop) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; border-top:1px solid var(--g2-edge);
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:12px 16px; position:sticky; bottom:0; z-index:6; }
+html[data-design="2"] .est-more{ position:relative; margin-left:auto; }
+html[data-design="2"] .est-more > summary{ list-style:none; cursor:pointer; }
+html[data-design="2"] .est-more > summary::-webkit-details-marker{ display:none; }
+html[data-design="2"] .est-more-menu{ position:absolute; right:0; bottom:calc(100% + 8px); z-index:80; min-width:210px; display:flex; flex-direction:column; gap:2px; padding:6px;
+  border-radius:14px; background:var(--g2-pop) !important; border:1px solid var(--g2-edge); box-shadow:var(--g2-shadow); max-height:60vh; overflow:auto; }
+html[data-design="2"] .est-more-menu button{ width:100%; text-align:left; justify-content:flex-start; border:0 !important; background:transparent !important; color:var(--d-ink) !important;
+  box-shadow:none !important; padding:9px 12px; min-height:0 !important; border-radius:10px; font-weight:600; text-shadow:none; }
+html[data-design="2"] .est-more-menu button:hover{ background:var(--d-tint) !important; }
+html[data-design="2"] .est-more-menu .est-del{ color:#d64545 !important; }
+
+/* ---- 16. Work order window: calmer (one main action, four tabs + More, a one-line summary) ---- */
+html[data-design="2"] .g2-water{
+  position:relative; color:#fff !important; border:0 !important; text-shadow:0 1px 2px rgba(0,0,0,.22); background-color:var(--wa-3) !important;
+  background-image:linear-gradient(180deg, rgba(255,255,255,.42), rgba(255,255,255,0) 48%), linear-gradient(180deg, color-mix(in srgb, var(--wa-3) 35%, var(--wa-1)), color-mix(in srgb, var(--wa-3) 70%, var(--wa-2)) 52%, var(--wa-3)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.65), inset 0 -6px 12px rgba(0,0,0,.18), 0 8px 18px -6px color-mix(in srgb, var(--wa-3) 70%, transparent) !important; }
+html[data-design="2"] .wo-actions{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+html[data-design="2"] .wo-actions .g2-more{ margin-left:auto; }
+html[data-design="2"] .g2-tabmore{ position:relative; display:inline-block; }
+html[data-design="2"] .g2-tabmore > summary{ list-style:none; cursor:pointer; }
+html[data-design="2"] .g2-tabmore > summary::-webkit-details-marker{ display:none; }
+html[data-design="2"] .g2-tabmore.on > summary{ color:var(--accent, #0D5C6E); font-weight:700; }
+html[data-design="2"] .g2-tabmore .g2-more-menu{ left:0; right:auto; min-width:190px; }
+html[data-design="2"] .g2-tabmore .g2-more-menu .wo-tab{ width:100%; text-align:left; border-radius:10px; padding:9px 12px; }
+html[data-design="2"] .g2-wo-more .g2-more-menu{ bottom:auto; top:calc(100% + 6px); right:0; left:auto; }
+/* the 6 boxes become one quiet line of 4 figures (Inspection and Approval live in their own tabs) */
+html[data-design="2"] .wo-summary{ display:flex !important; flex-wrap:wrap; gap:6px 22px; border:0 !important; background:transparent !important; box-shadow:none !important; padding:4px 2px !important; margin:6px 0 !important; }
+html[data-design="2"] .wo-summary > *{ border:0 !important; padding:0 !important; background:transparent !important; flex:none !important; min-width:0 !important; }
+html[data-design="2"] .wo-summary > :nth-child(3), html[data-design="2"] .wo-summary > :nth-child(5){ display:none; }
+/* the side panel repeats the Overview tab; keep it only when there is plenty of room */
+@media (max-width:1100px){ html[data-design="2"] .wo-layout.has-side .wo-side{ display:none !important; } html[data-design="2"] .wo-layout.has-side{ display:block !important; } }
+html[data-design="2"] .g2-water{ padding:0 18px; min-height:44px; border-radius:14px; font:700 .9rem var(--d-font, inherit); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+html[data-design="2"] .g2-water:hover{ filter:brightness(1.06); }
