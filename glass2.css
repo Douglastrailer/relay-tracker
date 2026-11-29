@@ -361,3 +361,16 @@ html[data-design="2"] .g2-water:hover{ filter:brightness(1.06); }
 /* ---- 17. Every floating box is solid (the tour box, Natasha's panel, notices, suggestion lists and small menus were see-through) ---- */
 html[data-design="2"] :is(.tour-pop, .assist-panel, .complete-toast, .address-suggestions, .wo-move-menu, .rss-list, .nav-fly, .map-satellite-toggle){
   background:var(--g2-pop) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; border:1px solid var(--g2-edge); box-shadow:var(--g2-shadow); }
+
+/* the boxes that use --card (Messages list and conversation, small pills) follow the glass card colour */
+html[data-design="2"] body.in-app{ --card:var(--g2-card); }
+
+/* safety net: a plain button takes the text colour of its surroundings (browsers paint button text black, which is invisible in dark mode).
+   Zero weight: any button that sets its own colour keeps it. */
+:where(html[data-design="2"] body.in-app) :where(button, summary){ color:inherit; }
+
+/* ---- 18. Dark mode readability (found with a contrast check of every screen on 29 Nov) ---- */
+html[data-design="2"][data-theme="dark"] .ro-head-num{ color:#7fe3ee; }
+/* muted text is lighter on dark glass (it was grey on near-black: hard to read) */
+html[data-design="2"][data-theme="dark"]{ --ink-soft:#BFD0D6; --ink-faint:#A3B6BD; --d-soft:#BFD0D6; }
+html[data-design="2"][data-theme="dark"] .neg, html[data-design="2"][data-theme="dark"] .fin-bar-net.neg{ color:#FF8F85; }

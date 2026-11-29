@@ -4,6 +4,7 @@
    brand never reads as a status. Cool neutral canvas, one family (IBM
    Plex Sans), small radii, borders instead of shadows. */
 :root{
+  --card:var(--panel);   /* was only defined on the customer approval page, so Messages boxes stayed white in dark mode */
     --bg:#F3F5F7; --panel:#FFFFFF; --panel-2:#F7F8FA; --ink:#141A21; --ink-soft:#4E5864; --ink-faint:#697380;
     --line:#E1E5EA; --line-strong:#CDD3DA;
     --accent:#0D5C6E; --accent-2:#137A91; --accent-soft:#E4F0F2;
@@ -3466,7 +3467,7 @@ body > footer a{ color:inherit; }
 .ib-acts{ display:flex; flex-wrap:wrap; gap:6px; }
 .ib-back{ display:none; }
 .ib-msgs{ flex:1; display:flex; flex-direction:column; gap:10px; padding:12px 2px; max-height:calc(100vh - 470px); min-height:160px; overflow:auto; }
-.ib-msg{ max-width:82%; padding:10px 12px; border-radius:12px; background:#f1f4f6; align-self:flex-start; overflow-wrap:anywhere; }
+.ib-msg{ max-width:82%; padding:10px 12px; border-radius:12px; background:var(--panel-2, #f1f4f6); align-self:flex-start; overflow-wrap:anywhere; }   /* follows the theme (was a fixed light grey: unreadable in dark mode) */
 .ib-msg.out{ align-self:flex-end; background:rgba(13,92,110,.1); }
 .ib-msg.is-doc{ background:transparent; border:1px dashed var(--line, #cfd6da); }
 .ib-meta{ font-size:.75rem; color:var(--soft, #4a5c61); margin-bottom:4px; }
@@ -3478,7 +3479,7 @@ body > footer a{ color:inherit; }
 .ib-status.bad{ color:#B42318; }
 .ib-warn{ font-size:.8rem; color:#8A5A00; background:#FFF4D6; border-radius:8px; padding:6px 8px; margin-bottom:6px; }
 .ib-files{ display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
-.ib-file{ min-height:0; padding:4px 8px; border-radius:8px; border:1px solid var(--line, #d9dee2); background:#fff; font-size:.8rem; cursor:pointer; color:inherit; }
+.ib-file{ min-height:0; padding:4px 8px; border-radius:8px; border:1px solid var(--line, #d9dee2); background:var(--panel, #fff); font-size:.8rem; cursor:pointer; color:inherit; }
 .ib-compose{ border-top:1px solid var(--line, #e3e7ea); padding-top:10px; }
 .ib-compose textarea{ width:100%; margin:4px 0; }
 .ib-compose-row{ display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; }
@@ -3552,7 +3553,7 @@ body > footer a{ color:inherit; }
 .fin-two{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
 @media (max-width:760px){ .fin-two{ grid-template-columns:1fr; } .fin-chart{ height:160px; } .fin-bar-net{ display:none; } }
 .fin-aging{ display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
-.fin-age{ display:flex; flex-direction:column; gap:2px; padding:10px; border:1px solid var(--line); border-radius:var(--r-md); background:var(--panel); cursor:pointer; text-align:left; }
+.fin-age{ display:flex; flex-direction:column; gap:2px; padding:10px; border:1px solid var(--line); border-radius:var(--r-md); background:var(--panel); cursor:pointer; text-align:left; color:var(--ink); }
 .fin-age span{ font-size:.8rem; color:var(--ink-soft); }
 .fin-table-wrap{ overflow-x:auto; }
 .fin-table{ width:100%; border-collapse:collapse; font-size:.92rem; }
