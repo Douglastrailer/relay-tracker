@@ -7,7 +7,7 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.5', date: '2026-11-29', note: 'Dark mode: Messages and other boxes are readable (they stayed white with pale text)' };
+const RELAY_VERSION = { n: '2.6', date: '2026-11-30', note: 'Work order More tab opens; menus close when you click elsewhere; expense errors show the real reason' };
 const NAV_GROUPS = [
   { id: 'overview',  label: 'Overview',            tabs: ['shop-overview'] },
   { id: 'work',      label: 'Work orders',         tabs: ['shop-jobs', 'shop-requests', 'shop-floor', 'shop-inspections', 'shop-history', 'shop-pastdue'] },

@@ -116,6 +116,11 @@
     }
   }
   function tidy(){ if(!(window.relayDesign && window.relayDesign.on)) return; FOLD.forEach(fold); PICKS.forEach(pick); tidyWo(); }
+  // clicking anywhere else (or opening another menu) closes an open "More" style menu; one listener, no timers
+  document.addEventListener('click', function(e){
+    var open = document.querySelectorAll('details.g2-more[open], details.g2-tabmore[open], details.g2-pick[open], details.est-more[open], details.fin-more[open], details.fin-addmenu[open], details.ib-filter[open], details.doc-filters[open]');
+    for(var i = 0; i < open.length; i++){ if(!open[i].contains(e.target)) open[i].open = false; }
+  });
   var queued = false;
   function soon(){ if(queued) return; queued = true; requestAnimationFrame(function(){ queued = false; place(); }); }
   // One time per browser: open the sidebar fully on the new design, so the account card is in the left menu where it belongs

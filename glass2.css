@@ -374,3 +374,9 @@ html[data-design="2"][data-theme="dark"] .ro-head-num{ color:#7fe3ee; }
 /* muted text is lighter on dark glass (it was grey on near-black: hard to read) */
 html[data-design="2"][data-theme="dark"]{ --ink-soft:#BFD0D6; --ink-faint:#A3B6BD; --d-soft:#BFD0D6; }
 html[data-design="2"][data-theme="dark"] .neg, html[data-design="2"][data-theme="dark"] .fin-bar-net.neg{ color:#FF8F85; }
+
+/* ---- 19. The "More" tab in the work order window opens fully (the tab row clipped its menu, so clicking did nothing visible) ---- */
+html[data-design="2"] nav.wo-tabs{ overflow:visible !important; position:relative; z-index:6; flex-wrap:wrap; }
+html[data-design="2"] .g2-tabmore[open]{ z-index:70; }
+html[data-design="2"] .g2-tabmore .g2-more-menu{ z-index:80; top:calc(100% + 4px); }
+html[data-design="2"] .wo-actions{ position:relative; z-index:7; overflow:visible !important; }

@@ -38,6 +38,7 @@ function finCompareRange(r, how){
   const days = Math.round((t - f) / 864e5) + 1; const pt = new Date(f); pt.setDate(pt.getDate() - 1); const pf = new Date(pt); pf.setDate(pf.getDate() - days + 1);
   return { from: finYmd(pf), to: finYmd(pt) };
 }
+const finRaw = (e) => (e && e.message && String(e.message).trim()) ? String(e.message).trim() : friendlyError(e).message;   // the real reason (the generic permission text hid it)
 function finLocName(id){ if(id === 'none' || id == null) return 'Company-wide'; const l = ((FIN.open && FIN.open.locations) || []).find(x => String(x.id) === String(id)); return l ? l.name : 'Location ' + id; }
 function finCatName(id){ const c = ((FIN.open && FIN.open.categories) || []).find(x => x.id === Number(id)); return c ? c.name : ''; }
 
@@ -411,7 +412,7 @@ async function finExpenseForm(id, opts){
         p_expense: { expense_date: x.expense_date, payee: x.payee.trim(), payment_method: x.payment_method, reference: x.reference || null, location_id: x.location_id || null, note: x.note || null, receipt_path: path || null },
         p_lines: st.lines.map(l => ({ category_id: Number(l.category_id), amount: Number(l.amount), location_id: l.location_id || null })) });
       btn.disabled = false;
-      if(error){ err.textContent = friendlyError(error).message; return; }
+      if(error){ err.textContent = finRaw(error); return; }
       recordsToast('Expense saved'); if(typeof closeFormSheet === 'function') closeFormSheet();
       if(FIN.view === 'expenses') finExpenses(); else if(FIN.view === 'pnl') finPnl();
     };
@@ -419,7 +420,7 @@ async function finExpenseForm(id, opts){
     if(del) del.onclick = async () => {
       if(!(await relayConfirm({ message: 'Delete this expense? It is kept in the change log.', danger: true, confirmText: 'Delete' }))) return;
       const { error } = await sb.rpc('delete_expense', { p_id: id });
-      if(error){ wrap.querySelector('#fxErr').textContent = friendlyError(error).message; return; }
+      if(error){ wrap.querySelector('#fxErr').textContent = finRaw(error); return; }
       recordsToast('Expense deleted'); if(typeof closeFormSheet === 'function') closeFormSheet(); if(FIN.view === 'expenses') finExpenses();
     };
   };
