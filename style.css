@@ -3462,7 +3462,7 @@ body > footer a{ color:inherit; }
 .ib-thread-col{ min-width:0; background:var(--card, #fff); border-radius:12px; padding:12px; min-height:320px; display:flex; flex-direction:column; }
 .ib-empty{ margin:auto; color:var(--soft, #4a5c61); padding:40px 0; text-align:center; }
 .ib-thread-head{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding-bottom:10px; border-bottom:1px solid var(--line, #e3e7ea); }
-.ib-who{ display:flex; flex-direction:column; min-width:0; flex:1; }
+.ib-who{ display:flex; flex-direction:column; min-width:min(170px, 100%); flex:1 1 170px; }   /* v2.8: never squeezed to a sliver: the buttons wrap below instead */
 .ib-who .meta{ overflow-wrap:anywhere; }
 .ib-acts{ display:flex; flex-wrap:wrap; gap:6px; }
 .ib-back{ display:none; }
@@ -3629,3 +3629,23 @@ body > footer a{ color:inherit; }
 .ib-tools input{ padding:9px 12px; }
 .ib-compose textarea{ padding:10px 12px; font-family:inherit; font-size:inherit; line-height:1.4; }
 .ib-list > *{ flex-shrink:0; }
+
+/* v2.8: new work order, Road service / In-shop service: two clear cards, the chosen one filled with a check mark */
+.kind-toggle.nj-type-pick{ display:grid; grid-template-columns:1fr 1fr; gap:8px; width:100%; background:none; border:0; padding:0; border-radius:0; }
+.kind-toggle.nj-type-pick .kind-toggle-btn{ display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left; padding:12px 14px 12px 40px; position:relative;
+  border:2px solid var(--line); border-radius:12px; background:var(--card, var(--panel)); color:var(--ink); font-weight:600; min-height:64px; }
+.kind-toggle.nj-type-pick .kind-toggle-btn b{ font-size:.95rem; font-weight:800; }
+.kind-toggle.nj-type-pick .kind-toggle-btn span{ font-size:.78rem; font-weight:500; color:var(--ink-soft); }
+.kind-toggle.nj-type-pick .kind-toggle-btn::before{ content:''; position:absolute; left:13px; top:50%; width:18px; height:18px; margin-top:-9px; border-radius:50%; border:2px solid var(--line); box-sizing:border-box; }
+.kind-toggle.nj-type-pick .kind-toggle-btn.active{ border-color:var(--accent); background:var(--accent); color:#fff; }
+.kind-toggle.nj-type-pick .kind-toggle-btn.active span{ color:rgba(255,255,255,.88); }
+.kind-toggle.nj-type-pick .kind-toggle-btn.active::before{ content:'\2713'; border-color:#fff; background:#fff; color:var(--accent); font-size:12px; font-weight:900; line-height:14px; text-align:center; }
+.nj-type-now{ margin:8px 0 0; font-size:.85rem; color:var(--ink-soft); }
+.nj-type-now b{ color:var(--accent); }
+@media (max-width:420px){ .kind-toggle.nj-type-pick{ grid-template-columns:1fr; } }
+
+/* v2.8: "Add the card fee (5%): $16.00" under How in the payment form (only when Card is chosen) */
+.pay-cardfee{ display:flex; align-items:center; gap:8px; margin:-4px 0 10px; padding:8px 10px; border-radius:10px; background:var(--accent-soft, rgba(13,92,110,.08)); font-size:.85rem; font-weight:600; cursor:pointer; }
+.pay-cardfee.hidden{ display:none; }
+.pay-cardfee input{ width:auto; margin:0; }
+.est-line.is-cardfee input[readonly], .est-line.is-cardfee select:disabled{ background:transparent; border-style:dashed; color:var(--ink-soft); }

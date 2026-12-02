@@ -106,7 +106,7 @@ async function openEstimateEditor(docId, suggestRecs){
   const { data: doc, error } = await sb.from('invoices').select('*').eq('id', docId).maybeSingle();
   if(error || !doc){ body.innerHTML = '<div class="form-error" style="padding:24px;">Could not load this document.</div>'; return; }
   const [linesRes, jobRes, orgRes, priceRes] = await Promise.all([
-    sb.from('invoice_items').select('id, description, quantity, unit_price, item_type, taxable, recommended_repair_id, customer_decision, sort_order').eq('invoice_id', docId).order('sort_order').order('id'),
+    sb.from('invoice_items').select('*').eq('invoice_id', docId).order('sort_order').order('id'),   // '*': card_fee_pct (0084) when the database has it
     doc.job_id ? sb.from('jobs').select('id, ro_number, customer, vehicle, warranty_claim_status').eq('id', doc.job_id).maybeSingle() : Promise.resolve({ data:null }),
     sb.from('organizations').select('labor_rate, default_tax_rate').eq('id', doc.org_id).maybeSingle().then(r => {
       if(r && r.data){ const lr = locRate(doc.location_id, 'labor_rate'), tr = locRate(doc.location_id, 'tax_rate');
@@ -117,6 +117,8 @@ async function openEstimateEditor(docId, suggestRecs){
   const partsRes = doc.job_id ? await sb.from('job_parts').select('item_id, qty, returned_qty, unit_price, inventory_items(name, part_number, core_charge)').eq('job_id', doc.job_id) : { data:[] };
   const timeRes = doc.job_id ? await sb.from('job_time_summary').select('labor_minutes').eq('job_id', doc.job_id).maybeSingle() : { data:null };
   const recsRes = doc.job_id ? await sb.from('recommended_repairs').select('id, description, severity, status').eq('job_id', doc.job_id).in('status', ['recommended','approved']) : { data: [] };
+  const feeRes = doc.kind === 'invoice' ? await sb.from('organizations').select('card_fee_percent').eq('id', doc.org_id).maybeSingle() : { data: null };
+  if(orgRes.data) orgRes.data.card_fee_percent = (feeRes && !feeRes.error && feeRes.data) ? Number(feeRes.data.card_fee_percent) || 0 : 0;
   estCurrent = { doc, lines: (linesRes.data || []).map(l => ({ ...l })), job: jobRes.data, org: orgRes.data || {}, recs: recsRes.data || [], priceList: priceRes.data || [],
                  laborMinutes: timeRes.data ? Number(timeRes.data.labor_minutes) || 0 : 0,
                  jobParts: (partsRes.data || []).map(p => ({ ...p, net: Number(p.qty) - Number(p.returned_qty) })).filter(p => p.net > 0) };
@@ -249,6 +251,14 @@ function lineRowHtml(l, i, editable){
   const amt = (Number(l.quantity) || 0) * (Number(l.unit_price) || 0);
   const declined = l.customer_decision === 'declined';
   if(!editable) return `<div class="est-line ro${declined ? ' is-declined' : ''}"><span class="rec-tag">${esc(LINE_TYPES[l.item_type] || l.item_type)}</span><span>${esc(l.description)}${declined ? ' <em class="meta">(declined by customer)</em>' : ''}</span><span>${Number(l.quantity)}</span><span>${money2(l.unit_price)}</span><span>${l.taxable ? 'Yes' : '—'}</span><span>${money2(amt)}</span><span></span></div>`;
+  if(l.card_fee_pct != null) return `<div class="est-line is-cardfee" data-i="${i}" data-cardfee="1">
+    <select class="el-type" aria-label="Type" disabled><option value="fee" selected>${esc(LINE_TYPES.fee || 'Fee')}</option></select>
+    <input class="el-desc" maxlength="500" value="${esc(l.description)}" aria-label="Description" readonly>
+    <input class="el-qty" type="number" value="1" aria-label="Quantity" readonly>
+    <input class="el-price" type="number" value="${Number(l.unit_price)}" aria-label="Price" readonly title="${esc(relayFmt('Relay works this out from the invoice total when you save'))}">
+    <label class="el-tax" title="Not taxed"><input type="checkbox" class="el-taxable" disabled> <span class="el-tax-lbl">Tax</span></label>
+    <span class="el-amt">${money2(amt)}</span>
+    <button type="button" class="el-del" aria-label="Remove the card fee">×</button></div>`;
   return `<div class="est-line" data-i="${i}">
     <select class="el-type" aria-label="Type">${Object.keys(LINE_TYPES).map(k => `<option value="${k}" ${l.item_type === k ? 'selected' : ''}>${LINE_TYPES[k]}</option>`).join('')}</select>
     <input class="el-desc" maxlength="500" value="${esc(l.description)}" placeholder="Description" aria-label="Description">
@@ -290,6 +300,11 @@ function actionsHtml(doc, editable){
     if(doc.status === 'paid') b.push('<button type="button" id="estEmailPaid">Email paid invoice</button>');
     if(['unpaid','sent','paid'].includes(doc.status) && !editable && billing && Number(doc.total) - Number(doc.credited_amount || 0) > 0.004) b.push('<button type="button" class="ghost-btn" id="estCredit">Credit note…</button>');
     if(['unpaid','sent'].includes(doc.status) && !editable && billing && !(Number(doc.amount_paid) > 0) && !(Number(doc.credited_amount) > 0) && !(Number(doc.written_off_amount) > 0)) b.push('<button type="button" class="ghost-btn est-del" id="estVoid">Void…</button>');
+  }
+  if(doc.kind === 'invoice' && ['draft', 'unpaid', 'sent'].includes(doc.status) && (typeof can !== 'function' || can('billing')) && typeof estCurrent !== 'undefined' && estCurrent && estCurrent.doc === doc){
+    const hasFee = estCurrent.lines.some(l => l.card_fee_pct != null), pct = Number((estCurrent.org || {}).card_fee_percent) || 0;
+    if(hasFee) b.push(`<button type="button" class="ghost-btn" id="estCardFee" data-on="0">${esc(relayFmt('Remove card fee'))}</button>`);
+    else if(pct > 0) b.push(`<button type="button" class="ghost-btn" id="estCardFee" data-on="1">${esc(relayFmt('Add card fee ({p}%)', { p: pct }))}</button>`);
   }
   b.push('<button type="button" class="ghost-btn" id="estPdf">PDF</button>');
   b.push('<button type="button" class="ghost-btn" id="estPrint">Print</button>');
@@ -453,6 +468,16 @@ function wireEditor(editable){
   });
   on('estCredit', () => { if(typeof openCreditNoteForm === 'function') openCreditNoteForm(estCurrent); });
   on('estRecordPay', () => { if(typeof focusPaymentForm === 'function') focusPaymentForm(); });
+  on('estCardFee', async (e) => {   // v2.8: the shop's card fee, a line the customer sees, worked out from the invoice total
+    const btn = e.currentTarget, want = btn.dataset.on === '1', id = estCurrent.doc.id;
+    const m = btn.closest('details'); if(m) m.open = false;
+    if(docEditable(estCurrent.doc)){ collectEditor(); if(!(await saveEstimate())) return; }   // keep what was typed
+    const { data, error } = await sb.rpc('invoice_card_fee', { p_invoice: id, p_on: want });
+    if(error){ if(typeof relayFail === 'function') relayFail(error, 'Could not change the card fee'); return; }
+    if(typeof recordsToast === 'function') recordsToast(want ? relayFmt('Card fee added: {m}', { m: money2(data) }) : relayFmt('Card fee removed'));
+    if(estCurrent && estCurrent.doc.id === id) await reloadDoc(id);
+    if(typeof refreshDocsTable === 'function') refreshDocsTable(true);
+  });
   on('estPaid', async () => {
     const id = estCurrent.doc.id;
     const { error } = await sb.from('invoices').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('id', id);
@@ -514,7 +539,8 @@ async function saveEstimate(){
   let e2 = null;
   if(!e1 && docEditable(d)){
     ({ error: e2 } = await sb.rpc('replace_invoice_items', { p_invoice: d.id, p_items: cur.lines.map(l => ({
-      description: l.description, quantity: l.quantity, unit_price: l.unit_price, item_type: l.item_type, taxable: !!l.taxable, recommended_repair_id: l.recommended_repair_id || null })) }));
+      description: l.description, quantity: l.quantity, unit_price: l.unit_price, item_type: l.item_type, taxable: !!l.taxable, recommended_repair_id: l.recommended_repair_id || null,
+      ...(l.card_fee_pct != null ? { card_fee_pct: l.card_fee_pct } : {}) })) }));
   }
   if(btn) btn.disabled = false;
   if(e1 || e2){ showEstError('Could not save: ' + (e1 || e2).message); return false; }

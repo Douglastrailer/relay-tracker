@@ -1,6 +1,6 @@
 // Platform contact details shown on Contact, sign-up help, and inactive-account
 // screens. Change them here only.
-const PLATFORM_CONTACT = { email: 'dustinashford06@gmail.com', phone: '+1 (417) 203-0461' };
+const PLATFORM_CONTACT = { email: 'douglas@relayfleet.us', phone: '+1 (417) 203-0461' };
 function applyPlatformContact(){
   document.querySelectorAll('[data-contact="email"]').forEach(a => { a.textContent = PLATFORM_CONTACT.email; a.href = 'mailto:' + PLATFORM_CONTACT.email; });
   document.querySelectorAll('[data-contact="phone"]').forEach(el => { el.textContent = PLATFORM_CONTACT.phone; });
@@ -2162,6 +2162,10 @@ async function populateBillingForm(){
   document.getElementById('billingReviewLink').value = profile.review_link || '';
   const tr = document.getElementById('billingTaxRate'); if(tr) tr.value = profile.default_tax_rate != null ? Number(profile.default_tax_rate) : '';
   const lr = document.getElementById('billingLaborRate'); if(lr) lr.value = profile.labor_rate != null ? Number(profile.labor_rate) : '';
+  { const cf = document.getElementById('billingCardFee'), cff = document.getElementById('billingCardFeeField');   // v2.8: the shop's card fee
+    if(cf){ const { data: f, error: fe } = await sb.from('organizations').select('card_fee_percent').eq('id', session.orgId).maybeSingle();
+      cf.dataset.ready = fe ? '' : '1'; if(cff) cff.classList.toggle('hidden', !!fe);
+      cf.value = !fe && f && Number(f.card_fee_percent) > 0 ? Number(f.card_fee_percent) : ''; } }
   const preview = document.getElementById('billingLogoPreview');
   if(profile.logo_path){
     preview.src = billingLogoPublicUrl(profile.logo_path);
@@ -2177,6 +2181,8 @@ function billingRatesUpdate(){
   const tr = document.getElementById('billingTaxRate'), lr = document.getElementById('billingLaborRate');
   if(tr){ const v = parseFloat(tr.value); out.default_tax_rate = Number.isFinite(v) ? Math.min(30, Math.max(0, v)) : 0; }
   if(lr){ const v = parseFloat(lr.value); out.labor_rate = Number.isFinite(v) && v >= 0 ? v : null; }
+  const cf = document.getElementById('billingCardFee');
+  if(cf && cf.dataset.ready === '1'){ const v = parseFloat(cf.value); out.card_fee_percent = Number.isFinite(v) ? Math.round(Math.min(10, Math.max(0, v)) * 100) / 100 : 0; }
   return out;
 }
 async function saveBillingProfile(){
@@ -2684,6 +2690,14 @@ function initShopView(){
     selectedJobType = type;
     document.getElementById('jobTypeMobileBtn').classList.toggle('active', type === 'mobile');
     document.getElementById('jobTypeInshopBtn').classList.toggle('active', type === 'inshop');
+    // v2.8 (Douglas): the choice must be visible, not silent
+    document.getElementById('jobTypeMobileBtn').setAttribute('aria-checked', type === 'mobile' ? 'true' : 'false');
+    document.getElementById('jobTypeInshopBtn').setAttribute('aria-checked', type === 'inshop' ? 'true' : 'false');
+    const T = (s) => (typeof relayFmt === 'function' ? relayFmt(s) : s);
+    const now = document.getElementById('njTypeNow');
+    if(now) now.innerHTML = type === 'inshop' ? T('You are creating an <b>in-shop</b> work order.') : T('You are creating a <b>road service</b> work order.');
+    const title = document.getElementById('njTitle');
+    if(title) title.textContent = T(type === 'inshop' ? 'New in-shop work order' : 'New road service work order');
     document.getElementById('njLocationField').classList.toggle('hidden', type === 'inshop');
     document.getElementById('njInshopNote').classList.toggle('hidden', type !== 'inshop');
   }

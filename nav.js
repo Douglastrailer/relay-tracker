@@ -7,7 +7,7 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.7', date: '2026-12-02', note: 'Closing an invoice window while mechanic pay or payment reminders are still loading no longer causes an error' };
+const RELAY_VERSION = { n: '2.8', date: '2026-12-02', note: 'Card fee; New estimate or invoice; Work orders as a list; Road service / In-shop shown clearly; admin menu on phones; Relay Messages; shop email list' };
 const NAV_GROUPS = [
   { id: 'overview',  label: 'Overview',            tabs: ['shop-overview'] },
   { id: 'work',      label: 'Work orders',         tabs: ['shop-jobs', 'shop-requests', 'shop-floor', 'shop-inspections', 'shop-history', 'shop-pastdue'] },

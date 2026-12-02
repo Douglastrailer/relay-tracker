@@ -7,7 +7,9 @@
 //  - "+ New invoice" makes the work order behind the invoice.
 //  - The shop's setting "Draft invoice when finished" (owner and office).
 // ============================================================
-const relayWo2 = { on: false, autoInvoice: true, view: 'board', rows: [], loaded: false, busy: false };
+// v2.8 (Douglas, 2 Dec): the Work orders page is the LIST again. The board is kept in the code but switched off
+// (board: false); the page keeps only the "Draft invoice when finished" setting above the list.
+const relayWo2 = { on: false, board: false, autoInvoice: true, view: 'list', rows: [], loaded: false, busy: false };
 const WO2_STAGES = [
   ['new', 'New', 'Calls, requests and the AI phone line'],
   ['progress', 'In progress', 'A mechanic is assigned or the timer runs'],
@@ -36,6 +38,14 @@ function wo2MountBoard(){
   if(!panel || !list || document.getElementById('wo2Wrap')) return;
   const wrap = document.createElement('div'); wrap.id = 'wo2Wrap'; wrap.className = 'wo2-wrap';
   const canSettings = typeof can !== 'function' || can('settings');
+  if(!relayWo2.board){
+    relayWo2.view = 'list';
+    if(!canSettings) return;
+    wrap.innerHTML = `<div class="wo2-head wo2-head-list"><label class="wo2-auto"><input type="checkbox" id="wo2AutoInv" ${relayWo2.autoInvoice ? 'checked' : ''}> ${esc(wo2T('Draft invoice when finished'))}</label></div>`;
+    list.parentNode.insertBefore(wrap, list);
+    wo2BindAuto(wrap);
+    return;
+  }
   wrap.innerHTML = `<div class="wo2-head">
       <div class="wo2-views" role="group" aria-label="${esc(wo2T('Show work orders as'))}">
         <button type="button" class="wo2-view is-on" data-wo2view="board" aria-pressed="true">${esc(wo2T('Board'))}</button>
@@ -47,6 +57,14 @@ function wo2MountBoard(){
     <div class="wo2-scroll"><div class="wo2-board" id="wo2Board" aria-busy="true">${typeof skelRows === 'function' ? skelRows(3) : ''}</div></div>`;
   list.parentNode.insertBefore(wrap, list);
   wrap.querySelectorAll('[data-wo2view]').forEach(b => b.onclick = () => wo2SetView(b.dataset.wo2view));
+  wo2BindAuto(wrap);
+  ['woFilterText', 'woFilterTech'].forEach(id => { const el = document.getElementById(id); if(el) el.addEventListener(id === 'woFilterText' ? 'input' : 'change', () => { if(relayWo2.view === 'board') wo2Render(); }); });
+  wo2SetView('board');
+  if(typeof everyWhileVisible === 'function') everyWhileVisible(() => { if(relayWo2.view === 'board' && wo2Visible()) wo2Load(); }, 30000);
+  document.addEventListener('click', (e) => { const t = e.target.closest && e.target.closest('[data-target="shop-jobs"], [data-navfly="shop-jobs"]'); if(t) setTimeout(() => { if(relayWo2.view === 'board') wo2Load(); }, 60); });
+}
+// the shop setting "Draft invoice when finished" (owner and office)
+function wo2BindAuto(wrap){
   const auto = wrap.querySelector('#wo2AutoInv');
   if(auto) auto.onchange = async () => {
     const want = auto.checked;
@@ -55,10 +73,6 @@ function wo2MountBoard(){
     relayWo2.autoInvoice = want;
     if(typeof recordsToast === 'function') recordsToast(want ? 'A draft invoice is made when a job is finished' : 'No draft invoice when a job is finished');
   };
-  ['woFilterText', 'woFilterTech'].forEach(id => { const el = document.getElementById(id); if(el) el.addEventListener(id === 'woFilterText' ? 'input' : 'change', () => { if(relayWo2.view === 'board') wo2Render(); }); });
-  wo2SetView('board');
-  if(typeof everyWhileVisible === 'function') everyWhileVisible(() => { if(relayWo2.view === 'board' && wo2Visible()) wo2Load(); }, 30000);
-  document.addEventListener('click', (e) => { const t = e.target.closest && e.target.closest('[data-target="shop-jobs"], [data-navfly="shop-jobs"]'); if(t) setTimeout(() => { if(relayWo2.view === 'board') wo2Load(); }, 60); });
 }
 function wo2Visible(){ return typeof panelVisible === 'function' ? panelVisible('shop-jobs') : true; }
 function wo2SetView(v){
@@ -225,18 +239,36 @@ function wo2StageOf(status){
 }
 
 // ---------- "+ New invoice": the work order is made behind it ----------
+// v2.8: the person first chooses Estimate or Invoice (an estimate makes a NEW work order, an invoice a finished one).
 async function wo2NewInvoice(){
   if(!relayWo2.on) return false;
+  let kind = 'invoice';
   if(typeof fetchCustomers === 'function' && !(typeof recordsCustomers !== 'undefined' && recordsCustomers.length)) await fetchCustomers();
   const custs = (typeof recordsCustomers !== 'undefined' ? recordsCustomers : []).filter(c => c.active !== false);
   const f = document.createElement('div'); f.className = 'rec-form wo2-newinv';
-  f.innerHTML = `<p class="meta">${esc(wo2T('Relay keeps a work order behind every invoice, so the unit\'s history and your reports stay complete.'))}</p>
+  f.innerHTML = `<div class="field"><label>${esc(wo2T('What do you want to make?'))}</label>
+      <div class="kind-toggle wo2-kind" role="group" aria-label="${esc(wo2T('Estimate or invoice'))}">
+        <button type="button" class="kind-toggle-btn" data-wo2kind="estimate" aria-pressed="false">${esc(wo2T('Estimate'))}</button>
+        <button type="button" class="kind-toggle-btn active" data-wo2kind="invoice" aria-pressed="true">${esc(wo2T('Invoice'))}</button>
+      </div></div>
+    <p class="meta" id="wo2NiHelp">${esc(wo2T('Relay keeps a work order behind every invoice, so the unit\'s history and your reports stay complete.'))}</p>
     <div class="field"><label for="wo2NiCust">${esc(wo2T('Customer'))}</label><select id="wo2NiCust"><option value="">${esc(wo2T('Choose a customer'))}</option>${custs.map(c => `<option value="${Number(c.id)}">${esc(c.company_name || c.contact_name || '#' + c.id)}</option>`).join('')}</select></div>
     <div class="field"><label for="wo2NiUnit">${esc(wo2T('Unit (optional)'))}</label><select id="wo2NiUnit"><option value="">${esc(wo2T('No unit'))}</option></select></div>
     <div class="field"><label for="wo2NiNote">${esc(wo2T('What was done (optional)'))}</label><input id="wo2NiNote" maxlength="500" placeholder="${esc(wo2T('e.g. Tire repair at the yard'))}"></div>
     <p class="form-error" id="wo2NiErr" role="alert"></p>
     <div class="job-actions"><button type="button" class="btn-primary" id="wo2NiGo">${esc(wo2T('Make the invoice'))}</button></div>`;
-  if(typeof openFormSheet === 'function') openFormSheet(wo2T('New invoice'), [f]);
+  if(typeof openFormSheet === 'function') openFormSheet(wo2T('New estimate or invoice'), [f]);
+  const setKind = (k) => {
+    kind = k === 'estimate' ? 'estimate' : 'invoice';
+    f.querySelectorAll('[data-wo2kind]').forEach(b => { const on = b.dataset.wo2kind === kind; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    f.querySelector('#wo2NiGo').textContent = wo2T(kind === 'estimate' ? 'Make the estimate' : 'Make the invoice');
+    f.querySelector('#wo2NiHelp').textContent = wo2T(kind === 'estimate'
+      ? 'The estimate gets a new work order, so you can send it for approval and start the job from it.'
+      : 'Relay keeps a work order behind every invoice, so the unit\'s history and your reports stay complete.');
+    const note = f.querySelector('#wo2NiNote'); note.placeholder = wo2T(kind === 'estimate' ? 'e.g. Brakes, both axles' : 'e.g. Tire repair at the yard');
+    const lab = f.querySelector('label[for="wo2NiNote"]'); if(lab) lab.textContent = wo2T(kind === 'estimate' ? 'What needs doing (optional)' : 'What was done (optional)');
+  };
+  f.querySelectorAll('[data-wo2kind]').forEach(b => b.onclick = () => setKind(b.dataset.wo2kind));
   const cust = f.querySelector('#wo2NiCust'), unit = f.querySelector('#wo2NiUnit');
   cust.onchange = async () => {
     unit.innerHTML = `<option value="">${esc(wo2T('No unit'))}</option>`;
@@ -248,11 +280,13 @@ async function wo2NewInvoice(){
     const err = f.querySelector('#wo2NiErr'); err.textContent = '';
     if(!cust.value){ err.textContent = wo2T('Choose a customer.'); cust.focus(); return; }
     const go = f.querySelector('#wo2NiGo'); go.disabled = true; go.classList.add('d2-busy');
-    const { data, error } = await sb.rpc('wo_new_invoice', { p_customer: Number(cust.value), p_unit: unit.value ? Number(unit.value) : null, p_note: f.querySelector('#wo2NiNote').value.trim() || null });
+    const args = { p_customer: Number(cust.value), p_unit: unit.value ? Number(unit.value) : null, p_note: f.querySelector('#wo2NiNote').value.trim() || null };
+    const { data, error } = await sb.rpc(kind === 'estimate' ? 'wo_new_estimate' : 'wo_new_invoice', args);
     go.disabled = false; go.classList.remove('d2-busy');
-    if(error || !data){ err.textContent = (error && error.message) || wo2T('The invoice could not be made.'); return; }
+    if(error || !data){ err.textContent = (error && error.message) || wo2T(kind === 'estimate' ? 'The estimate could not be made.' : 'The invoice could not be made.'); return; }
     if(typeof closeFormSheet === 'function') closeFormSheet();
     if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(data.invoice_id));
+    if(kind === 'estimate' && typeof refreshDocsTable === 'function') refreshDocsTable(true);
   };
   return true;
 }

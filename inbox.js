@@ -9,9 +9,13 @@
 const IB = { box: 'open', q: '', rows: [], open: null, thread: null, tab: 'customers', address: '', unread: 0, seq: 0, sending: false };
 const IB_BOXES = [['open', 'Open'], ['waiting', 'Waiting for an answer'], ['unread', 'Unread'], ['archived', 'Archived']];
 const IB_KIND = { invoice: 'Invoice sent', estimate: 'Estimate sent', receipt: 'Paid receipt sent', reminder: 'Reminder sent', credit_note: 'Credit note sent', review: 'Review request sent', update: 'Update sent' };
-function ibCan(){ return !!session && (session.role === 'accountant' || (session.role === 'shop' && (typeof can !== 'function' || can('billing')))); }
+function ibCan(){ return !!session && (session.role === 'admin' || session.role === 'accountant' || (session.role === 'shop' && (typeof can !== 'function' || can('billing')))); }
 function ibAccountant(){ return !!session && session.role === 'accountant'; }
-function ibRoot(){ return document.getElementById('inboxRoot'); }
+// v2.8: the Relay admin's Messages = Relay's own mailbox (douglas@relayfleet.us), same screen, its own database functions
+function ibAdmin(){ return !!session && session.role === 'admin'; }
+function ibFn(n){ return ibAdmin() ? 'relay_' + n : n; }
+function ibTab(){ return ibAdmin() ? 'admin-messages' : 'shop-messages'; }
+function ibRoot(){ return document.getElementById(ibAdmin() ? 'adminInboxRoot' : 'inboxRoot'); }
 function ibAgo(ts){
   const d = new Date(ts), m = Math.round((Date.now() - d.getTime()) / 60000);
   if(m < 1) return 'now'; if(m < 60) return m + ' min'; if(m < 1440) return Math.round(m / 60) + ' h';
@@ -22,11 +26,11 @@ async function ibInit(){
   const root = ibRoot(); if(!root) return;
   if(!ibCan()){ root.innerHTML = '<p class="meta">Customer messages are for the shop owner, office staff and the shop\'s accountant.</p>'; return; }
   root.innerHTML = `<div class="ib-head">
-      <div class="fleet-tabs ib-tabs" role="tablist"><button type="button" class="fleet-tab${IB.tab === 'customers' ? ' active' : ''}" data-ibtab="customers">Customers <span class="nav-sub-badge${IB.unread ? '' : ' hidden'}" id="ibUnread">${IB.unread || ''}</span></button>${ibAccountant() ? '' : `<button type="button" class="fleet-tab${IB.tab === 'workorders' ? ' active' : ''}" data-ibtab="workorders">Work orders</button>`}</div>
+      <div class="fleet-tabs ib-tabs" role="tablist"><button type="button" class="fleet-tab${IB.tab === 'customers' ? ' active' : ''}" data-ibtab="customers">${ibAdmin() ? 'Email' : 'Customers'} <span class="nav-sub-badge${IB.unread ? '' : ' hidden'}" id="ibUnread">${IB.unread || ''}</span></button>${ibAccountant() || ibAdmin() ? '' : `<button type="button" class="fleet-tab${IB.tab === 'workorders' ? ' active' : ''}" data-ibtab="workorders">Work orders</button>`}</div>
       <span class="meta ib-address" id="ibAddress"></span></div>
     <div id="ibBody"></div>`;
   root.querySelectorAll('[data-ibtab]').forEach(b => b.onclick = () => { IB.tab = b.dataset.ibtab; ibInit(); });
-  if(IB.tab === 'workorders') return ibWorkOrders();
+  if(IB.tab === 'workorders' && !ibAdmin()) return ibWorkOrders();
   const body = document.getElementById('ibBody');
   body.innerHTML = `<div class="ib-wrap${IB.open ? ' has-open' : ''}">
     <div class="ib-list-col">
@@ -48,18 +52,18 @@ async function ibInit(){
 async function ibLoadList(){
   const list = document.getElementById('ibList'); if(!list) return;
   const mine = ++IB.seq;
-  const { data, error } = await sb.rpc('inbox_list', { p_box: IB.box, p_q: IB.q || null, p_limit: 100, p_offset: 0 });
+  const { data, error } = await sb.rpc(ibFn('inbox_list'), { p_box: IB.box, p_q: IB.q || null, p_limit: 100, p_offset: 0 });
   if(mine !== IB.seq) return;
   if(error){ list.innerHTML = `<p class="form-error">${esc(friendlyError(error).message)}</p>`; return; }
   const d = data || {}; IB.rows = d.rows || []; IB.address = d.address || IB.address; ibSetUnread(Number(d.unread || 0));
   const a = document.getElementById('ibAddress');
-  if(a && IB.address) a.innerHTML = `Customers reply to <b>${esc(IB.address)}</b>`;
+  if(a && IB.address) a.innerHTML = ibAdmin() ? `Email sent to <b>${esc(IB.address)}</b> comes here` : `Customers reply to <b>${esc(IB.address)}</b>`;
   list.innerHTML = IB.rows.length ? IB.rows.map(r => `<button type="button" class="ib-row${r.unread ? ' is-unread' : ''}${IB.open === r.id ? ' is-open' : ''}" data-ibconv="${r.id}" role="listitem">
       <span class="ib-row-top"><b>${esc(r.name || r.email)}</b><span class="meta">${esc(ibAgo(r.last_at))}</span></span>
       ${r.name ? `<span class="meta ib-row-mail">${esc(r.email)}</span>` : ''}
       <span class="ib-row-prev">${r.last_dir === 'out' ? '<span class="meta">You: </span>' : ''}${esc(r.preview || r.subject || '')}</span>
       <span class="ib-row-tags">${r.unread ? '<span class="ib-dot" aria-label="Unread"></span>' : ''}${r.doc_number ? `<span class="doc-kind-tag">${esc(r.doc_number)}</span>` : ''}${r.last_dir === 'in' && !r.unread ? '<span class="ib-wait">Waiting for an answer</span>' : ''}</span></button>`).join('')
-    : `<div class="empty-note">${IB.q ? 'Nothing matches.' : IB.box === 'archived' ? 'Nothing archived.' : IB.box === 'open' ? 'No messages yet. When customers answer your invoices, estimates and updates, their emails show here.' : 'Nothing here.'}</div>`;
+    : `<div class="empty-note">${IB.q ? 'Nothing matches.' : IB.box === 'archived' ? 'Nothing archived.' : IB.box === 'open' && ibAdmin() ? 'No messages yet. Email sent to ' + esc(IB.address || 'douglas@relayfleet.us') + ' shows here, and you answer from here.' : IB.box === 'open' ? 'No messages yet. When customers answer your invoices, estimates and updates, their emails show here.' : 'Nothing here.'}</div>`;
   list.querySelectorAll('[data-ibconv]').forEach(b => b.onclick = () => ibOpen(Number(b.dataset.ibconv)));
 }
 function ibSetUnread(n){
@@ -74,7 +78,7 @@ async function ibOpen(id, quiet){
   const wrap = col.closest('.ib-wrap'); if(wrap) wrap.classList.add('has-open');
   document.querySelectorAll('[data-ibconv]').forEach(b => b.classList.toggle('is-open', Number(b.dataset.ibconv) === id));
   if(!quiet) col.innerHTML = typeof skelRows === 'function' ? skelRows(3) : '';
-  const { data, error } = await sb.rpc('inbox_thread', { p_conversation: id });
+  const { data, error } = await sb.rpc(ibFn('inbox_thread'), { p_conversation: id });
   if(IB.open !== id) return;
   if(error){ col.innerHTML = `<p class="form-error">${esc(friendlyError(error).message)}</p>`; return; }
   IB.thread = data; ibDrawThread();
@@ -92,14 +96,14 @@ function ibDrawThread(){
     <div class="ib-msgs" id="ibMsgs">${msgs.map(ibMsgHtml).join('') || '<div class="ib-empty">No messages yet. Write the first one below.</div>'}</div>
     ${c.can_reply ? `<div class="ib-compose"><label for="ibText" class="meta">Answer ${esc(c.name || c.email)} from ${esc(IB.thread.address || IB.address || 'your shop\'s address')}</label>
         <textarea id="ibText" rows="3" maxlength="10000" placeholder="Write your answer…"></textarea>
-        <div class="ib-compose-row"><span class="meta">Goes by email, from your shop's name. Their answer comes back here.</span><button type="button" class="btn-primary" id="ibSend">Send</button></div>
+        <div class="ib-compose-row"><span class="meta">${ibAdmin() ? 'Goes by email from Relay (douglas@relayfleet.us). Their answer comes back here.' : 'Goes by email, from your shop\'s name. Their answer comes back here.'}</span><button type="button" class="btn-primary" id="ibSend">Send</button></div>
         <p class="form-error" id="ibErr" role="alert"></p></div>`
       : `<p class="meta ib-noreply">As the accountant you answer customers about invoices. This conversation is not about one: the shop answers it.</p>`}`;
   const msgsBox = document.getElementById('ibMsgs'); if(msgsBox) msgsBox.scrollTop = msgsBox.scrollHeight;
   document.getElementById('ibBack').onclick = () => { IB.open = null; IB.thread = null; const w = col.closest('.ib-wrap'); if(w) w.classList.remove('has-open'); col.innerHTML = '<div class="ib-empty">Choose a conversation.</div>'; ibLoadList(); };
   col.querySelectorAll('[data-ibdoc]').forEach(b => b.onclick = () => { if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(b.dataset.ibdoc)); });
-  document.getElementById('ibUnreadBtn').onclick = async () => { const { error } = await sb.rpc('inbox_set', { p_conversation: c.id, p_archived: null, p_unread: true }); if(error){ relayFail(error, 'Could not mark it unread'); return; } IB.open = null; IB.thread = null; ibInit(); };
-  document.getElementById('ibArchive').onclick = async () => { const { error } = await sb.rpc('inbox_set', { p_conversation: c.id, p_archived: !c.archived, p_unread: null }); if(error){ relayFail(error, 'Could not do that'); return; }
+  document.getElementById('ibUnreadBtn').onclick = async () => { const { error } = await sb.rpc(ibFn('inbox_set'), { p_conversation: c.id, p_archived: null, p_unread: true }); if(error){ relayFail(error, 'Could not mark it unread'); return; } IB.open = null; IB.thread = null; ibInit(); };
+  document.getElementById('ibArchive').onclick = async () => { const { error } = await sb.rpc(ibFn('inbox_set'), { p_conversation: c.id, p_archived: !c.archived, p_unread: null }); if(error){ relayFail(error, 'Could not do that'); return; }
     if(typeof recordsToast === 'function') recordsToast(c.archived ? 'Moved back to open' : 'Archived'); IB.open = null; IB.thread = null; ibInit(); };
   const send = document.getElementById('ibSend'); if(send) send.onclick = ibSend;
   const ta = document.getElementById('ibText'); if(ta) ta.onkeydown = (e) => { if(e.key === 'Enter' && (e.metaKey || e.ctrlKey)) ibSend(); };
@@ -150,7 +154,7 @@ async function ibNewMessage(){
     <p class="form-error" id="ibNewErr" role="alert"></p><button type="button" class="btn-primary" id="ibNewGo">Open the conversation</button>`;
   if(typeof openFormSheet === 'function') openFormSheet('New message', [wrap]); else (ibRoot() || document.body).appendChild(wrap);
   wrap.querySelector('#ibNewGo').onclick = async () => {
-    const { data, error } = await sb.rpc('inbox_start', { p_email: wrap.querySelector('#ibNewEmail').value.trim(), p_name: wrap.querySelector('#ibNewName').value.trim() || null });
+    const { data, error } = await sb.rpc(ibFn('inbox_start'), { p_email: wrap.querySelector('#ibNewEmail').value.trim(), p_name: wrap.querySelector('#ibNewName').value.trim() || null });
     if(error){ wrap.querySelector('#ibNewErr').textContent = friendlyError(error).message; return; }
     if(typeof closeFormSheet === 'function') closeFormSheet();
     IB.box = 'open'; IB.open = Number(data); await ibInit();
@@ -172,9 +176,9 @@ async function ibWorkOrders(){
 // the unread count for the menu and the header, kept fresh while the app is open
 async function ibRefreshCount(){
   if(!ibCan()) return 0;
-  const { data, error } = await sb.rpc('inbox_unread_count');
+  const { data, error } = await sb.rpc(ibFn('inbox_unread_count'));
   if(!error){ IB.unread = Number(data || 0); const u = document.getElementById('ibUnread'); if(u){ u.textContent = IB.unread ? String(IB.unread) : ''; u.classList.toggle('hidden', !IB.unread); }
-    const g = document.querySelector('.dash-tab[data-target="shop-messages"] .nav-badge'); if(g){ g.textContent = IB.unread ? String(IB.unread) : ''; g.classList.toggle('hidden', !IB.unread); } }
+    const g = document.querySelector(`.dash-tab[data-target="${ibTab()}"] .nav-badge`); if(g){ g.textContent = IB.unread ? String(IB.unread) : ''; g.classList.toggle('hidden', !IB.unread); } }
   return IB.unread;
 }
 
@@ -205,7 +209,7 @@ async function ibAddressBox(){
 
 document.addEventListener('click', (e) => {
   if(!e.target.closest) return;
-  if(e.target.closest('.dash-tab[data-target="shop-messages"]')) setTimeout(() => ibInit(), 0);
+  if(e.target.closest('.dash-tab[data-target="shop-messages"], .dash-tab[data-target="admin-messages"]')) setTimeout(() => ibInit(), 0);
   if(e.target.closest('.dash-tab[data-target="shop-billing"], [data-settab="company"]')) setTimeout(ibAddressBox, 40);
 });
 // opening Messages from the header list
@@ -215,3 +219,4 @@ function ibGoTo(){
 }
 // the unread count in the menu, refreshed every minute while the app is on screen (owner, office staff, accountant)
 setInterval(() => { if(typeof session !== 'undefined' && session && ibCan() && !document.hidden) ibRefreshCount(); }, 60000);
+setTimeout(() => { if(typeof session !== 'undefined' && session && ibAdmin()) ibRefreshCount(); }, 4000);   // the admin's menu badge soon after sign-in

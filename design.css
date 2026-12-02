@@ -245,13 +245,13 @@ html[data-design="2"] body.in-app .btn-secondary{
   background:var(--d-surface); border:1px solid var(--d-line); color:var(--d-ink); border-radius:12px; box-shadow:none; font-weight:600; transform:none; }
 html[data-design="2"] body.in-app .ghost-btn:hover, html[data-design="2"] body.in-app .j-edit:hover{ background:var(--d-field); transform:none; box-shadow:none; }
 html[data-design="2"] body.in-app .primary-btn, html[data-design="2"] body.in-app .btn-primary, html[data-design="2"] body.in-app button.primary,
-html[data-design="2"] body.in-app .wo-act-primary, html[data-design="2"] body.in-app .new-job-form button, html[data-design="2"] body.in-app .comment-form button,
+html[data-design="2"] body.in-app .wo-act-primary, html[data-design="2"] body.in-app .new-job-form button:not(.kind-toggle-btn), html[data-design="2"] body.in-app .comment-form button,
 html[data-design="2"] body.in-app .rec-form .job-actions button:not(.ghost-btn):not(.text-btn):not(.ghost){
   position:relative; overflow:hidden; isolation:isolate; border-radius:12px; border:0; background:var(--d-accent) !important; color:var(--d-on-accent); box-shadow:none; font-weight:700; }
 html[data-design="2"] body.in-app .primary-btn:hover, html[data-design="2"] body.in-app .btn-primary:hover, html[data-design="2"] body.in-app .wo-act-primary:hover{ background:var(--d-accent-2) !important; }
 /* a main button that is working (disabled while saving) fills with liquid */
 html[data-design="2"] body.in-app .primary-btn::after, html[data-design="2"] body.in-app .btn-primary::after, html[data-design="2"] body.in-app button.primary::after,
-html[data-design="2"] body.in-app .wo-act-primary::after, html[data-design="2"] body.in-app .new-job-form button::after,
+html[data-design="2"] body.in-app .wo-act-primary::after, html[data-design="2"] body.in-app .new-job-form button:not(.kind-toggle-btn)::after,
 html[data-design="2"] body.in-app .rec-form .job-actions button:not(.ghost-btn):not(.text-btn):not(.ghost)::after{
   content:""; position:absolute; left:0; right:0; bottom:0; height:0; background:rgba(255,255,255,.26); z-index:-1; pointer-events:none; }
 html[data-design="2"] body.in-app .primary-btn:disabled::after, html[data-design="2"] body.in-app .btn-primary:disabled::after, html[data-design="2"] body.in-app button.primary:disabled::after,
@@ -343,3 +343,8 @@ html[data-design="2"][data-motion="off"] .d2-code.bad{ animation:none !important
   html[data-design="2"] *{ animation:none !important; transition:none !important; }
   html[data-design="2"] .d2-btn.d2-busy::after{ height:100%; }
 }
+
+/* v2.8: choice buttons inside forms (Road service / In-shop service, Invoice / Estimate) are NOT main buttons: only the chosen one
+   is filled. Before, ".new-job-form button" painted both teal, so choosing one looked like nothing happened (Douglas, 2 Dec). */
+html[data-design="2"] body.in-app .new-job-form .kind-toggle-btn:not(.active){ background:var(--d-surface, #fff); color:var(--d-ink, inherit); }
+html[data-design="2"] body.in-app .new-job-form .kind-toggle-btn.active{ background:var(--d-accent); color:var(--d-on-accent, #fff); }

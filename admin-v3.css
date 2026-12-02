@@ -267,3 +267,7 @@ body.has-sidebar.nav-collapsed #adminView .nav-group{ font-size:0; height:1px; p
 .as-people .as-contact a{ color:var(--ink-soft); text-decoration:none; } .as-people .as-contact a:hover{ color:var(--accent); text-decoration:underline; }
 .as-people li.is-off{ opacity:.6; }
 .as-facts .as-quiet, .as-p-help .as-quiet{ margin-left:0; }
+
+/* v2.8: on phones and tablets the admin menu opened UNDER the dark backdrop (#adminView is its own layer because of
+   "isolation"), so every tap closed it. While the menu is open the admin screen is not its own layer. */
+@media (max-width:900px){ body.has-sidebar.nav-open #adminView{ isolation:auto; } }

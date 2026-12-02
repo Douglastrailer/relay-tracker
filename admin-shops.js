@@ -63,13 +63,16 @@ async function renderShopTable(boxId){
   const box = document.getElementById(boxId);
   if(!box || typeof session === 'undefined' || !session || session.role !== 'admin') return;
   if(!astState.loaded) box.innerHTML = (typeof skelRows === 'function' ? skelRows(4, { wide: true }) : '<p class="meta">Loading…</p>');
-  const { data, error } = await sb.rpc('admin_shop_table');
+  const [{ data, error }, mail] = await Promise.all([sb.rpc('admin_shop_table'), sb.rpc('admin_shop_mail_addresses')]);
   if(error){
     const missing = /admin_shop_table|schema cache|does not exist/i.test(error.message || '');
     box.innerHTML = `<p class="form-error">${missing ? 'This screen needs the database update 0065_shop_control.sql. Run it in Supabase → SQL Editor, then refresh.' : astEsc(error.message)}</p>`;
     return;
   }
   astState.rows = data || []; astState.loaded = true;
+  // v2.8: each shop's own Relay email address (invoices go out from it, customers' replies come back to it)
+  const addr = {}; ((mail && !mail.error && mail.data) || []).forEach(m => { addr[m.org_id] = m.address; });
+  astState.rows.forEach(r => { r.mail_address = addr[r.org_id] || null; });
   if(typeof subState !== 'undefined') subState.rows = astState.rows;   // subs.js (invoice forms, register) reads the shop from here
   document.querySelectorAll('body > .row-menu.ast-float').forEach(m => m.remove());
   if(boxId === 'adminSubsBox') astDrawBilling(box, boxId); else astDrawShops(box, boxId);
@@ -88,7 +91,7 @@ const AST_ROLE = t => t.role === 'shop' ? (t.staff_role === 'owner' ? 'Owner' : 
 function astSearchMatch(r, q){
   if(!q) return true;
   const people = (Array.isArray(r.team) ? r.team : []).flatMap(t => [t.name, t.email, t.phone]);
-  return [r.name, r.owner_name, r.contact_email, r.contact_phone, r.billing_email, r.voice_number, ...people].some(v => String(v || '').toLowerCase().includes(q));
+  return [r.name, r.owner_name, r.contact_email, r.contact_phone, r.billing_email, r.voice_number, r.mail_address, ...people].some(v => String(v || '').toLowerCase().includes(q));
 }
 function astSorted(rows, ui, valueOf){
   return rows.slice().sort((a, b) => { const x = valueOf(a), y = valueOf(b); return (x > y ? 1 : x < y ? -1 : 0) * ui.dir || String(a.name).localeCompare(String(b.name)); });
@@ -161,7 +164,7 @@ function astDrawShops(box, boxId){
     <div class="as-bar">${astChips(AST_SHOP_FILTERS, ui, k => k === 'all' ? active : n(k))}
       <input type="search" class="as-search" placeholder="Find a shop, owner, email or phone" value="${astEsc(ui.q)}" aria-label="Find a shop"></div>
     <div class="as-table-wrap"><table class="as-table as-shops"><thead><tr>
-      ${astSortTh(ui, 'name', 'Shop')}<th>Owner</th>${astSortTh(ui, 'people', 'People', 'num')}${astSortTh(ui, 'work', 'Work orders, 30 days', 'num')}<th>AI phone line</th><th>Access</th>${astSortTh(ui, 'joined', 'Joined')}
+      ${astSortTh(ui, 'name', 'Shop and its Relay email')}<th>Owner</th>${astSortTh(ui, 'people', 'People', 'num')}${astSortTh(ui, 'work', 'Work orders, 30 days', 'num')}<th>AI phone line</th><th>Access</th>${astSortTh(ui, 'joined', 'Joined')}
     </tr></thead><tbody>
       ${shown.length ? shown.map(astShopRow).join('') : `<tr><td colspan="7" class="as-empty">No shops here. <button type="button" class="link" data-astclear="1">Show all</button></td></tr>`}
     </tbody></table></div>`;
@@ -179,7 +182,7 @@ function astShopRow(r){
     : r.access === 'pending' ? `<button type="button" class="as-approve" data-approve="${astEsc(r.org_id)}">Approve</button>`
     : r.access === 'rejected' ? '<span class="as-status as-muted"><i></i>Rejected</span>' : '<span class="as-status as-ok"><i></i>Approved</span>';
   return `<tr data-org="${astEsc(r.org_id)}" data-state="${astEsc(r.state)}" tabindex="0" aria-label="Open ${astEsc(r.name)}">
-    <td class="as-shop"><b>${astEsc(r.name)}</b>${r.locations > 1 ? `<div class="as-sub">${r.locations} locations</div>` : ''}</td>
+    <td class="as-shop"><b>${astEsc(r.name)}</b>${r.mail_address ? `<div class="as-sub as-mail" title="This shop's Relay email address: invoices and messages go out from it, replies come back to it">${astEsc(r.mail_address)}</div>` : ''}${r.locations > 1 ? `<div class="as-sub">${r.locations} locations</div>` : ''}</td>
     <td class="as-owner">${astLeads(r).length ? astLeads(r).map(t => `<div class="as-person"><span>${astEsc(t.name || 'No name')}</span><span class="as-sub">${astEsc(t.email || t.phone || 'No email on file')}</span></div>`).join('') : '<span class="as-quiet">No owner on file</span>'}</td>
     <td class="num">${Number(r.people || 0)}</td>
     <td class="num">${Number(r.jobs_30d || 0)}</td>

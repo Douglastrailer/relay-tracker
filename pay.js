@@ -142,6 +142,26 @@ function wirePayments(doc, st){
     amt.addEventListener('input', extraNote);
     const refLabel = () => { document.getElementById('payRefLabel').textContent = payRefLabel(method.value) + (['check', 'money_code'].includes(method.value) ? ' (required)' : ''); };
     method.addEventListener('change', refLabel); refLabel();
+    // v2.8: paying by card and the shop has a card fee (Settings): offer to add it to the invoice first (the customer sees it as a line)
+    const cur = typeof estCurrent !== 'undefined' && estCurrent && estCurrent.doc && estCurrent.doc.id === doc.id ? estCurrent : null;
+    const feePct = cur ? Number((cur.org || {}).card_fee_percent) || 0 : 0;
+    const hasFee = cur ? cur.lines.some(l => l.card_fee_pct != null) : true;
+    const feeAmt = Math.round(Math.max(0, Number(doc.total) || 0) * feePct) / 100;
+    let feeBox = null;
+    if(feePct > 0 && !hasFee && feeAmt > 0){
+      feeBox = document.createElement('label'); feeBox.className = 'pay-cardfee hidden'; feeBox.id = 'payCardFeeBox';
+      feeBox.innerHTML = `<input type="checkbox" id="payCardFee" checked> <span>${esc(relayFmt('Add the card fee ({p}%): {m}', { p: feePct, m: money2(feeAmt) }))}</span>`;
+      const mf = method.closest('.field'); (mf || method).insertAdjacentElement('afterend', feeBox);
+      const syncAmt = () => {   // the amount follows the fee while it is still the full balance
+        const on = method.value === 'card' && document.getElementById('payCardFee').checked, a = Math.round(parseFloat(amt.value) * 100) / 100;
+        const full = Math.round(st.bal * 100) / 100, withFee = Math.round((st.bal + feeAmt) * 100) / 100;
+        if(on && Math.abs(a - full) < 0.005) amt.value = withFee.toFixed(2);
+        if(!on && Math.abs(a - withFee) < 0.005) amt.value = full.toFixed(2);
+        amt.dispatchEvent(new Event('input'));
+      };
+      const showFee = () => { feeBox.classList.toggle('hidden', method.value !== 'card'); syncAmt(); };
+      method.addEventListener('change', showFee); document.getElementById('payCardFee').addEventListener('change', syncAmt); showFee();
+    }
     document.getElementById('payCam').addEventListener('change', (e) => takeFiles(e.target.files));
     document.getElementById('payFiles').addEventListener('change', (e) => takeFiles(e.target.files));
     document.getElementById('payAdd').onclick = async () => {
@@ -156,6 +176,12 @@ function wirePayments(doc, st){
         if(dup && dup.length && !(await relayConfirm({ title: 'Money code already used', message: `Money code ${ref} was already recorded${dup[0].invoices && dup[0].invoices.doc_number ? ' on ' + dup[0].invoices.doc_number : ''}. Record it again anyway?`, confirmText: 'Record it again' }))) return;
       }
       const btn = document.getElementById('payAdd'); btn.disabled = true;
+      const feeTick = document.getElementById('payCardFee');
+      if(m === 'card' && feeTick && feeTick.checked && feeBox && !feeBox.classList.contains('hidden')){   // the card fee goes on the invoice first
+        const { error: fe } = await sb.rpc('invoice_card_fee', { p_invoice: doc.id, p_on: true });
+        if(fe){ btn.disabled = false; err.textContent = fe.message || friendlyError(fe).message; return; }
+        st.bal = Math.round((st.bal + feeAmt) * 100) / 100;
+      }
       const { data, error } = await sb.from('payments').insert([{ invoice_id: doc.id, amount, method: m, reference: ref || null,
         paid_on: document.getElementById('payDate').value || null, note: document.getElementById('payNote').value.trim() || null }]).select('id').single();
       if(error){ btn.disabled = false; err.textContent = error.message || friendlyError(error).message; return; }   // the database's own words (e.g. "Enter the check number.")
