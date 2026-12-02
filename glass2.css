@@ -359,7 +359,8 @@ html[data-design="2"] .g2-water{ padding:0 18px; min-height:44px; border-radius:
 html[data-design="2"] .g2-water:hover{ filter:brightness(1.06); }
 
 /* ---- 17. Every floating box is solid (the tour box, Natasha's panel, notices, suggestion lists and small menus were see-through) ---- */
-html[data-design="2"] :is(.tour-pop, .assist-panel, .complete-toast, .address-suggestions, .wo-move-menu, .rss-list, .nav-fly, .map-satellite-toggle){
+/* v2.9: .nav-fly only when it really floats (the collapsed menu). In the open menu the sub-pages are plain menu lines, not a white box (Douglas, 2 Dec). */
+html[data-design="2"] :is(.tour-pop, .assist-panel, .complete-toast, .address-suggestions, .wo-move-menu, .rss-list, body.nav-collapsed .nav-fly, .map-satellite-toggle){
   background:var(--g2-pop) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; border:1px solid var(--g2-edge); box-shadow:var(--g2-shadow); }
 
 /* the boxes that use --card (Messages list and conversation, small pills) follow the glass card colour */
@@ -380,3 +381,10 @@ html[data-design="2"] nav.wo-tabs{ overflow:visible !important; position:relativ
 html[data-design="2"] .g2-tabmore[open]{ z-index:70; }
 html[data-design="2"] .g2-tabmore .g2-more-menu{ z-index:80; top:calc(100% + 4px); }
 html[data-design="2"] .wo-actions{ position:relative; z-index:7; overflow:visible !important; }
+
+/* v2.9: the account card is the menu's footer (sticky at the bottom). A sticky footer stops at the menu's bottom PADDING, so any
+   bottom padding left a strip under the card where menu items scrolled by (Admin: 18px from admin-v3.css, "VIN lookup" showed
+   under the card; the collapsed menu: 10px). Menus with the account card have no bottom padding. */
+html[data-design="2"] body.in-app .dash-tabs:has(.nav-account),
+html[data-design="2"] body.in-app #adminView .dash-tabs:has(.nav-account),
+html[data-design="2"] body.has-sidebar.nav-collapsed .dash-tabs:has(.nav-account){ padding-bottom:0 !important; }
