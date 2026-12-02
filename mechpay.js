@@ -90,7 +90,7 @@ async function loadInvoiceLabor(doc){
       st.rows.push({ id: m.id, name: m.name, worked: null, hours: '', hoursDefault: 0, rate: '', rateDefault: null }); draw(); };
     const un = document.getElementById('mpUndoNone');
     if(un) un.onclick = () => { st.none = false; draw(); };
-    document.getElementById('mpSave').onclick = save;
+    const sv = document.getElementById('mpSave'); if(sv) sv.onclick = save;   // the window may have been closed while this loaded
   };
   draw();
 }

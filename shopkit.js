@@ -49,6 +49,7 @@ async function remInvoiceBox(doc){
     <div class="sk-rem-acts"><button type="button" class="ghost-btn" id="remNow"${d.address ? '' : ' disabled'}>Send reminder now</button>
       <button type="button" class="text-btn" id="remInvToggle">${d.invoice_off ? 'Turn reminders back on for this invoice' : 'Stop reminders for this invoice'}</button>
       ${d.customer_id && !accountant ? `<button type="button" class="text-btn" id="remCustToggle">${d.customer_off ? 'Turn reminders back on for this customer' : 'Stop reminders for this customer'}</button>` : ''}</div></details>`;
+  if(!document.getElementById('remNow')) return;   // the invoice window was closed while this loaded
   document.getElementById('remNow').onclick = async () => {
     if(!(await relayConfirm({ message: relayFmt('Email a reminder for {o} to {a} now?', { o: skMoney(d.owed), a: d.address }), confirmText: 'Send' }))) return;
     const { error: e } = await sb.rpc('send_reminder_now', { p_invoice: doc.id });
