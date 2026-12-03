@@ -9,7 +9,58 @@ let assistMsgs = [];          // conversation sent to the assistant (text only)
 let assistBusy = false;
 const ASSIST_SUGGEST = { shop:['Jobs waiting for parts', 'Unpaid invoices', 'Open road calls', 'Who is available?', 'Low stock items', 'What should we order?', 'Parts used this month'],
   mechanic:['My open jobs', 'Jobs waiting for parts', 'Open road calls'], fleet:['Which of my trucks are in the shop?', 'What do I owe?', 'Recent repairs'] };
-const assistSuggest = () => ASSIST_SUGGEST[session && ['mechanic','fleet'].includes(session.role) ? session.role : 'shop'];
+// v2.10: for the shop, the first suggestions fit the page that is open (ideas from Douglas's BigShop review)
+const ASSIST_PAGE_SUGGEST = {
+  'shop-overview': ['What needs my attention today?', 'How much did we invoice this week?', 'Work orders with no activity for 7+ days'],
+  'shop-jobs': ['Work orders with no activity for 7+ days', 'Jobs waiting for parts', 'Finished work orders not invoiced yet'],
+  'shop-invoices': ['Unpaid invoices', 'Invoices more than 30 days late', 'How much did we invoice this week?'],
+  'shop-pastdue': ['Invoices more than 30 days late', 'Which customer owes the most?', 'Unpaid invoices'],
+  'shop-inventory': ['Low stock items', 'What should we order?', 'Parts used this month'],
+  'shop-customers': ['Which customer owes the most?', 'Our best customers this month', 'Customers with open work orders'],
+  'shop-units': ['Units in the shop right now', 'Last repair on a unit', 'Units with open work orders'],
+  'shop-dispatch': ['Open road calls', 'Who is available?', 'Road calls waiting for a mechanic'],
+  'shop-team': ['Who is available?', 'Hours worked this week', 'Open work orders per mechanic'],
+  'shop-schedule': ['What is scheduled today?', 'Who is available?', 'Open road calls']
+};
+function assistPage(){ const p = document.querySelector('#shopView > .dash-panel:not(.hidden)'); return p ? p.id : ''; }
+const assistSuggest = () => {
+  const role = session && ['mechanic','fleet'].includes(session.role) ? session.role : 'shop';
+  const page = role === 'shop' && session && session.role === 'shop' ? ASSIST_PAGE_SUGGEST[assistPage()] : null;
+  return page ? page.concat(ASSIST_SUGGEST.shop.filter(s => !page.includes(s))).slice(0, 7) : ASSIST_SUGGEST[role];
+};
+// after an answer: up to three next questions on the same subject (never one already asked)
+const ASSIST_FOLLOW = [
+  [/invoice|unpaid|owe|paid|payment|overdue|late|revenue|money|\$/i, ['Invoices more than 30 days late', 'Which customer owes the most?', 'How much did we invoice this week?']],
+  [/estimate|approv/i, ['Estimates waiting for approval', 'Finished work orders not invoiced yet', 'Unpaid invoices']],
+  [/part|stock|order|inventory/i, ['What should we order?', 'Low stock items', 'Jobs waiting for parts']],
+  [/road|dispatch|mechanic|available|call/i, ['Who is available?', 'Open road calls', 'Open work orders per mechanic']],
+  [/work order|job|wo-|unit|truck|trailer/i, ['Work orders with no activity for 7+ days', 'Jobs waiting for parts', 'Finished work orders not invoiced yet']]
+];
+function assistFollowUps(){
+  const asked = new Set(assistMsgs.filter(m => m.role === 'user').map(m => m.content.toLowerCase()));
+  const lastQ = [...assistMsgs].reverse().find(m => m.role === 'user'), lastA = assistMsgs[assistMsgs.length - 1];
+  const text = ((lastQ && lastQ.content) || '') + ' ' + ((lastA && lastA.content) || '');
+  const hit = ASSIST_FOLLOW.find(([re]) => re.test(text));
+  const pool = (hit ? hit[1] : []).concat(assistSuggest());
+  return [...new Set(pool)].filter(s => !asked.has(s.toLowerCase())).slice(0, 3);
+}
+// the input box shows a different example every few seconds while it is empty
+const ASSIST_EXAMPLES = { shop: ['e.g. Find the last brake repair on trailer 7790', 'e.g. Which invoices are more than 30 days late?', 'e.g. Jobs waiting for parts',
+    'e.g. Who is available for a road call?', 'e.g. What should we order this week?', 'e.g. How much did we invoice this month?'],
+  mechanic: ['e.g. My open jobs', 'e.g. Jobs waiting for parts'], fleet: ['e.g. Which of my trucks are in the shop?', 'e.g. What do I owe?'] };
+let assistExTimer = null, assistExN = 0;
+function assistRotateExamples(on){
+  clearInterval(assistExTimer); assistExTimer = null;
+  const inp = document.getElementById('assistInput'); if(!inp || !on || !session) return;
+  const list = ASSIST_EXAMPLES[['mechanic','fleet'].includes(session.role) ? session.role : 'shop'];
+  assistExTimer = setInterval(() => {
+    const p = document.getElementById('assistPanel');
+    if(!p || p.classList.contains('hidden')){ assistRotateExamples(false); return; }
+    if(inp.value || document.hidden) return;
+    assistExN = (assistExN + 1) % list.length;
+    inp.placeholder = typeof relayFmt === 'function' ? relayFmt(list[assistExN]) : list[assistExN];
+  }, 4000);
+}
 
 function assistTextHtml(t){
   // Escape, then: **bold**, line breaks, and WO numbers become links.
@@ -24,6 +75,8 @@ function assistRender(){
       <div class="assist-sugg">${assistSuggest().map(s => `<button type="button" class="assist-chip" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`)
     + assistMsgs.map((m, i) => `<div class="assist-msg ${m.role}">${m.role === 'user' ? esc(m.content) : assistTextHtml(m.content || '')}
         ${m.action ? assistActionHtml(m.action, i) : ''}${m.error ? `<div class="assist-err">${esc(m.error)}</div>` : ''}</div>`).join('')
+    + (session && !assistBusy && assistMsgs.length && assistMsgs[assistMsgs.length - 1].role === 'assistant' && !assistMsgs[assistMsgs.length - 1].error && !assistMsgs[assistMsgs.length - 1].action
+        ? (f => f.length ? `<div class="assist-sugg assist-follow" aria-label="Ask next">${f.map(s => `<button type="button" class="assist-chip" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : '')(assistFollowUps()) : '')
     + (assistBusy ? '<div class="assist-msg assistant assist-typing"><span></span><span></span><span></span></div>' : '');
   log.scrollTop = log.scrollHeight;
   log.querySelectorAll('[data-q]').forEach(b => b.onclick = () => assistAsk(b.dataset.q));
@@ -126,7 +179,7 @@ function assistVoice(){
   assistRec.onerror = () => { btn.classList.remove('rec'); assistRec = null; };
   btn.classList.add('rec'); assistRec.start();
 }
-function openAssist(){ document.getElementById('assistPanel').classList.remove('hidden'); assistRender(); document.getElementById('assistInput').focus(); }
+function openAssist(){ document.getElementById('assistPanel').classList.remove('hidden'); assistRender(); document.getElementById('assistInput').focus(); assistRotateExamples(true); }
 function closeAssist(){ const p = document.getElementById('assistPanel'); if(p) p.classList.add('hidden'); }
 function initAssist(){
   const fab = document.getElementById('assistFab');

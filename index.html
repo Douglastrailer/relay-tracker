@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="vendor-leaflet-1.9.4.css?v=1eb6360632"/>
 <script src="look.js?v=0465e61215"></script>
 <script src="design2.js?v=1c00e19cc6"></script>
-<link rel="stylesheet" href="style.css?v=2885f03ef3"/>
+<link rel="stylesheet" href="style.css?v=ac0053f94a"/>
 <link rel="stylesheet" href="admin-v3.css?v=6a35ae02ad">
 <link rel="stylesheet" href="fmcsa.css?v=4ce216b70d">
 <link rel="stylesheet" href="glass.css?v=9a1209bb09">
@@ -834,7 +834,7 @@
     <div class="dash-panel hidden" id="shop-jobs">
       <div class="rec-toolbar wo-toolbar">
         <input type="search" id="woFilterText" placeholder="Filter by WO #, customer, unit, complaint" aria-label="Filter work orders">
-        <select id="woFilterGroup" aria-label="Show"><option value="open">Open</option><option value="waiting">Waiting (approval or parts)</option><option value="roadside">Roadside</option><option value="inshop">In shop</option><option value="done">Completed</option><option value="all">All</option></select>
+        <select id="woFilterGroup" aria-label="Show"><option value="open">Open</option><option value="waiting">Waiting (approval or parts)</option><option value="roadside">Roadside</option><option value="inshop">In shop</option><option value="done">Completed</option><option value="stale">No activity 7+ days</option><option value="toinvoice">Finished, not invoiced</option><option value="all">All</option></select>
         <select id="woFilterTech" aria-label="Technician"><option value="">All technicians</option></select>
         <button type="button" class="ghost-btn" id="woRequestsBtn">Requests <span class="wo-req-count" id="woReqCount"></span></button>
         <button type="button" id="woNewBtn">+ New work order</button>
@@ -1329,7 +1329,8 @@
     <div id="custBody"></div>
   </div>
 </div>
-<script src="shop.js?v=f3bc1798d7" defer></script>
+<script src="shop.js?v=763041c32d" defer></script>
+<script src="insights.js?v=3da33b84cc" defer></script>
 <script src="ops.js?v=6c3904d826" defer></script>
 <script src="pay.js?v=cbbefcdcd8" defer></script>
 <script src="mechpay.js?v=7e16b86339" defer></script>
@@ -1339,7 +1340,7 @@
 <script src="shopkit.js?v=0f27fc5719" defer></script>
 <script src="inbox.js?v=f58d362ac5" defer></script>
 <script src="trash.js?v=7ba471bb7a" defer></script>
-<script src="glass2.js?v=f5e497f5b5" defer></script>
+<script src="glass2.js?v=3b2273b1ff" defer></script>
 <script src="docstyle.js?v=2d25783aec" defer></script>
 <script src="finance.js?v=3b8183f1de" defer></script>
 <script src="dispatch.js?v=d696d666d1" defer></script>
@@ -1360,7 +1361,7 @@
     <div id="scanBody"></div>
   </div>
 </div>
-<script src="assist.js?v=d2bce3ebea" defer></script>
+<script src="assist.js?v=2ba7b10005" defer></script>
 <script src="scan.js?v=cb6a66aa69" defer></script>
 <script src="r6.js?v=25d2498733" defer></script>
 <script src="profit.js?v=9284a0bb14" defer></script>
@@ -1375,7 +1376,7 @@
 <script src="training.js?v=13bdd37312" defer></script>
 <script src="ux.js?v=f6d2d89507" defer></script>
 <script src="subs.js?v=6abde4f6ef" defer></script>
-<script src="nav.js?v=0aad28eb78" defer></script>
+<script src="nav.js?v=9ba155ac77" defer></script>
 <script src="safety.js?v=59cbe0a228" defer></script>
 <script src="offline.js?v=59b2632a55" defer></script>
 <script src="account.js?v=8b08c5fd91" defer></script>

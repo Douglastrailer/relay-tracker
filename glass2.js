@@ -32,7 +32,7 @@
     if(side){
       if(!box){ box = document.createElement('div'); box.id = 'navAccount'; box.className = 'nav-account'; }
       if(!side.querySelector('.nav-version') && typeof RELAY_VERSION !== 'undefined'){   // the fleet and admin sidebars carry the version label too (the shop one gets it from nav.js)
-        var ver = document.createElement('div'); ver.className = 'nav-version'; ver.textContent = 'Relay v' + RELAY_VERSION.n;
+        var ver = document.createElement('div'); ver.className = 'nav-version'; ver.textContent = 'Relay v' + RELAY_VERSION.n; if(typeof relayWhatsNew === 'function' && typeof session !== 'undefined' && session && session.role === 'admin'){ ver.setAttribute('role', 'button'); ver.tabIndex = 0; }
         ver.title = 'v' + RELAY_VERSION.n + ' \u00b7 ' + RELAY_VERSION.date; ver.setAttribute('data-no-i18n', ''); side.appendChild(ver);
       }
       if(box.parentNode !== side) side.appendChild(box);

@@ -3649,3 +3649,38 @@ body > footer a{ color:inherit; }
 .pay-cardfee.hidden{ display:none; }
 .pay-cardfee input{ width:auto; margin:0; }
 .est-line.is-cardfee input[readonly], .est-line.is-cardfee select:disabled{ background:transparent; border-style:dashed; color:var(--ink-soft); }
+
+/* v2.10 Dashboard: Needs attention + How it's going (insights.js), and the work order "No activity" tag */
+.ins-box{ display:grid; gap:14px; margin:14px 0 18px; }
+.ins-head{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+.ins-head h3{ margin:0; font-size:1rem; }
+.ins-count{ min-width:22px; padding:1px 8px; border-radius:999px; background:var(--accent-soft, rgba(13,92,110,.1)); color:var(--accent); font-weight:700; font-size:.8rem; text-align:center; }
+.ins-attn, .ins-period{ background:var(--card, var(--panel)); border:1px solid var(--line); border-radius:16px; padding:14px; }
+.ins-alert{ display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:10px 12px; margin-top:8px; border-radius:12px; border:1px solid var(--line);
+  background:transparent; color:var(--ink); font:inherit; cursor:pointer; }
+.ins-alert:hover{ background:var(--accent-soft, rgba(13,92,110,.06)); }
+.ins-dot{ flex:0 0 10px; width:10px; height:10px; border-radius:50%; background:var(--ink-soft); }
+.ins-warn .ins-dot{ background:#D98A00; } .ins-bad .ins-dot{ background:#D64545; } .ins-good .ins-dot{ background:#1FA971; } .ins-info .ins-dot{ background:var(--accent); }
+.ins-text{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.ins-text b{ font-size:.92rem; } .ins-text span{ font-size:.8rem; color:var(--ink-soft); overflow-wrap:anywhere; }
+.ins-act{ flex:0 0 auto; font-size:.82rem; font-weight:700; color:var(--accent); white-space:nowrap; }
+.ins-chips{ display:flex; gap:4px; background:var(--panel-2, rgba(0,0,0,.04)); border:1px solid var(--line); border-radius:999px; padding:3px; }
+.ins-chip{ border:0; background:none; padding:6px 12px; border-radius:999px; font:inherit; font-size:.8rem; font-weight:600; color:var(--ink-soft); cursor:pointer; }
+.ins-chip.on{ background:var(--accent); color:#fff; }
+.ins-cards{ display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:10px; }
+.ins-card{ display:flex; flex-direction:column; gap:4px; padding:12px; border:1px solid var(--line); border-radius:12px; }
+.ins-label{ font-size:.8rem; color:var(--ink-soft); font-weight:600; }
+.ins-card b{ font-size:1.35rem; }
+.ins-vs{ font-size:.76rem; color:var(--ink-soft); }
+.ins-vs i{ font-style:normal; font-weight:700; } .ins-vs i.up{ color:#1FA971; } .ins-vs i.down{ color:#D64545; }
+.wo-stale{ display:inline-block; margin-left:4px; padding:1px 7px; border-radius:999px; background:rgba(217,138,0,.14); color:#9A6200; font-size:.7rem; font-weight:700; white-space:nowrap; }
+html[data-theme="dark"] .wo-stale, body.dark .wo-stale{ color:#F2B14A; }
+@media (max-width:560px){ .ins-head{ align-items:flex-start; } .ins-chips{ width:100%; } .ins-chip{ flex:1; } .ins-cards{ grid-template-columns:1fr 1fr; gap:8px; } .ins-card{ padding:10px; } .ins-card b{ font-size:1.15rem; } }
+
+/* v2.10: "Relay vX.Y" opens What's new */
+.nav-version[role="button"]{ cursor:pointer; text-decoration:underline dotted; text-underline-offset:3px; }
+.nav-version[role="button"]:hover{ opacity:1; color:var(--accent); }
+.relay-news-v{ margin:0 0 14px; } .relay-news-v h4{ margin:0 0 6px; font-size:.95rem; }
+.relay-news-v ul{ margin:0; padding-left:18px; display:grid; gap:5px; font-size:.88rem; line-height:1.45; }
+.relay-news-tag{ display:inline-block; margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--accent); color:#fff; font-size:.7rem; vertical-align:middle; }
+.assist-follow{ margin:2px 0 10px; }

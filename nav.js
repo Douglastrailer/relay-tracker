@@ -7,7 +7,30 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.9', date: '2026-12-02', note: 'Menu: nothing under the account card; sub-pages are plain menu lines, not a box' };
+const RELAY_VERSION = { n: '2.10', date: '2026-12-02', note: 'Dashboard: How it\'s going (vs last period) and Needs attention; No activity tags; Natasha follow-ups; What\'s new' };
+// v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
+const RELAY_NEWS = [
+  ['2.10', '2 Dec 2026', ['Dashboard: "How it\'s going" shows Today, This week or This month, each number compared with the period before.',
+    'Dashboard: "Needs attention" lists what is stuck: work orders with no activity for 7+ days, finished work not invoiced, drafts not sent, overdue invoices, estimates waiting, parts running low. Click one to open the list.',
+    'Work orders: a "No activity 9d" tag on work orders nobody has touched for a week, and two new filters.',
+    'Natasha suggests questions that fit the page you are on, and offers next questions after each answer.',
+    'This "What\'s new" window.']],
+  ['2.9', '2 Dec 2026', ['The menu: nothing shows under your account card any more, and sub-pages (like Settings) are plain menu lines.']],
+  ['2.8', '2 Dec 2026', ['Card fee: set your percent in Settings, add it to an invoice in one click, or when a customer pays by card. The customer sees it as its own line.',
+    '"+ New estimate or invoice" asks which one first.', 'Work orders are a plain list again.',
+    'New work order: Road service and In-shop service are clearly marked.', 'Relay admin: Messages for douglas@relayfleet.us, every shop\'s Relay email, and a working menu on phones.']]
+];
+function relayWhatsNew(){
+  const T = s => (typeof relayFmt === 'function' ? relayFmt(s) : s);
+  const box = document.createElement('div'); box.className = 'relay-news';
+  box.innerHTML = RELAY_NEWS.map(([v, d, items], i) => `<section class="relay-news-v"><h4>Relay v${esc(v)} <span class="meta">${esc(d)}</span>${i === 0 ? ` <span class="relay-news-tag">${esc(T('Latest'))}</span>` : ''}</h4>`
+    + `<ul>${items.map(x => `<li>${esc(T(x))}</li>`).join('')}</ul></section>`).join('');
+  if(typeof openFormSheet === 'function') openFormSheet(T("What's new in Relay"), [box]);
+  else if(typeof relayNotice === 'function') relayNotice(RELAY_NEWS[0][2].join('\n'), { kind: 'info', title: "What's new" });
+}
+const relayNewsFor = () => typeof session !== 'undefined' && session && ['shop', 'admin'].includes(session.role);   // the notes are about shop screens
+document.addEventListener('click', e => { if(e.target.closest && e.target.closest('.nav-version') && relayNewsFor()) relayWhatsNew(); });
+document.addEventListener('keydown', e => { if((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('nav-version') && relayNewsFor()){ e.preventDefault(); relayWhatsNew(); } });
 const NAV_GROUPS = [
   { id: 'overview',  label: 'Overview',            tabs: ['shop-overview'] },
   { id: 'work',      label: 'Work orders',         tabs: ['shop-jobs', 'shop-requests', 'shop-floor', 'shop-inspections', 'shop-history', 'shop-pastdue'] },
@@ -114,7 +137,7 @@ function buildNav(){
   host.insertBefore(list, host.firstChild);
   if(window.relayDesign && window.relayDesign.on) navRegroup(list);
   const ver = document.createElement('div'); ver.className = 'nav-version'; ver.id = 'navVersion';
-  ver.textContent = 'Relay v' + RELAY_VERSION.n; ver.title = 'v' + RELAY_VERSION.n + ' \u00b7 ' + RELAY_VERSION.date; ver.setAttribute('data-no-i18n', '');   // a name and a number: the same in every language
+  ver.textContent = 'Relay v' + RELAY_VERSION.n; ver.title = 'v' + RELAY_VERSION.n + ' \u00b7 ' + RELAY_VERSION.date; ver.setAttribute('role', 'button'); ver.tabIndex = 0; ver.setAttribute('data-no-i18n', '');   // a name and a number: the same in every language
   list.appendChild(ver);   // the new design: Work / Customers / Money / Shop
   list.addEventListener('click', e => { const b = e.target.closest('[data-navgroup]'); if(b) navOpen(b.dataset.navgroup, (() => { try { return localStorage.getItem('relay.nav.' + b.dataset.navgroup); } catch(_){ return null; } })()); });
   // the sub-tab bar sits at the top of the page content

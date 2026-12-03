@@ -8,6 +8,14 @@ const shopMoney = n => '$' + Number(n || 0).toLocaleString(undefined, { minimumF
 const shopMoney0 = n => '$' + Math.round(Number(n || 0)).toLocaleString();
 const WAITING_SET = ['waiting_approval','waiting_parts'];
 let woCache = { active:[], history:[], mechanics:[], metrics:{} };
+// v2.10: days since anything changed on an open work order, and its "No activity 9d" tag (7 days or more)
+const WO_DONE = ['complete','invoiced','paid','cancelled'];
+function woIdleDays(j){ return Math.floor((Date.now() - new Date(j.updated_at || j.created_at).getTime()) / 86400000); }
+function woStaleTag(j){
+  if(!j || WO_DONE.includes(j.status)) return '';
+  const d = woIdleDays(j);
+  return d >= 7 ? ` <span class="wo-stale" title="${esc(relayFmt('Nothing has changed on this work order for {n} days', { n: d }))}">${esc(relayFmt('No activity {n}d', { n: d }))}</span>` : '';
+}
 
 function goToPanel(target){
   const t = document.querySelector(`.dash-tab[data-target="${target}"]`);
@@ -135,15 +143,17 @@ function renderWorkOrdersList(active, history, mechanics, metrics){
   const q = ((document.getElementById('woFilterText') || {}).value || '').trim().toLowerCase();
   let rows = group === 'done' ? woCache.history : group === 'all' ? woCache.active.concat(woCache.history) : woCache.active;
   if(group === 'waiting') rows = rows.filter(j => WAITING_SET.includes(j.status));
+  if(group === 'stale') rows = woCache.active.filter(j => woIdleDays(j) >= 7).sort((a, b) => woIdleDays(b) - woIdleDays(a));   // v2.10
+  if(group === 'toinvoice') rows = woCache.history.filter(j => j.status === 'complete');
   if(group === 'roadside') rows = rows.filter(j => j.job_type === 'mobile');
   if(group === 'inshop') rows = rows.filter(j => j.job_type === 'inshop');
   if(tech) rows = rows.filter(j => j.mechanic_id === tech);
   if(q) rows = rows.filter(j => [j.ro_number, j.ro_number && j.ro_number.replace(/^WO-0*/, ''), j.customer, j.vehicle, j.complaint].some(v => v && String(v).toLowerCase().includes(q)));
-  rows = rows.slice().sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at));
+  if(group !== 'stale') rows = rows.slice().sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at));
   const name = id => (woCache.mechanics.find(m => m.id === id) || {}).name || 'Unassigned';
   // only the rows that changed are redrawn; the list keeps its place and focus
   const woRowHtml = j => `<div class="wo-row" data-job="${j.id}" tabindex="0" role="button" aria-label="${esc(relayFmt('Open {wo}', { wo: j.ro_number || '#' + j.id }))}">
-        <span><span class="ro-num">${esc(j.ro_number || '#' + j.id)}</span>${j.job_type === 'mobile' ? ' <span class="wo-road">ROAD</span>' : ''}${j.priority === 'urgent' || j.priority === 'high' ? ` <span class="prio-chip prio-${esc(j.priority)}">${esc(PRIORITY_LABELS[j.priority])}</span>` : ''}</span>
+        <span><span class="ro-num">${esc(j.ro_number || '#' + j.id)}</span>${j.job_type === 'mobile' ? ' <span class="wo-road">ROAD</span>' : ''}${woStaleTag(j)}${j.priority === 'urgent' || j.priority === 'high' ? ` <span class="prio-chip prio-${esc(j.priority)}">${esc(PRIORITY_LABELS[j.priority])}</span>` : ''}</span>
         <span><b>${esc(j.customer || '')}</b><span class="meta"> · ${esc(j.vehicle || '')}</span>${typeof locTag === 'function' ? locTag(j.location_id) : ''}</span>
         <span class="wo-svc">${esc(j.complaint || '—')}</span>
         <span>${esc(name(j.mechanic_id))}</span>
