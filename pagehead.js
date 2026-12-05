@@ -7,9 +7,10 @@
 //  - a heading inside the page that only repeats the page title is hidden.
 // The buttons are MOVED (same element, same id, same click), and put back when another page opens.
 // ============================================================
+// Only buttons that are written once in the page. Parts & inventory redraws its own toolbar (with "Add part or service")
+// every time the list refreshes, so its button stays where it is (v2.11 moved it and left a second, dead copy: Douglas, 5 Dec).
 const PH_MAIN = {
-  'shop-jobs': '#woNewBtn', 'shop-invoices': '#docNewBtn', 'shop-customers': '#addCustomerBtn', 'shop-units': '#addUnitBtn',
-  'shop-inventory': '#invAdd'
+  'shop-jobs': '#woNewBtn', 'shop-invoices': '#docNewBtn', 'shop-customers': '#addCustomerBtn', 'shop-units': '#addUnitBtn'
 };
 const PH = { moved: null, home: null, panel: '' };
 const PH_T = s => (typeof relayFmt === 'function' ? relayFmt(s) : s);
@@ -19,6 +20,12 @@ function phCurrent(){ const p = document.querySelector('#shopView > .dash-panel:
 function phRestore(){
   if(PH.moved && PH.home && PH.home.parentNode){ PH.home.parentNode.insertBefore(PH.moved, PH.home); PH.home.remove(); PH.moved.classList.remove('ph-main'); }
   PH.moved = null; PH.home = null;
+}
+// never two buttons with the same id: if the page has drawn its button again, the moved one goes back (and the copy is dropped)
+function phGuard(){
+  if(!PH.moved || !PH.moved.id) return;
+  const all = [...document.querySelectorAll('[id]')].filter(el => el.id === PH.moved.id);
+  if(all.length > 1){ const keep = PH.moved; phRestore(); keep.remove(); PH.panel = ''; }
 }
 function phTipSeen(k){ try { return localStorage.getItem('relay.tip.' + k) === '1'; } catch(_){ return false; } }
 function phUpdate(){
@@ -42,6 +49,7 @@ function phUpdate(){
     const sel = PH_MAIN[id], btn = sel ? document.querySelector('#' + id + ' ' + sel) : null;
     if(btn){ PH.home = document.createComment('ph-home'); btn.parentNode.insertBefore(PH.home, btn); acts.appendChild(btn); btn.classList.add('ph-main'); PH.moved = btn; }
   }
+  phGuard();
   // a heading that only repeats the page title
   const t = title ? title.textContent.trim().toLowerCase() : '';
   document.querySelectorAll('#shopView > .dash-panel .section-head h2.ph-same').forEach(h => h.classList.remove('ph-same'));

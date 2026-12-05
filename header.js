@@ -51,13 +51,15 @@ async function renderRecent(panel){
 const HDR_NEW = [
   ['Work order', 'shop-jobs', 'createJobBtn'],
   ['Estimate or invoice', 'shop-invoices', 'docNewBtn'],
+  ['Counter sale (parts, no repair)', '', 'sale:'],
   ['Customer', 'shop-customers', 'addCustomerBtn'],
   ['Unit (truck or trailer)', 'shop-units', 'addUnitBtn'],
   ['Receive parts (scan a vendor invoice)', 'shop-inventory', 'invScan']];   // v2 feature 7: easy to find
 function renderNew(panel){
-  panel.innerHTML = '<div class="hdr-head">Create new</div>' + HDR_NEW.filter(([, , btn]) => document.getElementById(btn)).map(([label, target, btn]) => `<button type="button" class="hdr-row hdr-new" data-np="${target}" data-nb="${btn}">${HDR_ICONS.plus}<b>${esc(label)}</b></button>`).join('');
+  panel.innerHTML = '<div class="hdr-head">Create new</div>' + HDR_NEW.filter(([, , btn]) => btn === 'sale:' ? (typeof saleCan === 'function' && saleCan()) : document.getElementById(btn)).map(([label, target, btn]) => `<button type="button" class="hdr-row hdr-new" data-np="${target}" data-nb="${btn}">${HDR_ICONS.plus}<b>${esc(label)}</b></button>`).join('');
   panel.querySelectorAll('[data-nb]').forEach(b => b.onclick = () => {
     closeHdr();
+    if(b.dataset.nb === 'sale:'){ if(typeof openCounterSale === 'function') openCounterSale(); return; }
     if(typeof goToPanel === 'function') goToPanel(b.dataset.np);
     setTimeout(() => { const t = document.getElementById(b.dataset.nb); if(t) t.click(); }, 60);
   });
@@ -65,6 +67,7 @@ function renderNew(panel){
 
 // v2.11: the top bar's "+ Work order" and "+ Estimate"
 function hdrQuick(what){
+  if(what === 'sale'){ if(typeof openCounterSale === 'function') openCounterSale(); return; }
   if(what === 'wo'){
     if(typeof goToPanel === 'function') goToPanel('shop-jobs');
     setTimeout(() => { const nb = document.getElementById('woNewBtn'), box = document.getElementById('woCreateBox');
@@ -161,7 +164,8 @@ function initHeaderTools(){
   const canJobs = typeof can !== 'function' || can('jobs'), canBill = typeof can !== 'function' || can('billing');
   const T = s => (typeof relayFmt === 'function' ? relayFmt(s) : s);
   const quick = (canJobs ? `<button type="button" class="hdr-quick" data-quick="wo">${HDR_ICONS.plus}<span>${esc(T('Work order'))}</span></button>` : '')
-    + (canBill ? `<button type="button" class="hdr-quick" data-quick="est">${HDR_ICONS.plus}<span>${esc(T('Estimate'))}</span></button>` : '');
+    + (canBill ? `<button type="button" class="hdr-quick" data-quick="est">${HDR_ICONS.plus}<span>${esc(T('Estimate'))}</span></button>` : '')
+    + (canBill ? `<button type="button" class="hdr-quick" data-quick="sale">${HDR_ICONS.plus}<span>${esc(T('Sale'))}</span></button>` : '');   // v2.12: counter sale
   if(quick){ box.insertAdjacentHTML('afterbegin', `<div class="hdr-quicks">${quick}</div>`); box.querySelectorAll('[data-quick]').forEach(b => b.onclick = e => { e.stopPropagation(); closeHdr(); hdrQuick(b.dataset.quick); }); }
   document.getElementById('hdrBtn-recent').onclick = e => { e.stopPropagation(); toggleHdr('recent', renderRecent); };
   document.getElementById('hdrBtn-new').onclick = e => { e.stopPropagation(); toggleHdr('new', renderNew); };

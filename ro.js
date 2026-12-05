@@ -194,7 +194,7 @@ function openUnitForm(id){
       <div class="rec-grid">
         <div class="field"><label>Unit number *</label><input id="ufNumber" maxlength="60" value="${val('unit_number')}" placeholder="e.g. 7790"></div>
         <div class="field"><label>Type</label><select id="ufType">${Object.keys(UNIT_TYPE_LABELS).map(k => `<option value="${k}" ${(u ? u.unit_type : 'trailer') === k ? 'selected' : ''}>${UNIT_TYPE_LABELS[k]}</option>`).join('')}</select></div>
-        <div class="field rec-span"><label>Customer</label><select id="ufCustomer"><option value="">No customer</option>${recordsCustomers.filter(c => c.active || (u && c.id === u.customer_id)).map(c => `<option value="${c.id}" ${u && u.customer_id === c.id ? 'selected' : ''}>${esc(c.company_name)}</option>`).join('')}</select></div>
+        <div class="rec-span">${relayCustomerFieldHtml('ufCustomer', 'Customer', (u && u.customer_id ? ((recordsCustomers.find(c => c.id === u.customer_id) || {}).company_name || '') : ''), 'No customer, or type a name')}</div>
         <div class="field rec-span"><label>VIN</label><div class="vin-row"><input id="ufVin" maxlength="18" class="mono" value="${val('vin')}" placeholder="17 characters" autocapitalize="characters"><button type="button" class="ghost-btn" id="ufVinScan">Scan</button><button type="button" class="ghost-btn" id="ufVinDecode">Decode</button></div><p class="vin-msg" id="ufVinMsg"></p></div>
         <div class="field"><label>Trailer type</label><input id="ufTrailerType" maxlength="60" value="${val('trailer_type')}" placeholder="e.g. Dry van, Reefer, Flatbed"></div>
         <div class="field"><label>Year</label><input id="ufYear" type="number" min="1950" max="2100" value="${val('year')}"></div>
@@ -216,6 +216,7 @@ function openUnitForm(id){
   panel.scrollIntoView({ behavior:'smooth', block:'start' });
   document.getElementById('ufClose').onclick = () => { panel.innerHTML = ''; panel.classList.add('hidden'); };
   document.getElementById('ufSave').onclick = () => saveUnit(u);
+  if(typeof relayCustomerFieldWire === 'function') relayCustomerFieldWire(document.getElementById('ufCustomer'), recordsCustomers.filter(c => c.active || (u && c.id === u.customer_id)));   // v2.12: suggestions; a new name is added on save
   if(u) loadOrdersInto('ufOrders', 'unit_id', u.id);
 }
 
@@ -229,7 +230,7 @@ async function saveUnit(existing){
   const row = {
     unit_number: number,
     unit_type: document.getElementById('ufType').value,
-    customer_id: intOrNull(document.getElementById('ufCustomer').value),
+    customer_id: null,   // set below from the typed name (v2.12: any name; a new one is added)
     vin: vin ? vin.toUpperCase() : null,
     trailer_type: nullIfBlank(document.getElementById('ufTrailerType').value),
     year: intOrNull(document.getElementById('ufYear').value),
@@ -243,6 +244,9 @@ async function saveUnit(existing){
     notes: nullIfBlank(document.getElementById('ufNotes').value)
   };
   if(existing) row.active = document.getElementById('ufActive').checked;
+  { const c = await relayFindOrMakeCustomer(document.getElementById('ufCustomer').value);
+    if(c.error){ err.textContent = c.error; return; }
+    row.customer_id = c.customerId || null; }
   const btn = document.getElementById('ufSave'); btn.disabled = true;
   const res = existing
     ? await sb.from('units').update(row).eq('id', existing.id).select('id')

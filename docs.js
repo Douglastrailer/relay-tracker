@@ -29,7 +29,7 @@ function docRowHtml(d){
   const d2 = !!(window.relayDesign && window.relayDesign.on);
   const menuAll = d2 ? `<button type="button" class="text-btn doc-pdf" data-id="${d.id}">PDF</button>` + menu : menu;
   return `<tr class="cw-row doc-row" data-id="${d.id}" tabindex="0" title="Open">
-    <td><span class="doc-kind-tag">${d.kind === 'estimate' ? 'EST' : 'INV'}</span> <b class="mono">${cwEsc(d.doc_number || '#' + d.id)}</b></td>
+    <td><span class="doc-kind-tag">${d.kind === 'estimate' ? 'EST' : 'INV'}</span> <b class="mono">${cwEsc(d.doc_number || '#' + d.id)}</b>${d.counter_sale ? ` <span class="doc-sale-tag">${cwEsc(relayFmt('Counter sale'))}</span>` : ''}</td>
     <td><b>${cwEsc(d.customer_name)}</b>${d.unit_number ? `<div class="meta">Unit ${cwEsc(d.unit_number)}</div>` : ''}</td>
     <td>${cwEsc(docDateLabel(d))}${d.kind === 'invoice' && d.status === 'paid' && d.paid_at ? `<div class="meta">paid ${cwEsc(new Date(d.paid_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}</div>` : ''}</td>
     <td><span class="badge ${cls}"><span class="bd"></span>${cwEsc(label)}</span></td>
@@ -47,7 +47,7 @@ async function refreshDocsTable(mode){
   const startAt = reset ? 0 : docState.offset, size = quiet ? Math.max(FIND_PAGE, docState.offset) : FIND_PAGE;
   const mySeq = ++docState.seq;
   if(mode === true){ docState.offset = 0; body.innerHTML = skelTableRows(6, 6); }
-  let q = sb.from('invoices').select('id, doc_number, job_id, kind, status, customer_name, unit_number, created_at, invoice_date, paid_at, due_date, total, amount_paid, credited_amount, written_off_amount', { count: 'exact' }).eq('org_id', session.orgId);
+  let q = sb.from('invoices').select('id, doc_number, job_id, kind, status, counter_sale, customer_name, unit_number, created_at, invoice_date, paid_at, due_date, total, amount_paid, credited_amount, written_off_amount', { count: 'exact' }).eq('org_id', session.orgId);
   if(docState.tab === 'estimates') q = q.eq('kind', 'estimate');
   else if(docState.tab === 'invoices') q = q.eq('kind', 'invoice');
   else if(docState.tab === 'unpaid') q = q.eq('kind', 'invoice').in('status', ['unpaid', 'sent']);

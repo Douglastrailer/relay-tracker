@@ -3769,3 +3769,43 @@ body.has-sidebar #shop-billing > .settings-tabs, body.has-sidebar #shop-integrat
   .wo-prog{ width:70px; }
 }
 #woList{ margin-bottom:22px; }   /* v2.11: room before "Recently completed" */
+
+/* v2.12 Counter sale (sale.js) */
+.sale-find{ position:relative; }
+.sale-results{ position:absolute; left:0; right:0; top:100%; z-index:40; margin-top:4px; max-height:280px; overflow:auto; padding:4px; border:1px solid var(--line); border-radius:12px;
+  background:var(--card, var(--panel)); box-shadow:0 12px 30px rgba(14,42,49,.18); }
+.sale-hit{ display:flex; align-items:center; gap:8px; width:100%; text-align:left; padding:8px 10px; border:0; border-radius:8px; background:transparent; color:var(--ink); font:inherit; cursor:pointer; }
+.sale-hit:hover, .sale-hit:focus{ background:var(--accent-soft, rgba(13,92,110,.08)); }
+.sale-hit-price{ margin-left:auto; font-weight:700; }
+.sale-none{ padding:8px 10px; margin:0; }
+.sale-lines{ display:grid; gap:6px; margin:4px 0 10px; }
+.sale-line{ display:grid; grid-template-columns:minmax(0, 1fr) 70px 100px 90px 28px; gap:8px; align-items:center; padding:8px 10px; border:1px solid var(--line); border-radius:10px; }
+.sale-name{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sale-amt{ text-align:right; font-weight:700; font-variant-numeric:tabular-nums; }
+.sale-empty{ margin:0; padding:10px 0; }
+.sale-totals{ display:grid; gap:4px; margin:0 0 12px auto; max-width:260px; font-size:.9rem; }
+.sale-totals > div{ display:flex; justify-content:space-between; gap:12px; }
+.sale-totals .sale-total{ padding-top:6px; border-top:1px solid var(--line); font-size:1.05rem; }
+.doc-sale-tag{ display:inline-block; margin-left:4px; padding:1px 7px; border-radius:999px; background:var(--accent-soft, rgba(13,92,110,.1)); color:var(--accent); font-size:.68rem; font-weight:700; vertical-align:middle; }
+@media (max-width:560px){ .sale-line{ grid-template-columns:minmax(0, 1fr) 60px 80px 26px; } .sale-amt{ display:none; } }
+
+/* v2.12: the icon-only menu (☰ on computers): a floating box with the name, and the sub-pages of a group (navrail.js) */
+.nav-rail-pop{ position:fixed; z-index:1300; min-width:150px; max-width:260px; padding:6px; border-radius:12px; border:1px solid var(--line);
+  background:var(--card, var(--panel)); box-shadow:0 12px 30px rgba(14,42,49,.22); }
+.nav-rail-pop.hidden{ display:none; }
+.nav-rail-name{ padding:5px 9px; font-size:.86rem; font-weight:700; color:var(--ink); white-space:nowrap; }
+.nav-rail-pop:not(.has-items){ padding:2px 4px; }
+.nav-rail-items{ display:flex; flex-direction:column; gap:2px; margin-top:2px; padding-top:4px; border-top:1px solid var(--line); }
+.nav-rail-item{ display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; text-align:left; padding:7px 9px; border:0; border-radius:8px;
+  background:transparent; color:var(--ink-soft); font:inherit; font-size:.85rem; font-weight:600; cursor:pointer; }
+.nav-rail-item:hover, .nav-rail-item:focus{ background:var(--accent-soft, rgba(13,92,110,.08)); color:var(--ink); outline:none; }
+.nav-rail-item.is-on{ background:var(--accent); color:#fff; }
+@media (min-width:901px){
+  body.nav-collapsed .nav-fly-wrap .nav-fly, body.nav-collapsed .nav-fly-wrap.fly-show .nav-fly{ display:none !important; }   /* the old list was cut off by the strip */
+  body.nav-collapsed .nav-version{ margin:10px 0 4px; padding:0; text-align:center; font-size:9px; white-space:nowrap; }
+}
+html[data-design="2"] .nav-rail-pop{ background:var(--g2-pop, var(--card, #fff)) !important; }
+
+/* v2.12: type any customer (custpick.js) */
+.cp-hint{ display:block; margin-top:4px; min-height:1em; font-size:.78rem; }
+.cp-hint.cp-new{ color:var(--accent); font-weight:600; }

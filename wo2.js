@@ -243,8 +243,7 @@ function wo2StageOf(status){
 async function wo2NewInvoice(){
   if(!relayWo2.on) return false;
   let kind = 'invoice';
-  if(typeof fetchCustomers === 'function' && !(typeof recordsCustomers !== 'undefined' && recordsCustomers.length)) await fetchCustomers();
-  const custs = (typeof recordsCustomers !== 'undefined' ? recordsCustomers : []).filter(c => c.active !== false);
+  const custs = typeof relayCustomers === 'function' ? await relayCustomers() : [];   // v2.12: any name can be typed (custpick.js)
   const f = document.createElement('div'); f.className = 'rec-form wo2-newinv';
   f.innerHTML = `<div class="field"><label>${esc(wo2T('What do you want to make?'))}</label>
       <div class="kind-toggle wo2-kind" role="group" aria-label="${esc(wo2T('Estimate or invoice'))}">
@@ -252,8 +251,8 @@ async function wo2NewInvoice(){
         <button type="button" class="kind-toggle-btn active" data-wo2kind="invoice" aria-pressed="true">${esc(wo2T('Invoice'))}</button>
       </div></div>
     <p class="meta" id="wo2NiHelp">${esc(wo2T('Relay keeps a work order behind every invoice, so the unit\'s history and your reports stay complete.'))}</p>
-    <div class="field"><label for="wo2NiCust">${esc(wo2T('Customer'))}</label><select id="wo2NiCust"><option value="">${esc(wo2T('Choose a customer'))}</option>${custs.map(c => `<option value="${Number(c.id)}">${esc(c.company_name || c.contact_name || '#' + c.id)}</option>`).join('')}</select></div>
-    <div class="field"><label for="wo2NiUnit">${esc(wo2T('Unit (optional)'))}</label><select id="wo2NiUnit"><option value="">${esc(wo2T('No unit'))}</option></select></div>
+    ${relayCustomerFieldHtml('wo2NiCust', wo2T('Customer'), '')}
+    <div class="field"><label for="wo2NiUnit">${esc(wo2T('Unit (optional)'))}</label><input id="wo2NiUnit" list="wo2NiUnitList" autocomplete="off" maxlength="60" placeholder="${esc(wo2T('Unit number: pick one or type a new one'))}"><datalist id="wo2NiUnitList"></datalist></div>
     <div class="field"><label for="wo2NiNote">${esc(wo2T('What was done (optional)'))}</label><input id="wo2NiNote" maxlength="500" placeholder="${esc(wo2T('e.g. Tire repair at the yard'))}"></div>
     <p class="form-error" id="wo2NiErr" role="alert"></p>
     <div class="job-actions"><button type="button" class="btn-primary" id="wo2NiGo">${esc(wo2T('Make the invoice'))}</button></div>`;
@@ -269,18 +268,21 @@ async function wo2NewInvoice(){
     const lab = f.querySelector('label[for="wo2NiNote"]'); if(lab) lab.textContent = wo2T(kind === 'estimate' ? 'What needs doing (optional)' : 'What was done (optional)');
   };
   f.querySelectorAll('[data-wo2kind]').forEach(b => b.onclick = () => setKind(b.dataset.wo2kind));
-  const cust = f.querySelector('#wo2NiCust'), unit = f.querySelector('#wo2NiUnit');
-  cust.onchange = async () => {
-    unit.innerHTML = `<option value="">${esc(wo2T('No unit'))}</option>`;
-    if(!cust.value) return;
-    const { data } = await sb.from('units').select('id, unit_number, make, model').eq('customer_id', Number(cust.value)).order('unit_number');
-    (data || []).forEach(u => { const o = document.createElement('option'); o.value = u.id; o.textContent = [u.unit_number, u.make, u.model].filter(Boolean).join(' '); unit.appendChild(o); });
-  };
+  const cust = f.querySelector('#wo2NiCust'), unit = f.querySelector('#wo2NiUnit'), ulist = f.querySelector('#wo2NiUnitList');
+  let unitFor = null;
+  relayCustomerFieldWire(cust, custs, async (m) => {   // the units of a customer on the list are suggested
+    const id = m ? m.id : null; if(id === unitFor) return; unitFor = id;
+    const units = await relayUnitsOf(id);
+    ulist.innerHTML = units.map(u => `<option value="${esc(u.unit_number)}">${esc([u.make, u.model].filter(Boolean).join(' '))}</option>`).join('');
+  });
   f.querySelector('#wo2NiGo').onclick = async () => {
     const err = f.querySelector('#wo2NiErr'); err.textContent = '';
-    if(!cust.value){ err.textContent = wo2T('Choose a customer.'); cust.focus(); return; }
+    if(!cust.value.trim()){ err.textContent = wo2T('Type the customer\'s name.'); cust.focus(); return; }
     const go = f.querySelector('#wo2NiGo'); go.disabled = true; go.classList.add('d2-busy');
-    const args = { p_customer: Number(cust.value), p_unit: unit.value ? Number(unit.value) : null, p_note: f.querySelector('#wo2NiNote').value.trim() || null };
+    const c = await relayFindOrMakeCustomer(cust.value);   // on the list, or added now
+    const u = c.error ? {} : await relayFindOrMakeUnit(c.customerId, unit.value);
+    if(c.error || u.error){ go.disabled = false; go.classList.remove('d2-busy'); err.textContent = c.error || u.error; return; }
+    const args = { p_customer: c.customerId, p_unit: u.unitId || null, p_note: f.querySelector('#wo2NiNote').value.trim() || null };
     const { data, error } = await sb.rpc(kind === 'estimate' ? 'wo_new_estimate' : 'wo_new_invoice', args);
     go.disabled = false; go.classList.remove('d2-busy');
     if(error || !data){ err.textContent = (error && error.message) || wo2T(kind === 'estimate' ? 'The estimate could not be made.' : 'The invoice could not be made.'); return; }

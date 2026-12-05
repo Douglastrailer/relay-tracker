@@ -7,9 +7,13 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.11', date: '2026-12-05', note: 'Layout: one header row per page, + Work order / + Estimate, Settings list on the page, work order amounts' };
+const RELAY_VERSION = { n: '2.12', date: '2026-12-05', note: 'Counter sale (+ Sale); icon-only menu shows names and sub-pages; one Add part button' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.12', '5 Dec 2026', ['Counter sale: "+ Sale" sells parts over the counter without a repair. Pick the parts, take the payment (or bill later): Relay makes the invoice and takes the parts out of stock.',
+    'The narrow icon-only menu (the ☰ button on a computer) shows each name when you point at it, and the sub-pages of Work orders, Parts and the others, ready to click.',
+    'Parts & inventory has one "Add part or service" button again (v2.11 showed two).',
+    'Type ANY customer: New estimate or invoice, Counter sale and the Unit form suggest your customers as you type, and a new name is added as a customer when you save.']],
   ['2.11', '5 Dec 2026', ['"+ Work order" and "+ Estimate" are always in the top bar (on a computer).',
     'Each page has its title and main button on one row, and a small "?" with the page\'s tip instead of a tip box.',
     'Settings has its own list on the left, in groups (Your shop, Customers & documents, Team & money, Connections), and the company form uses the full width.',
