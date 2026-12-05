@@ -153,6 +153,9 @@ function setListHtml(present, active, onIntegrations){
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-settab]'); if(!b) return;
   try { localStorage.setItem('relay.settingsTab', b.dataset.settab); } catch(_){}
+  // v2.13: from another page (the Integrations page shows the same list), open Settings first; before, nothing visible happened
+  const sp = document.getElementById('shop-billing');
+  if(sp && sp.classList.contains('hidden') && typeof goToPanel === 'function') goToPanel('shop-billing');
   uxSettingsTabs();
 });
 (function(){
