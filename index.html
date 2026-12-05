@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="vendor-leaflet-1.9.4.css?v=1eb6360632"/>
 <script src="look.js?v=0465e61215"></script>
 <script src="design2.js?v=1c00e19cc6"></script>
-<link rel="stylesheet" href="style.css?v=ac0053f94a"/>
+<link rel="stylesheet" href="style.css?v=caf81878a6"/>
 <link rel="stylesheet" href="admin-v3.css?v=6a35ae02ad">
 <link rel="stylesheet" href="fmcsa.css?v=4ce216b70d">
 <link rel="stylesheet" href="glass.css?v=9a1209bb09">
@@ -1005,7 +1005,9 @@
       <div class="section">
         <div class="section-head"><h2>Billing info</h2></div>
         <p class="meta" style="margin:-4px 0 16px;">This appears on every invoice you send — logo, address, and how customers should pay you.</p>
-        <div class="card new-job-form" style="max-width:480px;">
+        <div class="card new-job-form set-form" id="billingCard">
+          <h3 class="set-h">Company</h3>
+          <div class="set-grid">
           <div class="field">
             <label>Logo</label>
             <div style="display:flex;align-items:center;gap:12px;">
@@ -1016,19 +1018,22 @@
           <div id="mailAddressBox"></div>
           <div class="field"><label for="billingEmail">Billing email</label><input type="email" id="billingEmail" placeholder="billing@yourshop.com"></div>
           <div class="field"><label for="billingPhone">Phone number</label><input type="text" id="billingPhone" placeholder="(555) 123-4567"></div>
-          <div class="field"><label for="billingAddress">Shop address</label><textarea id="billingAddress" rows="2" placeholder="123 Main St, City, ST 12345"></textarea></div>
+          <div class="set-wide"><div class="field"><label for="billingAddress">Shop address</label><textarea id="billingAddress" rows="2" placeholder="123 Main St, City, ST 12345"></textarea></div></div>
+          </div>
+          <h3 class="set-h">Invoices</h3>
+          <div class="set-grid">
           <div class="field"><label for="billingPaymentInstructions">Payment methods</label><textarea id="billingPaymentInstructions" rows="3" placeholder="e.g. Zelle: billing@yourshop.com&#10;Check payable to Your Shop LLC&#10;Net 30 from invoice date"></textarea></div>
           <div class="field"><label for="billingInvoiceTerms">Warranty &amp; terms on every invoice</label><textarea id="billingInvoiceTerms" rows="4" maxlength="2000" placeholder="e.g. All parts and labor are warranted for 12 months or 12,000 miles, whichever comes first. Warranty does not cover misuse or accident damage. Customer-supplied parts are not warranted."></textarea><p class="meta">Printed at the bottom of every invoice and estimate. A repair's own warranty (months / miles) is set on its work order and prints above this.</p></div>
-          <p class="meta">How invoices and estimates look (layout, colour, logo, what is printed, including the repair story) is in <button type="button" class="link" data-settab="style">Document style</button>.</p>
-          <div class="field"><label for="billingReviewLink">Review link (optional)</label><input type="text" id="billingReviewLink" placeholder="Your Google Business review link"></div>
-          <div class="rec-grid">
-            <div class="field"><label for="billingTaxRate">Default sales tax rate (%)</label><input type="number" id="billingTaxRate" min="0" max="30" step="0.001" inputmode="decimal" placeholder="e.g. 7.75"></div>
-            <div class="field"><label for="billingLaborRate">Labor rate ($ per hour)</label><input type="number" id="billingLaborRate" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 135"></div>
+          <div class="field"><label for="billingReviewLink">Review link (optional)</label><input type="text" id="billingReviewLink" placeholder="Your Google Business review link"><p class="meta">Your review page link (e.g. Google). Review requests use it (Customer updates).</p></div>
+          <div class="set-note"><p class="meta">How invoices and estimates look (layout, colour, logo, what is printed, including the repair story) is in <button type="button" class="link" data-settab="style">Document style</button>.</p></div>
           </div>
+          <h3 class="set-h">Rates &amp; fees</h3>
+          <div class="set-grid set-3">
+          <div class="field"><label for="billingTaxRate">Default sales tax rate (%)</label><input type="number" id="billingTaxRate" min="0" max="30" step="0.001" inputmode="decimal" placeholder="e.g. 7.75"><p class="meta">Used to pre-fill new estimates. Tax-exempt customers start at 0%.</p></div>
+          <div class="field"><label for="billingLaborRate">Labor rate ($ per hour)</label><input type="number" id="billingLaborRate" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 135"></div>
           <div class="field" id="billingCardFeeField"><label for="billingCardFee">Card fee (%)</label><input type="number" id="billingCardFee" min="0" max="10" step="0.01" inputmode="decimal" placeholder="e.g. 3.5">
             <p class="meta">When a customer pays by card. It is added to the invoice as its own line ("Card fee"), worked out from the invoice total, and the customer sees it. Leave empty or 0 for no card fee.</p></div>
-          <p class="meta" style="margin-top:-4px;">Used to pre-fill new estimates. Tax-exempt customers start at 0%.</p>
-          <p class="meta" style="margin:-6px 0 4px;">Your review page link (e.g. Google). Review requests use it — see Customer updates below.</p>
+          </div>
           <button id="saveBillingProfileBtn">Save billing info</button>
         </div>
       </div>
@@ -1307,8 +1312,8 @@
 <script src="wo-side.js?v=f349490875" defer></script>
 <script src="board-plus.js?v=ad9cef39e9" defer></script>
 <script src="tour.js?v=c10097940a" defer></script>
-<script src="header.js?v=44906ff23b" defer></script>
-<script src="nav-subs.js?v=312012477f" defer></script>
+<script src="header.js?v=59d20e4d9a" defer></script>
+<script src="nav-subs.js?v=2be83ed5ea" defer></script>
 <script src="route.js?v=df3522a548" defer></script>
 <script src="script.js?v=a5fd159a49" defer></script>
 <script src="ro.js?v=47e28091d1" defer></script>
@@ -1329,8 +1334,9 @@
     <div id="custBody"></div>
   </div>
 </div>
-<script src="shop.js?v=763041c32d" defer></script>
+<script src="shop.js?v=43e369edbb" defer></script>
 <script src="insights.js?v=3da33b84cc" defer></script>
+<script src="pagehead.js?v=3bf0387953" defer></script>
 <script src="ops.js?v=6c3904d826" defer></script>
 <script src="pay.js?v=cbbefcdcd8" defer></script>
 <script src="mechpay.js?v=7e16b86339" defer></script>
@@ -1363,7 +1369,7 @@
 </div>
 <script src="assist.js?v=2ba7b10005" defer></script>
 <script src="scan.js?v=cb6a66aa69" defer></script>
-<script src="r6.js?v=25d2498733" defer></script>
+<script src="r6.js?v=56bb09176c" defer></script>
 <script src="profit.js?v=9284a0bb14" defer></script>
 <script src="loc.js?v=ce7e7e7ba6" defer></script>
 <script src="voice.js?v=9a61eb07c6" defer></script>
@@ -1374,9 +1380,9 @@
 <script src="vin.js?v=c2fe2bff8f" defer></script>
 <script src="migrate.js?v=acd66e88ae" defer></script>
 <script src="training.js?v=13bdd37312" defer></script>
-<script src="ux.js?v=f6d2d89507" defer></script>
+<script src="ux.js?v=f9888432ca" defer></script>
 <script src="subs.js?v=6abde4f6ef" defer></script>
-<script src="nav.js?v=9ba155ac77" defer></script>
+<script src="nav.js?v=4ec8af6ac6" defer></script>
 <script src="safety.js?v=59cbe0a228" defer></script>
 <script src="offline.js?v=59b2632a55" defer></script>
 <script src="account.js?v=8b08c5fd91" defer></script>

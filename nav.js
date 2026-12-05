@@ -7,9 +7,14 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.10', date: '2026-12-02', note: 'Dashboard: How it\'s going (vs last period) and Needs attention; No activity tags; Natasha follow-ups; What\'s new' };
+const RELAY_VERSION = { n: '2.11', date: '2026-12-05', note: 'Layout: one header row per page, + Work order / + Estimate, Settings list on the page, work order amounts' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.11', '5 Dec 2026', ['"+ Work order" and "+ Estimate" are always in the top bar (on a computer).',
+    'Each page has its title and main button on one row, and a small "?" with the page\'s tip instead of a tip box.',
+    'Settings has its own list on the left, in groups (Your shop, Customers & documents, Team & money, Connections), and the company form uses the full width.',
+    'Work orders: the amount of each one (its invoice or estimate), a progress line, counts in the Show filter, and what the list adds up to.',
+    '"Get your shop ready" is one slim line with the next step (it could show twice before).']],
   ['2.10', '2 Dec 2026', ['Dashboard: "How it\'s going" shows Today, This week or This month, each number compared with the period before.',
     'Dashboard: "Needs attention" lists what is stuck: work orders with no activity for 7+ days, finished work not invoiced, drafts not sent, overdue invoices, estimates waiting, parts running low. Click one to open the list.',
     'Work orders: a "No activity 9d" tag on work orders nobody has touched for a week, and two new filters.',

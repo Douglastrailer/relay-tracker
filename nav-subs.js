@@ -16,7 +16,8 @@ function navFlyItems(group, cur){
   const label = t => (typeof NAV_SUB_LABELS !== 'undefined' && NAV_SUB_LABELS[t]) || ((navTabButton(t) || {}).title) || t;
   const badge = t => { const b = navTabButton(t) && navTabButton(t).querySelector('.nav-badge:not(.hidden)'); return b && b.textContent.trim() ? `<span class="nav-sub-badge">${esc(b.textContent.trim())}</span>` : ''; };
   const tabs = typeof navVisibleTabs === 'function' ? navVisibleTabs(group) : group.tabs;
-  if(group.id === 'settings'){
+  if(group.id === 'settings') return [];   // v2.11: the sections are listed on the Settings page itself (ux.js), the sidebar keeps one line
+  if(group.id === 'settings-old'){
     const sec = [...document.querySelectorAll('#shop-billing > .settings-tabs [data-settab]')];
     const items = sec.map(b => ['set:' + b.dataset.settab, b.textContent, cur === 'shop-billing' && b.classList.contains('active'), '']);
     if(tabs.includes('shop-integrations')) items.push(['tab:shop-integrations', label('shop-integrations'), cur === 'shop-integrations', '']);

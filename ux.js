@@ -120,11 +120,35 @@ function uxSettingsTabs(){
   if(!bar){ bar = document.createElement('nav'); bar.className = 'fleet-tabs settings-tabs'; bar.setAttribute('aria-label', 'Settings sections'); panel.insertBefore(bar, panel.firstChild); }
   let active = 'company'; try { active = localStorage.getItem('relay.settingsTab') || 'company'; } catch(_){}
   if(!present.some(([g]) => g === active)) active = present.length ? present[0][0] : 'company';
-  const html = present.map(([g, l]) => `<button type="button" class="fleet-tab${g === active ? ' active' : ''}" data-settab="${g}" aria-pressed="${g === active}">${l}</button>`).join('');
+  const html = setListHtml(present, active, false);
   if(bar.dataset.sig !== html){ bar.innerHTML = html; bar.dataset.sig = html; }
   bar.classList.toggle('hidden', present.length < 2);
+  panel.classList.toggle('set-split', present.length >= 2);
+  // the same list on the Integrations page, with Integrations marked
+  const ip = document.getElementById('shop-integrations');
+  if(ip && present.length >= 2){
+    let ib = ip.querySelector(':scope > .settings-tabs');
+    if(!ib){ ib = document.createElement('nav'); ib.className = 'fleet-tabs settings-tabs'; ib.setAttribute('aria-label', 'Settings sections'); ip.insertBefore(ib, ip.firstChild); }
+    const ih = setListHtml(present, null, true); if(ib.dataset.sig !== ih){ ib.innerHTML = ih; ib.dataset.sig = ih; }
+    ip.classList.add('set-split');
+  }
   kids.forEach(k => { if(k.dataset.setgroup) k.classList.toggle('hidden', k.dataset.setgroup !== active); });
   if(typeof renderNavSubs === 'function') renderNavSubs();   // the same sections in the sidebar
+}
+// v2.11 (BigShop's Settings): the sections in groups, as a list on the left of the page (a row of buttons on phones)
+const SETTINGS_SET_GROUPS = [['Your shop', ['company', 'locations', 'bays']], ['Customers & documents', ['style', 'updates', 'jobs']],
+  ['Team & money', ['costs', 'plan']], ['Connections', ['phone', 'integrations']]];
+function setListHtml(present, active, onIntegrations){
+  const T = s => (typeof relayFmt === 'function' ? relayFmt(s) : s);
+  const label = Object.fromEntries(present);
+  const canInt = !!document.querySelector('.dash-tab[data-target="shop-integrations"]:not(.hidden)');
+  const item = g => g === 'integrations'
+    ? (canInt ? `<button type="button" class="fleet-tab${onIntegrations ? ' active' : ''}" data-navfly="tab:shop-integrations" aria-pressed="${onIntegrations}">${esc(T('Integrations'))}</button>` : '')
+    : (label[g] ? `<button type="button" class="fleet-tab${!onIntegrations && g === active ? ' active' : ''}" data-settab="${g}" aria-pressed="${!onIntegrations && g === active}">${label[g]}</button>` : '');
+  const listed = new Set(SETTINGS_SET_GROUPS.flatMap(x => x[1]));
+  const extra = present.filter(([g]) => !listed.has(g)).map(([g]) => item(g)).join('');
+  return SETTINGS_SET_GROUPS.map(([h, gs]) => { const items = gs.map(item).join(''); return items ? `<div class="set-group"><span class="set-group-h">${esc(T(h))}</span>${items}</div>` : ''; }).join('')
+    + (extra ? `<div class="set-group">${extra}</div>` : '');
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-settab]'); if(!b) return;

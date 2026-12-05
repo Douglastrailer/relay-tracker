@@ -144,13 +144,21 @@ async function renderSetupChecklist(){
     ['Set up your bays (optional)', 'For the Shop floor screen.', (bays.count || 0) > 0, 'shop-billing', 'Open Settings']];
   const done = steps.filter(s => s[2]).length;
   if(done === steps.length){ if(box) box.remove(); return; }
+  box = document.getElementById('setupBox');   // v2.11: look again after the wait, or two refreshes at once drew it twice
   if(!box){ box = document.createElement('div'); box.id = 'setupBox'; box.className = 'setup-box'; ov.insertBefore(box, ov.firstChild); }
   // Design 2.0: a liquid pipe for the progress (an empty, invisible element while the new design is switched off)
   const setupPipe = `<div class="d2-pipe setup-pipe" role="progressbar" aria-label="${esc(relayFmt('Setup progress'))}" aria-valuemin="0" aria-valuemax="${steps.length}" aria-valuenow="${done}" style="--level:${Math.round(done / steps.length * 100)}%"><i></i></div>`;
-  box.innerHTML = `<div class="setup-head"><div><h2>Get your shop ready</h2><span class="meta">${esc(relayFmt('{n} of {m} done', { n: done, m: steps.length }))}</span>${setupPipe}</div><button type="button" class="text-btn" id="setupHide">Hide</button></div>
+  const next = steps.find(s => !s[2]);
+  const wasOpen = !!box.querySelector('details.setup-more[open]');
+  box.classList.add('setup-slim');
+  box.innerHTML = `<div class="setup-head"><div class="setup-line"><h2>Get your shop ready</h2><span class="meta">${esc(relayFmt('{n} of {m} done', { n: done, m: steps.length }))}</span>${setupPipe}
+      <span class="setup-next">${esc(relayFmt('Next:'))} <b>${esc(relayFmt(next[0]))}</b></span>
+      <button type="button" class="ghost-btn setup-next-btn" data-go="${next[3]}" data-new="${next[3] === 'shop-jobs' ? 1 : ''}">${esc(relayFmt(next[4]))}</button></div>
+      <button type="button" class="text-btn" id="setupHide">Hide</button></div>
     <div class="setup-bar"><span style="width:${Math.round(done / steps.length * 100)}%"></span></div>
+    <details class="setup-more"${wasOpen ? ' open' : ''}><summary>${esc(relayFmt('Show all {n} steps', { n: steps.length }))}</summary>
     <ol class="setup-steps">${steps.map(([t, d, ok, target, btn], i) => `<li class="${ok ? 'ok' : ''}"><span class="setup-mark" aria-hidden="true">${ok ? '✓' : i + 1}</span>
-      <div><b>${t}</b><span>${d}</span></div>${ok ? '<em>Done</em>' : `<button type="button" class="ghost-btn" data-go="${target}" data-new="${target === 'shop-jobs' ? 1 : ''}">${btn}</button>`}</li>`).join('')}</ol>`;
+      <div><b>${t}</b><span>${d}</span></div>${ok ? '<em>Done</em>' : `<button type="button" class="ghost-btn" data-go="${target}" data-new="${target === 'shop-jobs' ? 1 : ''}">${btn}</button>`}</li>`).join('')}</ol></details>`;
   box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
     const t = document.querySelector(`.dash-tab[data-target="${b.dataset.go}"]`); if(t) t.click();
     if(b.dataset.new){ const cb = document.getElementById('woCreateBox'), nb = document.getElementById('woNewBtn'); if(cb){ cb.classList.remove('hidden'); if(nb) nb.textContent = 'Close'; } }

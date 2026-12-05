@@ -63,6 +63,27 @@ function renderNew(panel){
   });
 }
 
+// v2.11: the top bar's "+ Work order" and "+ Estimate"
+function hdrQuick(what){
+  if(what === 'wo'){
+    if(typeof goToPanel === 'function') goToPanel('shop-jobs');
+    setTimeout(() => { const nb = document.getElementById('woNewBtn'), box = document.getElementById('woCreateBox');
+      if(nb && !(box && !box.classList.contains('hidden') && box.offsetParent)) nb.click(); else { const t = document.getElementById('createJobBtn'); if(!nb && t) t.scrollIntoView({ block: 'center' }); } }, 80);
+    return;
+  }
+  if(typeof goToPanel === 'function') goToPanel('shop-invoices');
+  setTimeout(async () => {
+    const nb = document.getElementById('docNewBtn'); if(!nb) return;
+    if(!nb.onclick && typeof initDocsTable === 'function') initDocsTable();   // the page sets its buttons up when it first loads: not yet on a first visit
+    nb.click();
+    for(let i = 0; i < 20; i++){   // the form may take a moment (the new-work-orders form loads the customers first)
+      await new Promise(r => setTimeout(r, 50));
+      const k = document.querySelector('[data-wo2kind="estimate"]') || (document.getElementById('docNewBox') && !document.getElementById('docNewBox').classList.contains('hidden') ? document.getElementById('kindEstimateBtn') : null);
+      if(k){ k.click(); return; }
+    }
+  }, 80);
+}
+
 // ---- Messages: work order messages from other people ----
 async function loadMessages(){
   const { data } = await sb.from('job_comments').select('id, job_id, body, created_at, author_id, profiles:author_id(name), jobs(ro_number, customer, vehicle)').neq('author_id', session.id).order('created_at', { ascending: false }).limit(25);
@@ -136,6 +157,12 @@ function initHeaderTools(){
   box.innerHTML = hdrTool('recent', HDR_ICONS.recent, 'Recently opened') + hdrTool('new', HDR_ICONS.plus, 'Create new') +
     hdrTool('msg', HDR_ICONS.chat, 'Messages', '<span class="notif-count hidden" id="hdrMsgCount"></span>');
   notif.parentElement.insertBefore(box, notif);
+  // v2.11 (BigShop's +WO / +Q): the two things made most often, one click from anywhere
+  const canJobs = typeof can !== 'function' || can('jobs'), canBill = typeof can !== 'function' || can('billing');
+  const T = s => (typeof relayFmt === 'function' ? relayFmt(s) : s);
+  const quick = (canJobs ? `<button type="button" class="hdr-quick" data-quick="wo">${HDR_ICONS.plus}<span>${esc(T('Work order'))}</span></button>` : '')
+    + (canBill ? `<button type="button" class="hdr-quick" data-quick="est">${HDR_ICONS.plus}<span>${esc(T('Estimate'))}</span></button>` : '');
+  if(quick){ box.insertAdjacentHTML('afterbegin', `<div class="hdr-quicks">${quick}</div>`); box.querySelectorAll('[data-quick]').forEach(b => b.onclick = e => { e.stopPropagation(); closeHdr(); hdrQuick(b.dataset.quick); }); }
   document.getElementById('hdrBtn-recent').onclick = e => { e.stopPropagation(); toggleHdr('recent', renderRecent); };
   document.getElementById('hdrBtn-new').onclick = e => { e.stopPropagation(); toggleHdr('new', renderNew); };
   const mb = document.getElementById('hdrBtn-msg'); mb.onclick = e => { e.stopPropagation(); toggleHdr('msg', renderMessages); };

@@ -10,6 +10,34 @@ const WAITING_SET = ['waiting_approval','waiting_parts'];
 let woCache = { active:[], history:[], mechanics:[], metrics:{} };
 // v2.10: days since anything changed on an open work order, and its "No activity 9d" tag (7 days or more)
 const WO_DONE = ['complete','invoiced','paid','cancelled'];
+// v2.11 (BigShop's cards): the amount on each work order (its invoice, else its latest estimate), loaded for the rows shown
+const WO_AMT = { byJob: {}, at: {}, busy: false };
+const WO_LEVEL = { new: 8, assigned: 18, en_route: 28, on_site: 38, diagnosing: 45, waiting_approval: 50, waiting_parts: 55, repairing: 68, quality_control: 85, complete: 100, invoiced: 100, paid: 100 };
+async function woLoadAmounts(rows){
+  if(WO_AMT.busy || (typeof can === 'function' && !can('billing'))) return;
+  const now = Date.now(), ids = rows.map(j => j.id).filter(id => !WO_AMT.at[id] || now - WO_AMT.at[id] > 60000).slice(0, 300);
+  if(!ids.length) return;
+  WO_AMT.busy = true;
+  const { data, error } = await sb.from('invoices').select('job_id, kind, status, total, created_at').in('job_id', ids).neq('status', 'void').order('created_at');
+  WO_AMT.busy = false;
+  if(error) return;
+  ids.forEach(id => { WO_AMT.at[id] = now; delete WO_AMT.byJob[id]; });
+  (data || []).forEach(d => {
+    if(d.kind === 'estimate' && ['converted', 'declined'].includes(d.status)) return;
+    const cur = WO_AMT.byJob[d.job_id];
+    if(!cur || d.kind === 'invoice' || cur.kind !== 'invoice') WO_AMT.byJob[d.job_id] = { total: Number(d.total || 0), kind: d.kind };
+  });
+  renderWorkOrdersList();
+}
+function woAmountHtml(j){
+  const a = WO_AMT.byJob[j.id];
+  if(!a) return '<span class="wo-amt meta">—</span>';
+  return `<span class="wo-amt"><b>${shopMoney(a.total)}</b><i>${esc(relayFmt(a.kind === 'invoice' ? 'Invoice' : 'Estimate'))}</i></span>`;
+}
+function woProgressHtml(j){
+  const lv = WO_LEVEL[j.status]; if(lv == null || j.status === 'cancelled') return '';
+  return `<span class="wo-prog" role="img" aria-label="${esc(relayFmt('How far along: {n}%', { n: lv }))}"><i style="width:${lv}%"></i></span>`;
+}
 function woIdleDays(j){ return Math.floor((Date.now() - new Date(j.updated_at || j.created_at).getTime()) / 86400000); }
 function woStaleTag(j){
   if(!j || WO_DONE.includes(j.status)) return '';
@@ -18,6 +46,8 @@ function woStaleTag(j){
 }
 
 function goToPanel(target){
+  const g = typeof navGroupFor === 'function' ? navGroupFor(target) : null;   // v2.11: through the menu, so its highlight follows
+  if(g && typeof navOpen === 'function' && document.querySelector(`[data-navgroup="${g.id}"]`)){ navOpen(g.id, target); return; }
   const t = document.querySelector(`.dash-tab[data-target="${target}"]`);
   if(t) t.click();
 }
@@ -151,19 +181,36 @@ function renderWorkOrdersList(active, history, mechanics, metrics){
   if(q) rows = rows.filter(j => [j.ro_number, j.ro_number && j.ro_number.replace(/^WO-0*/, ''), j.customer, j.vehicle, j.complaint].some(v => v && String(v).toLowerCase().includes(q)));
   if(group !== 'stale') rows = rows.slice().sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at));
   const name = id => (woCache.mechanics.find(m => m.id === id) || {}).name || 'Unassigned';
+  const money = typeof can !== 'function' || can('billing');
+  // v2.11: how many in each filter, and what the shown work orders add up to
+  const gsel = document.getElementById('woFilterGroup');
+  if(gsel){
+    const A = woCache.active, H = woCache.history;
+    const n = { open: A.length, waiting: A.filter(j => WAITING_SET.includes(j.status)).length, roadside: A.filter(j => j.job_type === 'mobile').length,
+      inshop: A.filter(j => j.job_type === 'inshop').length, done: H.length, stale: A.filter(j => woIdleDays(j) >= 7).length,
+      toinvoice: H.filter(j => j.status === 'complete').length, all: A.length + H.length };
+    [...gsel.options].forEach(o => { if(!o.dataset.base) o.dataset.base = o.textContent; o.textContent = n[o.value] != null ? `${relayFmt(o.dataset.base)} (${n[o.value]})` : o.dataset.base; });
+  }
+  let sum = document.getElementById('woSum');
+  if(!sum){ sum = document.createElement('p'); sum.id = 'woSum'; sum.className = 'meta wo-sum'; box.parentNode.insertBefore(sum, box); }
+  const shownAmt = rows.reduce((s, j) => s + ((WO_AMT.byJob[j.id] || {}).total || 0), 0);
+  sum.textContent = rows.length ? relayFmt(rows.length === 1 ? '{n} work order' : '{n} work orders', { n: rows.length }) + (money && shownAmt > 0 ? ' · ' + relayFmt('{m} in estimates and invoices', { m: shopMoney0(shownAmt) }) : '') : '';
+  if(money) woLoadAmounts(rows);
   // only the rows that changed are redrawn; the list keeps its place and focus
   const woRowHtml = j => `<div class="wo-row" data-job="${j.id}" tabindex="0" role="button" aria-label="${esc(relayFmt('Open {wo}', { wo: j.ro_number || '#' + j.id }))}">
         <span><span class="ro-num">${esc(j.ro_number || '#' + j.id)}</span>${j.job_type === 'mobile' ? ' <span class="wo-road">ROAD</span>' : ''}${woStaleTag(j)}${j.priority === 'urgent' || j.priority === 'high' ? ` <span class="prio-chip prio-${esc(j.priority)}">${esc(PRIORITY_LABELS[j.priority])}</span>` : ''}</span>
         <span><b>${esc(j.customer || '')}</b><span class="meta"> · ${esc(j.vehicle || '')}</span>${typeof locTag === 'function' ? locTag(j.location_id) : ''}</span>
         <span class="wo-svc">${esc(j.complaint || '—')}</span>
         <span>${esc(name(j.mechanic_id))}</span>
-        <span>${jobStatusBadge(j.status)}</span>
+        <span class="wo-stat">${jobStatusBadge(j.status)}${woProgressHtml(j)}</span>
+        ${money ? woAmountHtml(j) : ''}
         <span class="meta">${fmtDateTime(j.updated_at || j.created_at)}</span>
       </div>`;
   if(rows.length){
     let table = box.querySelector(':scope > .wo-table[data-live]');
     if(!table){ box.innerHTML = '<div class="wo-table" data-live="1"></div>'; table = box.firstElementChild; }
-    patchChildren(table, [{ key: 'head', html: '<div class="wo-row wo-thead" aria-hidden="true"><span>Work order</span><span>Customer · Unit</span><span>Service</span><span>Technician</span><span>Status</span><span>Updated</span></div>' }].concat(rows.map(j => ({ key: 'j' + j.id, html: woRowHtml(j) }))));
+    table.classList.toggle('has-amt', money);
+    patchChildren(table, [{ key: 'head' + (money ? 'a' : ''), html: '<div class="wo-row wo-thead" aria-hidden="true"><span>Work order</span><span>Customer · Unit</span><span>Service</span><span>Technician</span><span>Status</span>' + (money ? '<span class="wo-amt">Amount</span>' : '') + '<span>Updated</span></div>' }].concat(rows.map(j => ({ key: 'j' + j.id, html: woRowHtml(j) }))));
   } else {
     box.innerHTML = `<div class="empty-note">${woCache.active.length || woCache.history.length ? 'No work orders match these filters.' : 'No work orders yet. Click "+ New work order" to create the first one.'}</div>`;
   }

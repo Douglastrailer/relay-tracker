@@ -3684,3 +3684,88 @@ html[data-theme="dark"] .wo-stale, body.dark .wo-stale{ color:#F2B14A; }
 .relay-news-v ul{ margin:0; padding-left:18px; display:grid; gap:5px; font-size:.88rem; line-height:1.45; }
 .relay-news-tag{ display:inline-block; margin-left:6px; padding:1px 8px; border-radius:999px; background:var(--accent); color:#fff; font-size:.7rem; vertical-align:middle; }
 .assist-follow{ margin:2px 0 10px; }
+
+/* v2.11: "Get your shop ready" is one slim line (progress + the next step); the steps fold out */
+.setup-box.setup-slim{ padding:12px 16px; }
+.setup-slim .setup-head{ align-items:center; }
+.setup-slim .setup-line{ display:flex; align-items:center; flex-wrap:wrap; gap:6px 14px; }
+.setup-slim .setup-line h2{ margin:0; font-size:1rem; }
+.setup-slim .setup-pipe{ width:120px; }
+.setup-slim .setup-next{ font-size:.85rem; color:var(--ink-soft); }
+.setup-slim .setup-next b{ color:var(--ink); }
+.setup-slim .setup-next-btn{ padding:6px 12px; font-size:.82rem; }
+.setup-slim .setup-bar{ display:none; }
+.setup-more summary{ cursor:pointer; margin-top:8px; font-size:.82rem; font-weight:700; color:var(--accent); width:fit-content; }
+.setup-more .setup-steps{ margin-top:10px; }
+
+/* v2.11: "+ Work order" / "+ Estimate" in the top bar (computers; phones keep the + menu) */
+.hdr-quicks{ display:flex; gap:6px; margin-right:6px; }
+.hdr-quick{ display:inline-flex; align-items:center; gap:4px; height:34px; padding:0 12px 0 8px; border-radius:999px; border:1px solid var(--line);
+  background:var(--card, var(--panel)); color:var(--ink); font:inherit; font-size:.82rem; font-weight:700; cursor:pointer; white-space:nowrap; }
+.hdr-quick svg{ width:16px; height:16px; color:var(--accent); }
+.hdr-quick:hover{ border-color:var(--accent); color:var(--accent); }
+@media (max-width:1100px){ .hdr-quicks{ display:none; } }
+
+/* v2.11: one header row per page: title + "?" on the left, the main button on the right (pagehead.js) */
+.page-header.ph-row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; position:relative; }
+.page-header.ph-row .page-title{ margin-right:0; }
+.ph-actions{ margin-left:auto; display:flex; align-items:center; gap:8px; }
+.ph-help{ position:relative; width:26px; height:26px; border-radius:50%; border:1px solid var(--line); background:var(--card, var(--panel)); color:var(--ink-soft);
+  font:inherit; font-weight:800; font-size:.85rem; line-height:1; cursor:pointer; padding:0; }
+.ph-help:hover{ color:var(--accent); border-color:var(--accent); }
+.ph-help.is-new::after{ content:''; position:absolute; top:-2px; right:-2px; width:8px; height:8px; border-radius:50%; background:var(--accent); }
+.ph-tip{ position:absolute; left:0; top:100%; z-index:60; max-width:420px; margin-top:6px; padding:12px 14px; border-radius:12px; border:1px solid var(--line);
+  background:var(--card, var(--panel)); box-shadow:0 12px 30px rgba(14,42,49,.18); }
+.ph-tip p{ margin:0 0 10px; font-size:.88rem; line-height:1.45; }
+.ph-tip-acts{ display:flex; justify-content:flex-end; gap:8px; }
+.ph-actions .ph-main{ margin:0; white-space:nowrap; background:var(--accent); color:#fff; border:0; border-radius:12px; padding:9px 16px; font-weight:700; }
+.ph-actions .ph-main:hover{ filter:brightness(1.08); }
+.section-head h2.ph-same{ display:none; }
+html[data-design="2"] body.in-app .ph-actions .ph-main{ background:var(--d-accent) !important; color:var(--d-on-accent, #fff); }
+@media (max-width:560px){ .ph-actions .ph-main{ padding:8px 12px; font-size:.82rem; } .ph-tip{ max-width:calc(100vw - 32px); } }
+
+/* v2.11 Settings: the sections listed on the page (grouped, on the left on computers) and the form two per row */
+body.has-sidebar #shop-billing > .settings-tabs, body.has-sidebar #shop-integrations > .settings-tabs{ display:flex !important; }
+#shop-billing > .settings-tabs.hidden{ display:none !important; }
+.settings-tabs .set-group{ display:contents; }
+.settings-tabs .set-group-h{ display:none; }
+@media (min-width:1000px){
+  .dash-panel.set-split:not(.hidden){ display:grid; grid-template-columns:230px minmax(0, 1fr); column-gap:28px; align-items:start; }
+  .dash-panel.set-split > *{ grid-column:2; }
+  .dash-panel.set-split > .settings-tabs{ grid-column:1; grid-row:1 / span 50; position:sticky; top:84px; flex-direction:column; flex-wrap:nowrap; gap:2px; margin:0;
+    padding:10px; border:1px solid var(--line); border-radius:16px; background:var(--card, var(--panel)); overflow:visible; }
+  .settings-tabs .set-group{ display:flex; flex-direction:column; gap:2px; }
+  .settings-tabs .set-group + .set-group{ margin-top:8px; padding-top:8px; border-top:1px solid var(--line); }
+  .settings-tabs .set-group-h{ display:block; padding:4px 10px 2px; font-size:.68rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-soft); }
+  .dash-panel.set-split > .settings-tabs .fleet-tab{ justify-content:flex-start; text-align:left; width:100%; border-radius:10px; padding:8px 10px; }
+}
+@media (max-width:999px){ .dash-panel.set-split > .settings-tabs{ flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; } .dash-panel.set-split > .settings-tabs .fleet-tab{ flex:0 0 auto; } }
+.set-form{ max-width:920px; }
+.set-form .set-h{ margin:18px 0 8px; font-size:.78rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-soft); }
+.set-form .set-h:first-child{ margin-top:0; }
+.set-grid{ display:grid; grid-template-columns:1fr; gap:0 18px; }
+.set-grid .set-wide, .set-grid .set-note, .set-grid #mailAddressBox:empty{ grid-column:1 / -1; }
+.set-note .meta{ margin:0 0 10px; }
+@media (min-width:1000px){ .set-grid{ grid-template-columns:1fr 1fr; } .set-grid.set-3{ grid-template-columns:repeat(3, 1fr); } }
+@media (min-width:1000px){
+  .dash-panel.set-split > .settings-tabs .fleet-tab{ border:0 !important; background:transparent !important; box-shadow:none !important; color:var(--ink-soft); font-weight:600; }
+  .dash-panel.set-split > .settings-tabs .fleet-tab:hover{ background:var(--accent-soft, rgba(13,92,110,.08)) !important; color:var(--ink); }
+  .dash-panel.set-split > .settings-tabs .fleet-tab.active{ background:var(--accent) !important; color:#fff !important; }
+}
+
+/* v2.11 Work orders list: Amount column, a progress line under the status, the summary line */
+.wo-table.has-amt .wo-row{ grid-template-columns:140px minmax(170px, 1.4fr) minmax(150px, 2fr) 120px 150px 120px 130px; }
+.wo-stat{ display:flex; flex-direction:column; align-items:flex-start; gap:5px; }
+.wo-prog{ display:block; width:90px; height:4px; border-radius:999px; background:var(--line); overflow:hidden; }
+.wo-prog i{ display:block; height:100%; background:var(--accent); border-radius:999px; }
+.wo-amt{ text-align:right; display:flex; flex-direction:column; align-items:flex-end; line-height:1.2; }
+.wo-amt b{ font-variant-numeric:tabular-nums; } .wo-amt i{ font-style:normal; font-size:.72rem; color:var(--ink-soft); }
+.wo-thead .wo-amt{ display:block; }
+.wo-sum{ margin:0 0 8px; }
+@media (max-width:900px){
+  .wo-table.has-amt .wo-row{ grid-template-columns:1fr auto; }
+  .wo-table.has-amt .wo-row > span:nth-child(6){ display:flex; grid-column:2; }
+  .wo-table.has-amt .wo-row > span:nth-child(7){ display:none; }
+  .wo-prog{ width:70px; }
+}
+#woList{ margin-bottom:22px; }   /* v2.11: room before "Recently completed" */
