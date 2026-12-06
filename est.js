@@ -101,10 +101,12 @@ async function openEstimateEditor(docId, suggestRecs){
   if(estEditUnlocked !== null && estEditUnlocked !== docId) estEditUnlocked = null;
   const overlay = document.getElementById('estModal');
   const body = document.getElementById('estBody');
-  body.innerHTML = '<div style="padding:24px;">' + skelRows(6, { wide: true }) + '</div>';
+  // v2.16: opening the document already on screen again (after a save) keeps it showing while it reloads: no flash, no jump to the top
+  const again = !overlay.classList.contains('hidden') && body.dataset.doc === String(docId);
+  if(!again){ body.dataset.doc = ''; body.innerHTML = '<div style="padding:24px;">' + skelRows(6, { wide: true }) + '</div>'; }
   overlay.classList.remove('hidden'); document.body.classList.add('modal-open');
   const { data: doc, error } = await sb.from('invoices').select('*').eq('id', docId).maybeSingle();
-  if(error || !doc){ body.innerHTML = '<div class="form-error" style="padding:24px;">Could not load this document.</div>'; return; }
+  if(error || !doc){ body.dataset.doc = ''; body.innerHTML = '<div class="form-error" style="padding:24px;">Could not load this document.</div>'; return; }
   const [linesRes, jobRes, orgRes, priceRes] = await Promise.all([
     sb.from('invoice_items').select('*').eq('invoice_id', docId).order('sort_order').order('id'),   // '*': card_fee_pct (0084) when the database has it
     doc.job_id ? sb.from('jobs').select('id, ro_number, customer, vehicle, warranty_claim_status').eq('id', doc.job_id).maybeSingle() : Promise.resolve({ data:null }),
@@ -128,13 +130,43 @@ async function openEstimateEditor(docId, suggestRecs){
 
 // Parts with a core charge get it as its own line (Redesign R2).
 function estCoreLine(name, qty, core){ return Number(core) > 0 ? [{ item_type: 'fee', description: 'Core charge — ' + name, quantity: qty, unit_price: Number(core), taxable: false }] : []; }
-function renderEstimateEditor(){
+// v2.16: the boxes filled in after the window is drawn (payments, credit notes, who did the work, reminders, history, receipt).
+// Adding or removing a line keeps them as they are, so the lines no longer jump while they load again.
+const EST_ASYNC_BOXES = ['estPayments', 'estCredits', 'estLabor', 'estReminders', 'estVersions', 'estReceipt'];
+function estTotalsHtml(doc, t){
+  return `<div class="est-totals" id="estTotals">
+      <div><span>Subtotal</span><b>${money2(t.subtotal)}</b></div>
+      ${Number(t.discount) ? `<div><span>Discount</span><b>−${money2(t.discount)}</b></div>` : ''}
+      <div><span>Tax (${Number(doc.tax_rate)}%)</span><b>${money2(t.tax)}</b></div>
+      <div class="est-grand"><span>${doc.kind === 'estimate' ? 'Estimated total' : 'Total due'}</span><b>${money2(t.total)}</b></div>
+    </div>`;
+}
+// v2.16: a typed change (quantity, price, tax...) only updates the line amounts and the totals: nothing is redrawn, focus stays put
+function estRefreshNumbers(){
+  if(!estCurrent) return;
+  const { doc, lines } = estCurrent;
+  document.querySelectorAll('#estBody .est-line[data-i]').forEach(r => {
+    const l = lines[Number(r.dataset.i)], a = r.querySelector('.el-amt');
+    if(l && a) a.textContent = money2((Number(l.quantity) || 0) * (Number(l.unit_price) || 0));
+  });
+  const box = document.getElementById('estTotals');
+  if(box) box.outerHTML = estTotalsHtml(doc, previewTotals(lines, doc.tax_rate, doc.discount_amount));
+}
+// opts.keep: same document, only the lines changed (keep the loaded boxes and the scroll position)
+// opts.added: index of the first new line (it is highlighted and scrolled into view)
+function renderEstimateEditor(opts){
+  opts = opts || {};
   const body = document.getElementById('estBody');
   const { doc, lines, job } = estCurrent;
   const isEst = doc.kind === 'estimate';
   const editable = docEditable(doc);
   const t = editable ? previewTotals(lines, doc.tax_rate, doc.discount_amount) : { subtotal: doc.subtotal, discount: Math.min(Number(doc.discount_amount), Number(doc.subtotal)), tax: doc.tax_amount, total: doc.total };
   const unusedRecs = estCurrent.recs.filter(r => !lines.some(l => l.recommended_repair_id === r.id));
+  const sameDoc = body.dataset.doc === String(doc.id);
+  const overlay = document.getElementById('estModal'), card = body.closest('.modal-card');
+  const scroll = sameDoc ? [overlay ? overlay.scrollTop : 0, card ? card.scrollTop : 0] : null;
+  const kept = {};
+  if(opts.keep && sameDoc) EST_ASYNC_BOXES.forEach(id => { const el = document.getElementById(id); if(el) kept[id] = el; });
   body.innerHTML = `
     <div class="ro-head"><div>
       <div class="ro-head-num">${isEst ? 'ESTIMATE' : 'INVOICE'} ${esc(docNo(doc))}${job && job.ro_number ? ' · ' + esc(job.ro_number) : ''}</div>
@@ -172,24 +204,31 @@ function renderEstimateEditor(){
       ${estCurrent.jobParts && estCurrent.jobParts.length ? `<button type="button" class="ghost-btn" id="estAddParts">+ Parts used on this job (${estCurrent.jobParts.length})</button>` : ''}
       ${estCurrent.laborMinutes ? `<button type="button" class="ghost-btn" id="estAddTime">+ Labor from tracked time (${(Math.round(estCurrent.laborMinutes / 15) / 4).toFixed(2)} h)</button>` : ''}
     </div>` : ''}
-    <div class="est-totals">
-      <div><span>Subtotal</span><b>${money2(t.subtotal)}</b></div>
-      ${Number(t.discount) ? `<div><span>Discount</span><b>−${money2(t.discount)}</b></div>` : ''}
-      <div><span>Tax (${Number(doc.tax_rate)}%)</span><b>${money2(t.tax)}</b></div>
-      <div class="est-grand"><span>${isEst ? 'Estimated total' : 'Total due'}</span><b>${money2(t.total)}</b></div>
-    </div>
+    ${estTotalsHtml(doc, t)}
     <div class="field"><label>Notes for the customer</label><textarea id="estNotes" rows="2" maxlength="2000" ${editable ? '' : 'disabled'}>${esc(doc.notes || '')}</textarea></div>
     <p class="form-error" id="estError"></p>
     <div class="est-check hidden" id="estCheck" role="alert"></div>
     <div class="insp-footer est-actions">${actionsHtml(doc, editable)}</div>
     <div id="estReminders"></div><div id="estVersions"></div>${doc.kind === 'invoice' && doc.status === 'paid' ? '<div id="estReceipt" class="est-receipt" role="status">Checking the receipt…</div>' : ''}`;
+  body.dataset.doc = String(doc.id);
+  Object.keys(kept).forEach(id => { const ph = document.getElementById(id); if(ph) ph.replaceWith(kept[id]); else delete kept[id]; });
   wireEditor(editable);
-  if(typeof loadInvoicePayments === 'function') loadInvoicePayments(estCurrent.doc);
-  if(typeof loadInvoiceCredits === 'function') loadInvoiceCredits(estCurrent.doc);
-  if(typeof loadInvoiceVersions === 'function') loadInvoiceVersions(estCurrent.doc);
-  if(typeof remInvoiceBox === 'function') remInvoiceBox(estCurrent.doc);   // payment reminders (v2 feature 5, shopkit.js)
-  if(typeof loadInvoiceLabor === 'function') loadInvoiceLabor(estCurrent.doc);
+  const load = (id, fn) => { if(!kept[id] && typeof fn === 'function') fn(estCurrent.doc); };
+  load('estPayments', typeof loadInvoicePayments === 'function' && loadInvoicePayments);
+  load('estCredits', typeof loadInvoiceCredits === 'function' && loadInvoiceCredits);
+  load('estVersions', typeof loadInvoiceVersions === 'function' && loadInvoiceVersions);
+  load('estReminders', typeof remInvoiceBox === 'function' && remInvoiceBox);   // payment reminders (v2 feature 5, shopkit.js)
+  load('estLabor', typeof loadInvoiceLabor === 'function' && loadInvoiceLabor);
+  if(scroll){ if(overlay) overlay.scrollTop = scroll[0]; if(card) card.scrollTop = scroll[1]; }
+  if(opts.added != null){
+    const rows = [...body.querySelectorAll('.est-line[data-i]')].filter(r => Number(r.dataset.i) >= opts.added);
+    rows.forEach(r => r.classList.add('is-new'));
+    const last = rows[rows.length - 1];
+    if(last && last.scrollIntoView) last.scrollIntoView({ block: 'nearest' });
+  }
 }
+// adding or removing lines: redraw the lines only (see renderEstimateEditor opts)
+function estRedrawLines(added){ renderEstimateEditor({ keep: true, added }); }
 
 // "Due …" under the date, and a warning for a date far ahead (any past date is fine)
 function estDateNote(doc){
@@ -361,19 +400,19 @@ function collectEditor(){
 
 function wireEditor(editable){
   const body = document.getElementById('estBody');
-  const rerender = () => { collectEditor(); renderEstimateEditor(); };
+  const rerender = () => { collectEditor(); estRefreshNumbers(); };   // v2.16: no redraw while typing
   if(editable){
     body.querySelectorAll('.est-line[data-i] input, .est-line[data-i] select, #estTax, #estDisc').forEach(el => el.addEventListener('change', rerender));
     const dt = document.getElementById('estDate');
     if(dt) dt.addEventListener('change', () => { const n = document.getElementById('estDateNote'); const ahead = estDaysAhead(dt.value);
       if(n) n.innerHTML = ahead > 30 ? `<b class="neg">${ahead} days ahead: is that right?</b> The due date is worked out when you save.` : 'The due date is worked out when you save.'; });
-    body.querySelectorAll('.el-del').forEach(b => b.onclick = () => { collectEditor(); estCurrent.lines.splice(Number(b.closest('.est-line').dataset.i), 1); renderEstimateEditor(); });
+    body.querySelectorAll('.el-del').forEach(b => b.onclick = () => { collectEditor(); estCurrent.lines.splice(Number(b.closest('.est-line').dataset.i), 1); estRedrawLines(); });
     body.querySelectorAll('[data-add]').forEach(b => b.onclick = () => {
       collectEditor();
-      const type = b.dataset.add;
+      const type = b.dataset.add, from = estCurrent.lines.length;
       estCurrent.lines.push({ item_type: type, description: type === 'labor' ? 'Labor' : type === 'mileage' ? 'Mileage' : '', quantity: 1,
         unit_price: type === 'labor' ? Number(estCurrent.org.labor_rate || 0) : 0, taxable: type === 'part' });
-      renderEstimateEditor();
+      estRedrawLines(from);
       const descs = body.querySelectorAll('.el-desc'); if(descs.length) descs[descs.length - 1].focus();
     });
     const pl = document.getElementById('estPriceList');
@@ -382,28 +421,31 @@ function wireEditor(editable){
       const p = estCurrent.priceList.find(x => x.id === Number(pl.value));
       if(!p) return;
       collectEditor();
+      const from = estCurrent.lines.length;
       estCurrent.lines.push({ item_id: p.id, item_type: p.track_stock || p.part_number ? 'part' : 'other', description: p.name + (p.part_number ? ' (' + p.part_number + ')' : '') + (p.description ? ' — ' + p.description : ''), quantity: 1, unit_price: Number(p.unit_price), taxable: !!(p.track_stock || p.part_number) });
       estCoreLine(p.name, 1, p.core_charge).forEach(l => estCurrent.lines.push(l));
-      renderEstimateEditor();
+      estRedrawLines(from);
     };
     const ap = document.getElementById('estAddParts');
     if(ap) ap.onclick = () => {
       collectEditor();
+      const from = estCurrent.lines.length;
       estCurrent.jobParts.forEach(p => { const n = p.inventory_items || {};
         estCurrent.lines.push({ item_id: p.item_id || null, item_type: 'part', description: (n.name || 'Part') + (n.part_number ? ' (' + n.part_number + ')' : ''), quantity: p.net, unit_price: Number(p.unit_price || 0), taxable: true });
         estCoreLine(n.name || 'Part', p.net, n.core_charge).forEach(l => estCurrent.lines.push(l)); });
-      renderEstimateEditor();
+      estRedrawLines(from);
     };
     const at = document.getElementById('estAddTime');
     if(at) at.onclick = () => {
       collectEditor();
+      const from = estCurrent.lines.length;
       // Tracked labor, rounded to the nearest quarter hour, at the shop's labor rate.
       estCurrent.lines.push({ item_type: 'labor', description: 'Labor (tracked time)', quantity: Math.max(0.25, Math.round(estCurrent.laborMinutes / 15) / 4), unit_price: Number(estCurrent.org.labor_rate || 0), taxable: false });
-      renderEstimateEditor();
+      estRedrawLines(from);
     };
     if(typeof sjWireAdd === 'function') sjWireAdd();   // + Standard job (v2 feature 6, shopkit.js)
     const ar = document.getElementById('estAddRecs');
-    if(ar) ar.onclick = () => { collectEditor(); addRecommendedLines(); renderEstimateEditor(); };
+    if(ar) ar.onclick = () => { collectEditor(); const from = estCurrent.lines.length; addRecommendedLines(); estRedrawLines(from); };
     document.getElementById('estSave').onclick = async () => { if(await saveEstimate()) recordsToast('Saved'); };
   }
   const on = (id, fn) => { const el = document.getElementById(id); if(el) el.onclick = (e) => { if(!estCurrent) return; return fn(e); }; };   // a late click on a closed editor does nothing
@@ -612,6 +654,7 @@ function closeEstimateEditor(){
   const ro = document.getElementById('roModal');
   if(!ro || ro.classList.contains('hidden')) document.body.classList.remove('modal-open');
   estCurrent = null; estEditUnlocked = null;
+  const body = document.getElementById('estBody'); if(body) body.dataset.doc = '';
 }
 
 document.addEventListener('click', (e) => {

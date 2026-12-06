@@ -184,9 +184,10 @@ async function sjPicker(){
 function sjApply(job){
   if(!job || !estCurrent) return;
   if(typeof collectEditor === 'function') collectEditor();
+  const from = estCurrent.lines.length;
   (job.lines || []).forEach(l => estCurrent.lines.push({ item_type: l.item_type, description: l.description, quantity: Number(l.quantity), unit_price: Number(l.unit_price), taxable: !!l.taxable }));
   if(typeof closeFormSheet === 'function') closeFormSheet();
-  if(typeof renderEstimateEditor === 'function') renderEstimateEditor();
+  if(typeof estRedrawLines === 'function') estRedrawLines(from); else if(typeof renderEstimateEditor === 'function') renderEstimateEditor();
   if(job.numbers && job.numbers.below_target) relayNotice(relayFmt('"{n}" has a {m}% margin, under your {t}% target. Check the price before sending.', { n: job.name, m: job.numbers.margin_pct, t: job.numbers.target_pct }), { kind: 'info' });
   else if(typeof recordsToast === 'function') recordsToast(relayFmt('Added: {n}', { n: job.name }));
 }

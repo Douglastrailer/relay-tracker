@@ -1130,6 +1130,10 @@ button:disabled{ opacity:.55; cursor:default; }
 .est-line input, .est-line select{ min-height:40px; padding:8px; border:1px solid var(--line); background:var(--panel-2); color:var(--ink); width:100%; font:inherit; font-size:.9rem; }
 .est-line.ro span{ overflow-wrap:anywhere; }
 .est-line.is-declined{ opacity:.55; text-decoration:line-through; }
+/* v2.16: a line just added glows once, so you see where it went */
+.est-line.is-new{ animation:estLineNew 1.6s ease-out; }
+@keyframes estLineNew{ 0%{ background:color-mix(in srgb, var(--accent) 18%, transparent); } 100%{ background:transparent; } }
+@media (prefers-reduced-motion: reduce){ .est-line.is-new{ animation:none; } }
 .el-tax{ display:flex; align-items:center; gap:4px; font-size:.85rem; }
 .el-tax input{ width:18px; height:18px; min-height:0; }
 .el-amt{ font-weight:700; text-align:right; }

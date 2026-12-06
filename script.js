@@ -1351,7 +1351,7 @@ function showPendingScreen(status){
   if(status === 'rejected'){
     document.getElementById('pendingIcon').innerHTML = icon('alert', 40);
     document.getElementById('pendingTitle').textContent = "We couldn't approve this request";
-    document.getElementById('pendingBody').textContent = "Your company's request to join Relay wasn't approved. If you think this is a mistake, reach out to us at hello@relayfleet.us.";
+    document.getElementById('pendingBody').textContent = "Your company's request to join Relay wasn't approved. If you think this is a mistake, reach out to us at douglas@relayfleet.us.";
     document.getElementById('pendingCheckBtn').classList.add('hidden');
   } else {
     document.getElementById('pendingIcon').innerHTML = icon('clock', 40);

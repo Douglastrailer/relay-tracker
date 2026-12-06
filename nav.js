@@ -7,9 +7,11 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.15', date: '2026-12-06', note: 'Parts on an invoice come out of stock' };
+const RELAY_VERSION = { n: '2.16', date: '2026-12-06', note: 'The invoice window no longer jumps when you add a part' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.16', '6 Dec 2026', ['Invoices and estimates: adding a part, labor or any line no longer makes the window blink and jump to the top. The new line lights up once so you see where it went.',
+    'Typing a quantity or price updates the amount and the totals straight away, and the cursor stays where you are.']],
   ['2.15', '6 Dec 2026', ['Parts on an invoice now come out of stock, even when no work order was made: 10 brake chambers, 2 on an invoice, 8 left. A draft counts too.',
     'It follows changes: more on the invoice takes more out; less, a removed line, a voided or deleted invoice puts them back. Estimates never touch stock.',
     'Parts a mechanic already recorded on the work order are never taken twice.']],
