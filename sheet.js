@@ -111,6 +111,10 @@ function watchInlineForm(id){
       const title = (h && h.textContent.trim()) || INLINE_FORMS[id] || 'Edit';
       openFormSheet(title, [box], () => { box.classList.add('hidden'); if(id !== 'docNewBox') box.innerHTML = ''; });   // closing the sheet closes the form (static forms keep their fields)
     } else if(!open && inSheet()) closeFormSheet();
+    else if(open){   // v2.17: the form was redrawn inside the open sheet (e.g. "What are you adding?" -> "Add a service"): follow its title
+      const h = box.querySelector('.rec-form-head h3, h2, h3, h4'), t = document.getElementById('formSheetTitle');
+      if(h && t){ h.classList.add('sheet-dup-title'); const nt = h.textContent.trim(); if(nt && t.textContent !== nt) t.textContent = nt; }
+    }
   };
   box._sheetWatch = new MutationObserver(sync); box._sheetWatch.observe(box, { attributes:true, attributeFilter:['class'], childList:true });
   sync();

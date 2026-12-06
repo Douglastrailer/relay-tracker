@@ -84,7 +84,7 @@ function renderParts(){
   const chips = () => {
     if(!document.getElementById('invFilters')) return;
     const t = partsState.totals || {};
-    const set = [['all', 'All parts', t.all], ['low', 'Low stock', t.low], ['negative', 'Below zero', t.negative], ['nostock', 'None on hand', t.nostock], ['service', 'Services', t.service]];
+    const set = [['all', 'All', t.all], ['part', 'Parts', t.part], ['service', 'Services', t.service], ['low', 'Low stock', t.low], ['negative', 'Below zero', t.negative], ['nostock', 'None on hand', t.nostock]];
     document.getElementById('invFilters').innerHTML = set.filter(([k, , n]) => k === 'all' || k === partsState.filter || Number(n) > 0)
       .map(([k, l, n]) => `<button type="button" class="fd-chip${partsState.filter === k ? ' active' : ''}" data-pfilter="${k}">${l}${n != null ? ' (' + n + ')' : ''}</button>`).join('');
   };
@@ -93,17 +93,17 @@ function renderParts(){
     document.getElementById('invList').innerHTML = partsState.rows.length ? partsState.rows.map(i => {
       const low = i.low, lv = (i.levels || []).filter(l => Number(l.qty) !== 0);
       return `<div class="inv-row${low ? ' is-low' : ''}${Number(i.on_hand) < 0 ? ' is-neg' : ''}">
-        <div class="rec-main"><b>${esc(i.name)}</b>
+        <div class="rec-main"><b>${esc(i.name)}</b> <span class="kind-tag kind-${itemKind(i)}">${itemKind(i) === 'service' ? 'Service' : 'Part'}</span>
           <div class="meta">${[i.part_number ? '#' + i.part_number : '', i.brand, i.category, vendorName(i.vendor_id), Number(i.core_charge) > 0 ? 'Core ' + invMoney(i.core_charge) : ''].filter(Boolean).map(esc).join(' · ')}</div>
           ${i.track_stock && lv.length ? `<div class="meta">${lv.map(l => `${esc(locName(l.location_id))}: <b class="${Number(l.qty) < 0 ? 'neg' : ''}">${qtyFmt(l.qty)}</b>${l.bin ? ' (' + esc(l.bin) + ')' : ''}`).join(' · ')}</div>` : ''}</div>
         <div class="inv-nums"><span><em>Price</em>${invMoney(i.unit_price)}</span>${i.cost != null ? `<span><em>Cost</em>${invMoney(i.cost)}</span>` : ''}
-          ${i.track_stock ? `<span><em>On hand</em><b class="${Number(i.on_hand) < 0 ? 'neg' : ''}">${qtyFmt(i.on_hand)}</b></span><span><em>Min</em>${qtyFmt(i.min_qty)}</span>` : '<span><em>Service</em>—</span>'}</div>
+          ${i.track_stock ? `<span><em>On hand</em><b class="${Number(i.on_hand) < 0 ? 'neg' : ''}">${qtyFmt(i.on_hand)}</b></span><span><em>Min</em>${qtyFmt(i.min_qty)}</span>` : itemKind(i) === 'service' ? '' : '<span><em>Stock</em>Not counted</span>'}</div>
         <div class="inv-actions"><button type="button" class="text-btn" data-edit="${i.id}">Edit</button>
           <details class="row-more"><summary aria-label="More actions for ${esc(i.name)}">More</summary><div class="row-menu">
           ${i.track_stock ? `<button type="button" class="text-btn" data-count="${i.id}">Count</button><button type="button" class="text-btn" data-move="${i.id}">Move</button><button type="button" class="text-btn" data-hist="${i.id}">History</button>` : ''}
           <button type="button" class="text-btn" data-usage="${i.id}">Usage</button>
           <button type="button" class="text-btn danger" data-del="${i.id}">Remove</button></div></details></div></div>`;
-    }).join('') : `<div class="empty-note">${partsState.q || partsState.filter !== 'all' || partsState.vendor || partsState.category ? 'Nothing matches. <button type="button" class="link" data-pclear>Clear the filters</button>' : '<b>No parts yet.</b> <span class="empty-acts"><button type="button" class="ghost-btn" data-click="invAdd">Add a part</button><button type="button" class="ghost-btn" data-click="openMigrate">Import a list</button></span>'}</div>`;
+    }).join('') : `<div class="empty-note">${partsState.q || partsState.filter !== 'all' || partsState.vendor || partsState.category ? 'Nothing matches. <button type="button" class="link" data-pclear>Clear the filters</button>' : '<b>No parts or services yet.</b> <span class="empty-acts"><button type="button" class="ghost-btn" data-click="invAdd">Add a part or service</button><button type="button" class="ghost-btn" data-click="openMigrate">Import a list</button></span>'}</div>`;
     const left = Math.max(0, partsState.count - partsState.rows.length), more = document.getElementById('invLoadMore');
     more.classList.toggle('hidden', left === 0); more.textContent = `Load more (${left} left)`;
     const t = partsState.totals || {};
@@ -111,7 +111,7 @@ function renderParts(){
     if(warn) warn.innerHTML = Number(t.negative) > 0 && partsState.filter !== 'negative'
       ? `<div class="inv-warn">⚠ ${t.negative} part${Number(t.negative) === 1 ? ' is' : 's are'} below zero. That usually means parts were used without being received first. <button type="button" class="link" data-pfilter="negative">Show them</button></div>` : '';
     document.getElementById('invSummary').textContent = partsState.count
-      ? `${partsState.count} part${partsState.count === 1 ? '' : 's'}${t.stock_value != null ? ' · stock on hand is worth ' + invMoney(t.stock_value) : ''}` : '';
+      ? `${relayFmt(partsState.count === 1 ? '{n} item' : '{n} items', { n: partsState.count })}${t.stock_value != null ? ' · stock on hand is worth ' + invMoney(t.stock_value) : ''}` : '';
     chips();
   };
   const load = async (append) => {
@@ -159,30 +159,52 @@ function renderParts(){
   load(false);
 }
 
-function openItemForm(id){
+// v2.17 (0088): every item is a Part (bought and sold, can be counted) or a Service (work you charge for: never stock).
+// Rows from before 0088 have no item_kind: the same rule the migration used.
+function itemKind(i){
+  if(!i) return 'part';
+  if(i.item_kind === 'part' || i.item_kind === 'service') return i.item_kind;
+  return !i.track_stock && !String(i.part_number || '').trim() && !(Number(i.core_charge) > 0) ? 'service' : 'part';
+}
+// Adding: first "Part or Service?" (two big choices), then the form for that kind. Editing: the form, with a switch at the top.
+function openItemForm(id, kind){
   const i = id ? invState.items.find(x => x.id === id) : null;
+  if(!i && !kind){
+    const pick = invForm(`<div class="rec-form-head"><h3>What are you adding?</h3><button type="button" class="ghost inv-close">Close</button></div>
+      <div class="kind-pick">
+        <button type="button" class="kind-card" data-kind="part"><b>Part</b><span>Something you buy and sell: filters, brake chambers, hoses. Part number, stock on hand, core charge.</span></button>
+        <button type="button" class="kind-card" data-kind="service"><b>Service or labor</b><span>Work you charge for: DOT inspection, diagnostic, an hour of labor. No stock.</span></button>
+      </div>`);
+    pick.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => openItemForm(null, b.dataset.kind));
+    return;
+  }
+  kind = kind || itemKind(i);
+  const svc = kind === 'service';
   const v = k => i && i[k] != null ? esc(String(i[k])) : '';
-  const box = invForm(`<div class="rec-form-head"><h3>${i ? 'Edit ' + esc(i.name) : 'Add a part or service'}</h3><button type="button" class="ghost inv-close">Close</button></div>
+  const partOnly = svc ? ' hidden' : '';
+  const box = invForm(`<div class="rec-form-head"><h3>${i ? 'Edit ' + esc(i.name) : svc ? 'Add a service' : 'Add a part'}</h3><button type="button" class="ghost inv-close">Close</button></div>
+    ${i ? `<div class="kind-switch" role="group" aria-label="Part or service"><button type="button" data-kind="part" class="${svc ? '' : 'on'}" aria-pressed="${!svc}">Part</button><button type="button" data-kind="service" class="${svc ? 'on' : ''}" aria-pressed="${svc}">Service</button></div>` : ''}
     <div class="rec-grid">
-      <div class="field"><label>Name *</label><input id="ifName" maxlength="120" value="${v('name')}" placeholder="e.g. Glad hand seal"></div>
-      <div class="field"><label>Part number</label><input id="ifPn" maxlength="60" value="${v('part_number')}"></div>
-      <div class="field"><label>Your cost ($)</label><input id="ifCost" type="number" min="0" step="0.01" value="${v('cost')}"></div>
-      <div class="field"><label>Selling price ($) *</label><input id="ifPrice" type="number" min="0" step="0.01" value="${v('unit_price')}"></div>
-      <div class="field"><label>Vendor</label><select id="ifVendor"><option value="">—</option>${invState.vendors.filter(x => x.active || (i && x.id === i.vendor_id)).map(x => `<option value="${x.id}" ${i && i.vendor_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
-      <div class="field"><label>Minimum on hand (low-stock alert)</label><input id="ifMin" type="number" min="0" step="1" value="${i ? Number(i.min_qty) : 0}"></div>
-      <label class="rec-check rec-span"><input type="checkbox" id="ifTrack" ${!i || i.track_stock ? 'checked' : ''}> Track stock for this part (leave unticked for services like labor or shop supplies)</label>
+      <div class="field"><label>Name *</label><input id="ifName" maxlength="120" value="${v('name')}" placeholder="${svc ? 'e.g. DOT inspection' : 'e.g. Glad hand seal'}"></div>
+      <div class="field${partOnly}"><label>Part number</label><input id="ifPn" maxlength="60" value="${v('part_number')}"></div>
+      <div class="field"><label>${svc ? 'Price ($) *' : 'Selling price ($) *'}</label><input id="ifPrice" type="number" min="0" step="0.01" value="${v('unit_price')}"></div>
+      <div class="field"><label>${svc ? 'Your cost ($, optional)' : 'Your cost ($)'}</label><input id="ifCost" type="number" min="0" step="0.01" value="${v('cost')}"></div>
+      <div class="field${partOnly}"><label>Vendor</label><select id="ifVendor"><option value="">—</option>${invState.vendors.filter(x => x.active || (i && x.id === i.vendor_id)).map(x => `<option value="${x.id}" ${i && i.vendor_id === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+      <div class="field${partOnly}"><label>Minimum on hand (low-stock alert)</label><input id="ifMin" type="number" min="0" step="1" value="${i ? Number(i.min_qty) : 0}"></div>
+      <label class="rec-check rec-span${partOnly}"><input type="checkbox" id="ifTrack" ${!svc && (!i || i.track_stock) ? 'checked' : ''}> Count the stock of this part (untick for a part you order each time and never keep)</label>
     </div>
     <details class="more-details"${i && (i.category || i.brand || i.cross_ref || i.barcode || i.fitment || i.description || Number(i.core_charge) > 0) ? ' open' : ''}><summary>More details</summary>
     <div class="rec-grid">
-      <div class="field"><label>Category</label><input id="ifCat" maxlength="60" value="${v('category')}" placeholder="e.g. Air system"></div>
-      <div class="field"><label>Brand</label><input id="ifBrand" maxlength="60" value="${v('brand')}" placeholder="e.g. Haldex"></div>
-      <div class="field"><label>Core charge ($)</label><input id="ifCore" type="number" min="0" step="0.01" value="${v('core_charge')}" placeholder="0.00"></div>
-      <div class="field"><label>Barcode</label><div class="vin-row"><input id="ifBarcode" maxlength="80" class="mono" value="${v('barcode')}" placeholder="Scan or type"><button type="button" class="ghost-btn" id="ifScanBarcode">Scan</button></div></div>
-      <div class="field rec-span"><label>Cross-reference numbers</label><input id="ifXref" maxlength="300" value="${v('cross_ref')}" placeholder="Other part numbers for the same part, separated by commas"></div>
-      <div class="field rec-span"><label>Fits (optional)</label><input id="ifFitment" maxlength="500" value="${v('fitment')}" placeholder="Makes, models or engines it fits — e.g. Kenworth T680, Freightliner Cascadia"></div>
+      <div class="field"><label>Category</label><input id="ifCat" maxlength="60" value="${v('category')}" placeholder="${svc ? 'e.g. Inspections' : 'e.g. Air system'}"></div>
+      <div class="field${partOnly}"><label>Brand</label><input id="ifBrand" maxlength="60" value="${v('brand')}" placeholder="e.g. Haldex"></div>
+      <div class="field${partOnly}"><label>Core charge ($)</label><input id="ifCore" type="number" min="0" step="0.01" value="${v('core_charge')}" placeholder="0.00"></div>
+      <div class="field${partOnly}"><label>Barcode</label><div class="vin-row"><input id="ifBarcode" maxlength="80" class="mono" value="${v('barcode')}" placeholder="Scan or type"><button type="button" class="ghost-btn" id="ifScanBarcode">Scan</button></div></div>
+      <div class="field rec-span${partOnly}"><label>Cross-reference numbers</label><input id="ifXref" maxlength="300" value="${v('cross_ref')}" placeholder="Other part numbers for the same part, separated by commas"></div>
+      <div class="field rec-span${partOnly}"><label>Fits (optional)</label><input id="ifFitment" maxlength="500" value="${v('fitment')}" placeholder="Makes, models or engines it fits — e.g. Kenworth T680, Freightliner Cascadia"></div>
       <div class="field rec-span"><label>Description</label><input id="ifDesc" maxlength="300" value="${v('description')}"></div>
     </div></details>
     </div><p class="form-error" id="invErr"></p><div class="job-actions"><button type="button" id="ifSave">${i ? 'Save' : 'Add'}</button></div>`);
+  box.querySelectorAll('.kind-switch [data-kind]').forEach(b => b.onclick = () => { if(b.dataset.kind !== kind) openItemForm(id, b.dataset.kind); });
   const sc = box.querySelector('#ifScanBarcode');
   if(sc){ if(typeof openScanner === 'function') sc.onclick = () => openScanner('Scan this part\'s barcode', code => { document.getElementById('ifBarcode').value = code; }); else sc.remove(); }
   box.querySelector('#ifSave').onclick = async () => {
@@ -193,13 +215,13 @@ function openItemForm(id){
     if(cost != null && !(cost >= 0)){ invErr('Cost cannot be negative.'); return; }
     const row = { name, unit_price: price, cost, min_qty: Math.max(0, min), part_number: document.getElementById('ifPn').value.trim() || null,
       category: document.getElementById('ifCat').value.trim() || null, vendor_id: Number(document.getElementById('ifVendor').value) || null,
-      description: document.getElementById('ifDesc').value.trim() || null, track_stock: document.getElementById('ifTrack').checked,
+      description: document.getElementById('ifDesc').value.trim() || null, track_stock: !svc && document.getElementById('ifTrack').checked, item_kind: kind,
       brand: document.getElementById('ifBrand').value.trim() || null, cross_ref: document.getElementById('ifXref').value.trim() || null, barcode: (document.getElementById('ifBarcode').value || '').trim() || null, fitment: (document.getElementById('ifFitment').value || '').trim() || null,
       core_charge: document.getElementById('ifCore').value === '' ? null : parseFloat(document.getElementById('ifCore').value) };
     if(row.core_charge != null && !(row.core_charge >= 0)){ invErr('Core charge cannot be negative.'); return; }
     const res = i ? await sb.from('inventory_items').update(row).eq('id', i.id) : await sb.from('inventory_items').insert([{ ...row, org_id: session.orgId, created_by: session.id }]);
     if(res.error && res.error.code === '23505' && /barcode/.test(res.error.message || '')){ invErr('That barcode is already used by another part.'); return; }
-    if(res.error){ invErr(res.error.code === '23505' ? 'That part number is already in your list.' : res.error.message); return; }
+    if(res.error){ invErr(res.error.code === '23505' ? 'That part number is already in your list.' : res.error.message); return; }   // 0088: "This part still has N in stock..." shows as is
     recordsToast(i ? 'Saved' : 'Added'); refreshInventoryV2(); if(typeof populateInventoryPicker === 'function') populateInventoryPicker();
   };
 }
@@ -389,11 +411,11 @@ async function loadRoParts(job, opts){
   if(!opts.canWork){ box.classList.add('hidden'); return; }
   const [jp, items, locs] = await Promise.all([
     sb.from('job_parts').select('id, item_id, location_id, qty, returned_qty, unit_price, created_at').eq('job_id', job.id).order('created_at'),
-    sb.from('inventory_items').select('id, name, part_number, unit_price, track_stock, barcode, cross_ref').eq('org_id', job.org_id).eq('active', true).order('name').limit(2000),
+    sb.from('inventory_items').select('id, name, part_number, unit_price, track_stock, barcode, cross_ref, item_kind, core_charge').eq('org_id', job.org_id).eq('active', true).order('name').limit(2000),
     sb.from('stock_locations').select('id, name, kind, mechanic_id').eq('org_id', job.org_id).eq('active', true)
   ]);
-  const its = items.data || [];
-  const nm = id => { const i = its.find(x => x.id === id); return i ? i.name + (i.part_number ? ' (' + i.part_number + ')' : '') : 'Part'; };
+  const allItems = items.data || [], its = allItems.filter(i => itemKind(i) !== 'service');   // v2.17: services are not parts
+  const nm = id => { const i = allItems.find(x => x.id === id); return i ? i.name + (i.part_number ? ' (' + i.part_number + ')' : '') : 'Part'; };
   // Mechanics take from the shop or their own truck; the shop from anywhere.
   const myLocs = (locs.data || []).filter(l => session.role !== 'mechanic' || l.kind === 'shop' || l.mechanic_id === session.id);
   const own = myLocs.find(l => l.mechanic_id === session.id);

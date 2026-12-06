@@ -7,9 +7,12 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.16', date: '2026-12-06', note: 'The invoice window no longer jumps when you add a part' };
+const RELAY_VERSION = { n: '2.17', date: '2026-12-06', note: 'Parts and services are separate' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.17', '6 Dec 2026', ['Parts & inventory: "Add part or service" first asks what you are adding. A Part has a part number, stock and core charge; a Service (an inspection, a diagnostic, labor) only needs a name and a price.',
+    'Each item is marked Part or Service, with Parts and Services filters. A part you do not count no longer shows as a service.',
+    'On invoices and estimates the list says "Part or service", parts first. A service goes on as a Labor line and never counts as a part or touches stock.']],
   ['2.16', '6 Dec 2026', ['Invoices and estimates: adding a part, labor or any line no longer makes the window blink and jump to the top. The new line lights up once so you see where it went.',
     'Typing a quantity or price updates the amount and the totals straight away, and the cursor stays where you are.']],
   ['2.15', '6 Dec 2026', ['Parts on an invoice now come out of stock, even when no work order was made: 10 brake chambers, 2 on an invoice, 8 left. A draft counts too.',

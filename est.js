@@ -114,7 +114,7 @@ async function openEstimateEditor(docId, suggestRecs){
       if(r && r.data){ const lr = locRate(doc.location_id, 'labor_rate'), tr = locRate(doc.location_id, 'tax_rate');
         if(lr != null) r.data.labor_rate = lr; if(tr != null) r.data.default_tax_rate = tr; }
       return r; }),
-    sb.from('inventory_items').select('id, name, description, unit_price, part_number, track_stock, brand, core_charge').eq('org_id', doc.org_id).eq('active', true).order('name')
+    sb.from('inventory_items').select('id, name, description, unit_price, part_number, track_stock, brand, core_charge, item_kind').eq('org_id', doc.org_id).eq('active', true).order('name')
   ]);
   const partsRes = doc.job_id ? await sb.from('job_parts').select('item_id, qty, returned_qty, unit_price, inventory_items(name, part_number, core_charge)').eq('job_id', doc.job_id) : { data:[] };
   const timeRes = doc.job_id ? await sb.from('job_time_summary').select('labor_minutes').eq('job_id', doc.job_id).maybeSingle() : { data:null };
@@ -128,6 +128,9 @@ async function openEstimateEditor(docId, suggestRecs){
   renderEstimateEditor();
 }
 
+// v2.17: Part or Service (0088). Before 0088 an item has no item_kind: the same rule the migration used.
+function estKind(p){ return typeof itemKind === 'function' ? itemKind(p) : (p && p.item_kind) || 'part'; }
+function estPriceListSorted(){ return estCurrent.priceList.slice().sort((a, b) => (estKind(a) === 'service') - (estKind(b) === 'service') || String(a.name).localeCompare(String(b.name))); }
 // Parts with a core charge get it as its own line (Redesign R2).
 function estCoreLine(name, qty, core){ return Number(core) > 0 ? [{ item_type: 'fee', description: 'Core charge — ' + name, quantity: qty, unit_price: Number(core), taxable: false }] : []; }
 // v2.16: the boxes filled in after the window is drawn (payments, credit notes, who did the work, reminders, history, receipt).
@@ -198,7 +201,7 @@ function renderEstimateEditor(opts){
     ${editable ? `<div class="est-add">
       <button type="button" class="ghost-btn" data-add="labor">+ Labor</button><button type="button" class="ghost-btn" data-add="part">+ Part</button>
       <button type="button" class="ghost-btn" data-add="fee">+ Fee</button><button type="button" class="ghost-btn" data-add="mileage">+ Mileage</button>
-      ${estCurrent.priceList.length ? `<div class="est-pl"><select id="estPriceList" aria-label="Add from price list"><option value="">+ From price list…</option>${estCurrent.priceList.map(p => `<option value="${p.id}" data-search="${esc([p.part_number, p.brand, p.description].filter(Boolean).join(' '))}" data-sub="${esc([p.part_number ? '#' + p.part_number : '', p.brand].filter(Boolean).join(' · '))}">${esc(p.name)}${p.part_number ? ' (' + esc(p.part_number) + ')' : ''} — ${money2(p.unit_price)}</option>`).join('')}</select></div>` : ''}
+      ${estCurrent.priceList.length ? `<div class="est-pl"><select id="estPriceList" aria-label="Add from price list"><option value="">+ Part or service…</option>${estPriceListSorted().map(p => `<option value="${p.id}" data-search="${esc([p.part_number, p.brand, p.description, estKind(p) === 'service' ? 'service labor' : 'part'].filter(Boolean).join(' '))}" data-sub="${esc([estKind(p) === 'service' ? 'Service' : 'Part', p.part_number ? '#' + p.part_number : '', p.brand].filter(Boolean).join(' · '))}">${esc(p.name)}${p.part_number ? ' (' + esc(p.part_number) + ')' : ''} — ${money2(p.unit_price)}</option>`).join('')}</select></div>` : ''}
       ${typeof sjAddButtonHtml === 'function' ? sjAddButtonHtml() : ''}
       ${unusedRecs.length ? `<button type="button" class="ghost-btn" id="estAddRecs">+ Recommended repairs (${unusedRecs.length})</button>` : ''}
       ${estCurrent.jobParts && estCurrent.jobParts.length ? `<button type="button" class="ghost-btn" id="estAddParts">+ Parts used on this job (${estCurrent.jobParts.length})</button>` : ''}
@@ -377,7 +380,7 @@ function collectEditor(){
     if(l.item_type === 'other' && estCurrent.priceList && l.description){
       const d0 = l.description.trim().toLowerCase();
       const hit = estCurrent.priceList.find(p => p.name && (d0 === p.name.trim().toLowerCase() || (p.part_number && d0.includes(String(p.part_number).toLowerCase()))));
-      if(hit && (hit.track_stock || hit.part_number)) l.item_type = 'part';
+      if(hit) l.item_type = estKind(hit) === 'service' ? 'labor' : 'part';   // v2.17: a service is labor (as the database does, 0088)
     }
     l.quantity = Number(r.querySelector('.el-qty').value);
     l.unit_price = Number(r.querySelector('.el-price').value);
@@ -416,13 +419,13 @@ function wireEditor(editable){
       const descs = body.querySelectorAll('.el-desc'); if(descs.length) descs[descs.length - 1].focus();
     });
     const pl = document.getElementById('estPriceList');
-    if(pl && typeof relaySearchableSelect === 'function') relaySearchableSelect(pl, { label: 'Add a part or service from the price list' });
+    if(pl && typeof relaySearchableSelect === 'function') relaySearchableSelect(pl, { label: 'Add a part or service from the price list', placeholder: 'Search parts and services: name, part number' });
     if(pl) pl.onchange = () => {
       const p = estCurrent.priceList.find(x => x.id === Number(pl.value));
       if(!p) return;
       collectEditor();
       const from = estCurrent.lines.length;
-      estCurrent.lines.push({ item_id: p.id, item_type: p.track_stock || p.part_number ? 'part' : 'other', description: p.name + (p.part_number ? ' (' + p.part_number + ')' : '') + (p.description ? ' — ' + p.description : ''), quantity: 1, unit_price: Number(p.unit_price), taxable: !!(p.track_stock || p.part_number) });
+      estCurrent.lines.push({ item_id: p.id, item_type: estKind(p) === 'service' ? 'labor' : 'part', description: p.name + (p.part_number ? ' (' + p.part_number + ')' : '') + (p.description ? ' — ' + p.description : ''), quantity: 1, unit_price: Number(p.unit_price), taxable: !!(p.track_stock || p.part_number) });
       estCoreLine(p.name, 1, p.core_charge).forEach(l => estCurrent.lines.push(l));
       estRedrawLines(from);
     };
