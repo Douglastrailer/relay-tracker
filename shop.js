@@ -391,7 +391,7 @@ async function generateInvoiceFromWork(job){
   const [custRes, orgRes, partsRes, timeRes] = await Promise.all([
     job.customer_id ? sb.from('customers').select('company_name, email, billing_email, billing_address, payment_terms, tax_exempt').eq('id', job.customer_id).maybeSingle() : Promise.resolve({ data:null }),
     sb.from('organizations').select('default_tax_rate, labor_rate').eq('id', session.orgId).maybeSingle(),
-    sb.from('job_parts').select('qty, returned_qty, unit_price, inventory_items(name, part_number, core_charge)').eq('job_id', job.id),
+    sb.from('job_parts').select('item_id, qty, returned_qty, unit_price, inventory_items(name, part_number, core_charge)').eq('job_id', job.id),
     sb.from('job_time_summary').select('labor_minutes').eq('job_id', job.id).maybeSingle()
   ]);
   const c = custRes.data || {}, o = orgRes.data || {};
@@ -408,7 +408,7 @@ async function generateInvoiceFromWork(job){
   if(laborH > 0) lines.push({ invoice_id: inv.id, item_type: 'labor', description: 'Labor' + (job.complaint ? ' — ' + job.complaint.slice(0, 80) : ''), quantity: laborH, unit_price: Number(o.labor_rate || 0), taxable: false });
   (partsRes.data || []).forEach(p => {
     const net = Number(p.qty) - Number(p.returned_qty);
-    if(net > 0){ const n = p.inventory_items || {}; lines.push({ invoice_id: inv.id, item_type: 'part', description: (n.name || 'Part') + (n.part_number ? ' (' + n.part_number + ')' : ''), quantity: net, unit_price: Number(p.unit_price || 0), taxable: true });
+    if(net > 0){ const n = p.inventory_items || {}; lines.push({ invoice_id: inv.id, item_id: p.item_id || null, item_type: 'part', description: (n.name || 'Part') + (n.part_number ? ' (' + n.part_number + ')' : ''), quantity: net, unit_price: Number(p.unit_price || 0), taxable: true });
       if(Number(n.core_charge) > 0) lines.push({ invoice_id: inv.id, item_type: 'fee', description: 'Core charge — ' + (n.name || 'Part'), quantity: net, unit_price: Number(n.core_charge), taxable: false }); }
   });
   if(lines.length){

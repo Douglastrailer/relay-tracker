@@ -342,20 +342,21 @@ function collectEditor(){
     }
     l.quantity = Number(r.querySelector('.el-qty').value);
     l.unit_price = Number(r.querySelector('.el-price').value);
-    l.taxable = r.querySelector('.el-taxable').checked;
+    const tb = r.querySelector('.el-taxable'); if(tb) l.taxable = tb.checked;
   });
   if(document.getElementById('estPo') && !document.getElementById('estPo').disabled){
     const cu = document.getElementById('estCust'); if(cu) d.customer_name = cu.value.trim();
     const ad = document.getElementById('estAddr'); if(ad) d.customer_address = ad.value.trim() || null;
     const un = document.getElementById('estUnit'); if(un) d.unit_number = un.value.trim() || null;
     const dt = document.getElementById('estDate'); if(dt && dt.value) d.invoice_date = dt.value;
-    d.po_number = document.getElementById('estPo').value.trim() || null;
-    d.payment_terms = document.getElementById('estTerms').value;
-    d.tax_rate = Math.min(30, Math.max(0, Number(document.getElementById('estTax').value) || 0));
-    d.discount_amount = Math.max(0, Number(document.getElementById('estDisc').value) || 0);
-    d.notes = document.getElementById('estNotes').value.trim() || null;
+    // v2.14: every box is read only if it is there (live error 6 Dec: the window was redrawn while "Email invoice" waited)
+    const po = document.getElementById('estPo'); if(po) d.po_number = po.value.trim() || null;
+    const te = document.getElementById('estTerms'); if(te) d.payment_terms = te.value;
+    const tx = document.getElementById('estTax'); if(tx) d.tax_rate = Math.min(30, Math.max(0, Number(tx.value) || 0));
+    const di = document.getElementById('estDisc'); if(di) d.discount_amount = Math.max(0, Number(di.value) || 0);
+    const no = document.getElementById('estNotes'); if(no) d.notes = no.value.trim() || null;
   }
-  d.customer_email = document.getElementById('estEmail').value.trim() || null;
+  const em = document.getElementById('estEmail'); if(em) d.customer_email = em.value.trim() || null;
 }
 
 function wireEditor(editable){
@@ -381,7 +382,7 @@ function wireEditor(editable){
       const p = estCurrent.priceList.find(x => x.id === Number(pl.value));
       if(!p) return;
       collectEditor();
-      estCurrent.lines.push({ item_type: p.track_stock || p.part_number ? 'part' : 'other', description: p.name + (p.part_number ? ' (' + p.part_number + ')' : '') + (p.description ? ' — ' + p.description : ''), quantity: 1, unit_price: Number(p.unit_price), taxable: !!(p.track_stock || p.part_number) });
+      estCurrent.lines.push({ item_id: p.id, item_type: p.track_stock || p.part_number ? 'part' : 'other', description: p.name + (p.part_number ? ' (' + p.part_number + ')' : '') + (p.description ? ' — ' + p.description : ''), quantity: 1, unit_price: Number(p.unit_price), taxable: !!(p.track_stock || p.part_number) });
       estCoreLine(p.name, 1, p.core_charge).forEach(l => estCurrent.lines.push(l));
       renderEstimateEditor();
     };
@@ -389,7 +390,7 @@ function wireEditor(editable){
     if(ap) ap.onclick = () => {
       collectEditor();
       estCurrent.jobParts.forEach(p => { const n = p.inventory_items || {};
-        estCurrent.lines.push({ item_type: 'part', description: (n.name || 'Part') + (n.part_number ? ' (' + n.part_number + ')' : ''), quantity: p.net, unit_price: Number(p.unit_price || 0), taxable: true });
+        estCurrent.lines.push({ item_id: p.item_id || null, item_type: 'part', description: (n.name || 'Part') + (n.part_number ? ' (' + n.part_number + ')' : ''), quantity: p.net, unit_price: Number(p.unit_price || 0), taxable: true });
         estCoreLine(n.name || 'Part', p.net, n.core_charge).forEach(l => estCurrent.lines.push(l)); });
       renderEstimateEditor();
     };
@@ -540,7 +541,7 @@ async function saveEstimate(){
   if(!e1 && docEditable(d)){
     ({ error: e2 } = await sb.rpc('replace_invoice_items', { p_invoice: d.id, p_items: cur.lines.map(l => ({
       description: l.description, quantity: l.quantity, unit_price: l.unit_price, item_type: l.item_type, taxable: !!l.taxable, recommended_repair_id: l.recommended_repair_id || null,
-      ...(l.card_fee_pct != null ? { card_fee_pct: l.card_fee_pct } : {}) })) }));
+      ...(l.card_fee_pct != null ? { card_fee_pct: l.card_fee_pct } : {}), ...(l.item_id ? { item_id: l.item_id } : {}) })) }));
   }
   if(btn) btn.disabled = false;
   if(e1 || e2){ showEstError('Could not save: ' + (e1 || e2).message); return false; }

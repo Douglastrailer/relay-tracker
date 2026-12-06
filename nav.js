@@ -7,9 +7,13 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.13', date: '2026-12-05', note: 'Settings list works from the Integrations page' };
+const RELAY_VERSION = { n: '2.15', date: '2026-12-06', note: 'Parts on an invoice come out of stock' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.15', '6 Dec 2026', ['Parts on an invoice now come out of stock, even when no work order was made: 10 brake chambers, 2 on an invoice, 8 left. A draft counts too.',
+    'It follows changes: more on the invoice takes more out; less, a removed line, a voided or deleted invoice puts them back. Estimates never touch stock.',
+    'Parts a mechanic already recorded on the work order are never taken twice.']],
+  ['2.14', '6 Dec 2026', ['"Email invoice" no longer fails with an error when the invoice window was redrawn while it was getting ready to send.']],
   ['2.13', '5 Dec 2026', ['On the Integrations page, the Settings list on the left works again: each item opens Settings at that section (they did nothing).']],
   ['2.12', '5 Dec 2026', ['Counter sale: "+ Sale" sells parts over the counter without a repair. Pick the parts, take the payment (or bill later): Relay makes the invoice and takes the parts out of stock.',
     'The narrow icon-only menu (the ☰ button on a computer) shows each name when you point at it, and the sub-pages of Work orders, Parts and the others, ready to click.',

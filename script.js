@@ -1850,6 +1850,7 @@ function addInvoiceItemRow(prefill){
   const row = document.createElement('div');
   row.className = 'inv-item-row';
   row.id = 'invRow' + (invItemRowCounter++);
+  if(prefill && prefill.item_id) row.dataset.item = prefill.item_id;   // v2.15: from the price list (its stock follows the invoice)
   row.innerHTML = `
     <input type="text" placeholder="Description" class="inv-desc" value="${esc(prefill && prefill.description || '')}">
     <input type="number" placeholder="Qty" class="inv-qty" min="0.01" step="0.01" value="${prefill && prefill.quantity != null ? prefill.quantity : 1}">
@@ -1870,7 +1871,7 @@ function collectInvoiceItemRows(){
     const quantity = parseFloat(row.querySelector('.inv-qty').value);
     const unit_price = parseFloat(row.querySelector('.inv-price').value);
     if(description && quantity > 0 && unit_price >= 0){
-      items.push({ description, quantity, unit_price, sort_order: i });
+      items.push({ description, quantity, unit_price, sort_order: i, item_id: row.dataset.item ? Number(row.dataset.item) : null });
     }
   });
   return items;
@@ -1943,7 +1944,8 @@ async function createInvoice(){
     return;
   }
 
-  const itemRows = items.map(it => ({ invoice_id: invoice.id, description: it.description, quantity: it.quantity, unit_price: it.unit_price, sort_order: it.sort_order }));
+  const itemRows = items.map(it => Object.assign({ invoice_id: invoice.id, description: it.description, quantity: it.quantity, unit_price: it.unit_price, sort_order: it.sort_order },
+    it.item_id ? { item_id: it.item_id, item_type: 'part' } : {}));
   const { error: itemErr } = await sb.from('invoice_items').insert(itemRows);
   if(itemErr) relayFail(itemErr, `${kind === 'estimate' ? 'Estimate' : 'Invoice'} was created, but its line items did not save`);
 
@@ -2126,7 +2128,7 @@ function initInvoicesUI(){
   invItemPicker.onchange = ()=>{
     const opt = invItemPicker.selectedOptions[0];
     if(!opt || !opt.value) return;
-    addInvoiceItemRow({ description: opt.dataset.name, unit_price: opt.dataset.price });
+    addInvoiceItemRow({ description: opt.dataset.name, unit_price: opt.dataset.price, item_id: Number(opt.value) || null });
     invItemPicker.value = '';
   };
   populateInventoryPicker();
