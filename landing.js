@@ -211,7 +211,7 @@
     const isEmail = contact.includes('@');
     if(isEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(contact)){ contactEl.setAttribute('aria-invalid', 'true'); contactEl.focus(); say('That email address does not look right.'); return; }
     if(!isEmail && contact.replace(/\D/g, '').length < 7){ contactEl.setAttribute('aria-invalid', 'true'); contactEl.focus(); say('That phone number looks too short.'); return; }
-    if(typeof sb === 'undefined' || !sb){ say('We could not reach Relay just now. Please email support@relayfleet.us.'); return; }
+    if(typeof sb === 'undefined' || !sb){ say('We could not reach Relay just now. Please email douglas@relayfleet.us.'); return; }
     btn.disabled = true; btn.textContent = 'Sending…'; say('');
     const { error } = await sb.rpc('request_demo', { p_name: name, p_business: null, p_kind: 'repair_shop', p_email: isEmail ? contact : null, p_phone: isEmail ? null : contact, p_best_time: null, p_note: null });
     btn.disabled = false; btn.textContent = 'Book a demo';

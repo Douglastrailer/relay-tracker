@@ -27,7 +27,7 @@ async function renderVoiceSettings(){
   const line = liveLines[0] || pending.find(l => l.provision_status === 'provisioning') || pending[pending.length - 1];
   const intro = `<p class="meta voice-intro">${esc(relayFmt('An AI assistant answers your shop phone in English or Russian, takes the caller\'s details and the problem, and holds a time. A person confirms every booking in Requests. Relay sets everything up for you.'))}</p>`;
   if((!p || !p.allowed) && !liveLines.length){
-    box.innerHTML = head + intro + `<div class="card rec-form"><p>${esc(relayFmt('The AI phone line is not turned on for your shop yet.'))}</p><p class="meta">${esc(relayFmt('Ask Relay to turn it on: support@relayfleet.us'))}</p></div>`;
+    box.innerHTML = head + intro + `<div class="card rec-form"><p>${esc(relayFmt('The AI phone line is not turned on for your shop yet.'))}</p><p class="meta">${esc(relayFmt('Ask Relay to turn it on: douglas@relayfleet.us'))}</p></div>`;
     return;
   }
   const price = p ? `<p class="voice-price">${esc(relayFmt('{fee} a month + {rate} per minute', { fee: voiceMoney(p.monthly_fee), rate: '$' + Number(p.per_minute).toFixed(2) }))}</p>` : '';

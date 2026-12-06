@@ -7,9 +7,14 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.17', date: '2026-12-06', note: 'Parts and services are separate' };
+const RELAY_VERSION = { n: '2.18', date: '2026-12-06', note: 'The invoice window in clear sections' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.18', '6 Dec 2026', ['The invoice and estimate window is sorted into clear sections: 1 Customer & details, 2 Work & parts, 3 Totals & notes. Nothing was removed and the lines work as before.',
+    'Customer & details folds to one line once it is filled in. Click it to change anything.',
+    'Below a line, "Office only": Payments, Who did the work · Pay and Credit notes, each folded to one line with a summary. The customer never sees these. They open by themselves when they need you (an overdue payment, a mechanic to choose).',
+    'The total is always next to the buttons at the bottom.',
+    'Contact address everywhere is now douglas@relayfleet.us (it said support@ in some places).']],
   ['2.17', '6 Dec 2026', ['Parts & inventory: "Add part or service" first asks what you are adding. A Part has a part number, stock and core charge; a Service (an inspection, a diagnostic, labor) only needs a name and a price.',
     'Each item is marked Part or Service, with Parts and Services filters. A part you do not count no longer shows as a service.',
     'On invoices and estimates the list says "Part or service", parts first. A service goes on as a Labor line and never counts as a part or touches stock.']],

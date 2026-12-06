@@ -1163,7 +1163,8 @@ button:disabled{ opacity:.55; cursor:default; }
   .est-line{ grid-template-columns:1fr 1fr 1fr; grid-template-areas:"type type del" "desc desc desc" "qty price amt" "tax tax tax"; }
   .est-line .el-type{ grid-area:type; } .est-line .el-desc{ grid-area:desc; } .est-line .el-qty{ grid-area:qty; }
   .est-line .el-price{ grid-area:price; } .est-line .el-tax{ grid-area:tax; } .est-line .el-amt{ grid-area:amt; } .est-line .el-del{ grid-area:del; justify-self:end; width:44px; }
-  .est-line.ro{ grid-template-columns:1fr auto; grid-template-areas:none; }
+  .est-line.ro{ grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:none; align-items:center; }   /* v2.18: type, description, amount on one line */
+  .est-line.ro .rec-tag{ justify-self:start; }
   .est-line.ro span:nth-child(3), .est-line.ro span:nth-child(4), .est-line.ro span:nth-child(5), .est-line.ro span:nth-child(7){ display:none; }
   .est-totals{ max-width:none; }
 }
@@ -1171,6 +1172,38 @@ button:disabled{ opacity:.55; cursor:default; }
 .modal-overlay.est-overlay{ padding-bottom:0; }
 .est-card{ padding-bottom:0; border-bottom-left-radius:0; border-bottom-right-radius:0; }
 .est-actions{ bottom:0; box-shadow:0 -8px 16px -12px rgba(0,0,0,.25); }
+/* v2.18: the invoice window in sections (1 Customer & details, 2 Work & parts, 3 Totals & notes, then Office only) */
+.est-sec{ border:1px solid var(--line); border-radius:var(--r-lg, 12px); margin:14px 0 0; background:var(--panel); }
+.est-sec-h{ display:flex; align-items:center; gap:10px; padding:11px 14px; min-height:48px; }
+.est-sec-h b{ font-size:.95rem; white-space:nowrap; }
+.est-sec-h .est-sum{ flex:1; min-width:0; color:var(--ink-soft); font-size:.85rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.est-sec-n{ flex:none; display:inline-grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--accent); color:#fff; font-size:12px; font-weight:800; }
+section.est-sec > .est-sec-h{ border-bottom:1px solid var(--line); }
+.est-sec-b{ padding:4px 14px 12px; }
+details.est-fold > summary{ list-style:none; cursor:pointer; }
+details.est-fold > summary::-webkit-details-marker{ display:none; }
+details.est-fold > summary::after{ content:'▾'; color:var(--ink-soft); font-size:.85rem; transition:transform .15s; }
+details.est-fold[open] > summary::after{ transform:rotate(180deg); }
+details.est-fold[open] > summary{ border-bottom:1px solid var(--line); }
+details.est-fold[open] > summary .est-sum{ visibility:hidden; }
+.est-sec-edit{ color:var(--accent); font-weight:700; font-size:.85rem; }
+details.est-fold[open] > summary .est-sec-edit{ display:none; }
+#estDetails > .est-head-grid{ padding:12px 14px 14px; margin:0; }
+.est-totals-sec{ display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:18px; align-items:start; padding-top:12px; }
+.est-totals-sec .est-totals{ margin:0; max-width:none; }
+.est-totals-sec .rec-grid{ grid-template-columns:1fr 1fr; }
+@media (max-width:640px){ .est-totals-sec{ grid-template-columns:1fr; } }
+.est-office{ margin:20px -4px 0; padding:4px 4px 2px; border-top:1px dashed var(--line-strong, #c9cfd6); }
+.est-office-lbl{ margin:10px 2px 0; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-soft); }
+.est-office-sec{ border:1px solid var(--line); border-radius:var(--r-lg, 12px); margin:10px 0 0; background:var(--panel-2); }
+.est-office-sec > div{ padding:0 14px 12px; }
+.est-office-sec .ro-sec{ border:0; margin:0; padding:8px 0 0; }
+.est-office-sec .ro-sec > h4:first-child{ display:none; }   /* the section's own line says it */
+.est-office-sec.needs > summary b::after{ content:' •'; color:#C2410C; }
+.est-office-sec.needs > summary .est-sum{ color:#C2410C; }
+.est-office > #estReminders > *, .est-office > #estVersions > *, .est-office > .est-receipt{ margin-top:10px; }
+.est-foot-total{ margin-right:auto; color:var(--ink-soft); font-size:.9rem; white-space:nowrap; }
+.est-foot-total b{ color:var(--ink); font-size:1.15rem; margin-left:6px; }
 
 /* ============================================================
    Phase 4 — time tracking, availability, skills

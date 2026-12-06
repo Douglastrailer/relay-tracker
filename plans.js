@@ -5,7 +5,7 @@
 // shop may start new work; this file only shows the status.
 // ============================================================
 // No price is kept in the app: Relay agrees one with each shop and sets it in Admin → Subscriptions.
-const RELAY_PLAN = { name:'Relay', contact:'support@relayfleet.us' };
+const RELAY_PLAN = { name:'Relay', contact:'douglas@relayfleet.us' };
 const BILLING_LABEL = { trial:'Onboarding', active:'Active', past_due:'Payment past due', cancelled:'Cancelled', comp:'Complimentary' };
 function trialDaysLeft(o){ if(!o || !o.trial_ends_at) return null; return Math.ceil((new Date(o.trial_ends_at).getTime() - Date.now()) / 864e5); }
 const fmtDay = d => d ? new Date(String(d).length <= 10 ? d + 'T12:00:00' : d).toLocaleDateString(undefined, { month:'short', day:'numeric', year:'numeric' }) : '';

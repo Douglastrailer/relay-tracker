@@ -152,8 +152,72 @@ function estRefreshNumbers(){
     const l = lines[Number(r.dataset.i)], a = r.querySelector('.el-amt');
     if(l && a) a.textContent = money2((Number(l.quantity) || 0) * (Number(l.unit_price) || 0));
   });
+  const t = previewTotals(lines, doc.tax_rate, doc.discount_amount);
   const box = document.getElementById('estTotals');
-  if(box) box.outerHTML = estTotalsHtml(doc, previewTotals(lines, doc.tax_rate, doc.discount_amount));
+  if(box) box.outerHTML = estTotalsHtml(doc, t);
+  const ft = document.getElementById('estFootTotal'); if(ft) ft.textContent = money2(t.total);   // v2.18: the total by the buttons
+}
+// v2.18 (Douglas: "mixed up with mechanic pay, customer and blah blah"): the window in sections. 1 Customer & details,
+// 2 Work & parts, 3 Totals & notes; below a line, what only the office sees, each folded to one line with a summary.
+const EST_OFFICE_SECS = [['estPayments', 'Payments'], ['estLabor', 'Who did the work · Pay'], ['estCredits', 'Credit notes']];
+let EST_UI = { doc: null, open: {} };   // which sections the person opened or closed (kept while the same document is open)
+function estUi(){
+  if(!estCurrent || EST_UI.doc !== estCurrent.doc.id) EST_UI = { doc: estCurrent ? estCurrent.doc.id : null, open: {} };
+  return EST_UI;
+}
+function estSecOpen(key, dflt){ const u = estUi(); return key in u.open ? u.open[key] : dflt; }
+function estDetailsSummary(d){
+  return [d.customer_name ? d.customer_name : relayFmt('No customer yet'), d.unit_number ? relayFmt('Unit {u}', { u: d.unit_number }) : '',
+    d.po_number ? relayFmt('PO {p}', { p: d.po_number }) : '', d.kind === 'invoice' ? (TERMS[d.payment_terms || 'due_on_receipt'] || '') : '', d.customer_email || ''].filter(Boolean).join(' · ');
+}
+// the one-line summary of each office box, worked out from what the box shows; a box with nothing in it is not shown
+function estOfficeSync(){
+  const office = document.getElementById('estOffice'); if(!office || !estCurrent) return;
+  const doc = estCurrent.doc;
+  const set = (el, txt) => { if(el && el.textContent !== txt) el.textContent = txt; };
+  let any = false;
+  office.querySelectorAll('.est-office-sec').forEach(sec => {
+    const id = sec.dataset.box, box = document.getElementById(id);
+    const empty = !box || !box.textContent.trim();
+    sec.classList.toggle('hidden', empty);
+    if(empty) return;
+    any = true;
+    let sum = '', needs = false;
+    if(id === 'estPayments'){
+      const paid = Number(doc.amount_paid || 0), bal = docBalance(doc);
+      const overdue = ['unpaid', 'sent'].includes(doc.status) && bal > 0.004 && doc.due_date && doc.due_date < estToday();
+      sum = doc.status === 'paid' ? relayFmt('Paid in full') + (paid ? ' · ' + money2(paid) : '')
+        : paid > 0.004 ? relayFmt('{p} paid · {b} left', { p: money2(paid), b: money2(bal) }) : relayFmt('Nothing paid yet · {b} to pay', { b: money2(bal) });
+      if(overdue){ sum += ' · ' + relayFmt('overdue'); needs = true; }
+    } else if(id === 'estLabor'){
+      const names = [...box.querySelectorAll('.mp-row .mp-name')].map(n => n.textContent.trim()), tot = box.querySelector('.mp-total b');
+      if(box.querySelector('.mp-ask')){ sum = relayFmt('Choose who did the work'); needs = true; }
+      else sum = names.length ? names.join(', ') + (tot ? ' · ' + relayFmt('pay {m}', { m: tot.textContent.trim() }) : '') : relayFmt('No mechanic');
+    } else if(id === 'estCredits'){
+      const n = box.querySelectorAll('.credit-row').length;
+      sum = relayFmt(n === 1 ? '{n} credit note' : '{n} credit notes', { n });
+    }
+    set(sec.querySelector('.est-sum'), sum);
+    sec.classList.toggle('needs', needs);
+    if(needs && !(id in estUi().open) && !sec.open) sec.open = true;   // opens by itself when it needs you (unless you closed it)
+  });
+  ['estReminders', 'estVersions', 'estReceipt'].forEach(id => { const b = document.getElementById(id); if(b && b.textContent.trim()) any = true; });
+  office.classList.toggle('hidden', !any);
+}
+function estWireSections(){
+  const body = document.getElementById('estBody'); if(!body) return;
+  body.querySelectorAll('details.est-fold').forEach(d => d.addEventListener('toggle', () => {
+    if(!estCurrent) return;
+    estUi().open[d.dataset.sec || d.dataset.box] = d.open;
+    if(d.id === 'estDetails' && !d.open){   // folding it: the line shows what was typed
+      const v = id => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
+      const s = document.getElementById('estDetailsSum');
+      if(s) s.textContent = estDetailsSummary(Object.assign({}, estCurrent.doc, { customer_name: v('estCust'), unit_number: v('estUnit'), po_number: v('estPo'),
+        payment_terms: v('estTerms') || estCurrent.doc.payment_terms, customer_email: v('estEmail') }));
+    }
+  }));
+  const office = document.getElementById('estOffice');
+  if(office){ new MutationObserver(estOfficeSync).observe(office, { childList: true, subtree: true }); estOfficeSync(); }
 }
 // opts.keep: same document, only the lines changed (keep the loaded boxes and the scroll position)
 // opts.added: index of the first new line (it is highlighted and scrolled into view)
@@ -177,11 +241,8 @@ function renderEstimateEditor(opts){
       <div class="meta">${esc(DOC_STATUS[doc.status] || doc.status)} · dated ${fmtDate(doc.invoice_date || doc.created_at)}${doc.invoice_date && String(doc.created_at || '').slice(0, 10) !== doc.invoice_date ? ' · created ' + fmtDate(doc.created_at) : ''}</div></div></div>
     ${approvalInfoHtml(doc)}
     ${docBannersHtml(doc, editable)}
-    <div id="estPayments"></div>
-    <div id="estCredits"></div>
-    <div id="estLabor"></div>
-    ${job && job.warranty_claim_status === 'warranty' ? '<div class="auth-banner ok">This repair was accepted as a <b>warranty claim</b>. Price it accordingly (often $0 to the customer).</div>'
-      : job && job.warranty_claim_status === 'pending_review' ? '<div class="auth-banner wait"><b>Potential warranty repair.</b> Decide on the work order before billing.</div>' : ''}
+    <details class="est-sec est-fold" id="estDetails" data-sec="details"${estSecOpen('details', !String(doc.customer_name || '').trim()) ? ' open' : ''}>
+      <summary class="est-sec-h"><span class="est-sec-n">1</span><b>${esc(relayFmt('Customer & details'))}</b><small class="est-sum" id="estDetailsSum">${esc(estDetailsSummary(doc))}</small><span class="est-sec-edit">${esc(relayFmt(editable ? 'Edit' : 'Show'))}</span></summary>
     <div class="rec-grid est-head-grid">
       <div class="field rec-span"><label for="estCust">Customer</label><input id="estCust" maxlength="200" value="${esc(doc.customer_name || '')}" ${editable ? '' : 'disabled'}></div>
       <div class="field rec-span"><label for="estAddr">Billing address</label><input id="estAddr" maxlength="500" value="${esc(doc.customer_address || '')}" ${editable ? '' : 'disabled'}></div>
@@ -190,10 +251,13 @@ function renderEstimateEditor(opts){
         <span class="meta est-date-note" id="estDateNote">${estDateNote(doc)}</span></div>
       <div class="field"><label>PO number</label><input id="estPo" maxlength="60" value="${esc(doc.po_number || '')}" ${editable ? '' : 'disabled'}></div>
       <div class="field"><label>Payment terms</label><select id="estTerms" ${editable ? '' : 'disabled'}>${Object.keys(TERMS).map(k => `<option value="${k}" ${(doc.payment_terms || 'due_on_receipt') === k ? 'selected' : ''}>${TERMS[k]}</option>`).join('')}</select></div>
-      <div class="field"><label>Tax rate (%)</label><input id="estTax" type="number" min="0" max="30" step="0.001" inputmode="decimal" value="${Number(doc.tax_rate)}" ${editable ? '' : 'disabled'}></div>
-      <div class="field"><label>Discount ($)</label><input id="estDisc" type="number" min="0" step="0.01" inputmode="decimal" value="${Number(doc.discount_amount)}" ${editable ? '' : 'disabled'}></div>
       <div class="field rec-span"><label>Customer email</label><input id="estEmail" type="email" maxlength="200" value="${esc(doc.customer_email || '')}"></div>
-    </div>
+    </div></details>
+    <section class="est-sec" data-sec="work">
+      <div class="est-sec-h"><span class="est-sec-n">2</span><b>${esc(relayFmt('Work & parts'))}</b><small class="est-sum">${esc(relayFmt(lines.length === 1 ? '{n} line' : '{n} lines', { n: lines.length }))}</small></div>
+      <div class="est-sec-b">
+    ${job && job.warranty_claim_status === 'warranty' ? '<div class="auth-banner ok">This repair was accepted as a <b>warranty claim</b>. Price it accordingly (often $0 to the customer).</div>'
+      : job && job.warranty_claim_status === 'pending_review' ? '<div class="auth-banner wait"><b>Potential warranty repair.</b> Decide on the work order before billing.</div>' : ''}
     <div class="est-lines">
       <div class="est-line est-line-head"><span>Type</span><span>Description</span><span>Qty / hrs</span><span>Price</span><span>Tax</span><span>Amount</span><span></span></div>
       ${lines.map((l, i) => lineRowHtml(l, i, editable)).join('') || '<p class="meta">No lines yet.</p>'}
@@ -207,15 +271,32 @@ function renderEstimateEditor(opts){
       ${estCurrent.jobParts && estCurrent.jobParts.length ? `<button type="button" class="ghost-btn" id="estAddParts">+ Parts used on this job (${estCurrent.jobParts.length})</button>` : ''}
       ${estCurrent.laborMinutes ? `<button type="button" class="ghost-btn" id="estAddTime">+ Labor from tracked time (${(Math.round(estCurrent.laborMinutes / 15) / 4).toFixed(2)} h)</button>` : ''}
     </div>` : ''}
-    ${estTotalsHtml(doc, t)}
-    <div class="field"><label>Notes for the customer</label><textarea id="estNotes" rows="2" maxlength="2000" ${editable ? '' : 'disabled'}>${esc(doc.notes || '')}</textarea></div>
+      </div></section>
+    <section class="est-sec" data-sec="totals">
+      <div class="est-sec-h"><span class="est-sec-n">3</span><b>${esc(relayFmt('Totals & notes'))}</b></div>
+      <div class="est-sec-b est-totals-sec">
+        <div class="est-totals-fields">
+          <div class="rec-grid">
+            <div class="field"><label for="estTax">Tax rate (%)</label><input id="estTax" type="number" min="0" max="30" step="0.001" inputmode="decimal" value="${Number(doc.tax_rate)}" ${editable ? '' : 'disabled'}></div>
+            <div class="field"><label for="estDisc">Discount ($)</label><input id="estDisc" type="number" min="0" step="0.01" inputmode="decimal" value="${Number(doc.discount_amount)}" ${editable ? '' : 'disabled'}></div>
+          </div>
+          <div class="field"><label for="estNotes">Notes for the customer</label><textarea id="estNotes" rows="2" maxlength="2000" ${editable ? '' : 'disabled'}>${esc(doc.notes || '')}</textarea></div>
+        </div>
+        ${estTotalsHtml(doc, t)}
+      </div></section>
+    <div class="est-office" id="estOffice">
+      <div class="est-office-lbl">${esc(relayFmt('Office only: the customer never sees this'))}</div>
+      ${EST_OFFICE_SECS.map(([id, title]) => `<details class="est-fold est-office-sec hidden" data-box="${id}"${estSecOpen(id, false) ? ' open' : ''}>
+        <summary class="est-sec-h"><b>${esc(relayFmt(title))}</b><small class="est-sum"></small></summary><div id="${id}"></div></details>`).join('')}
+      <div id="estReminders"></div><div id="estVersions"></div>${doc.kind === 'invoice' && doc.status === 'paid' ? '<div id="estReceipt" class="est-receipt" role="status">Checking the receipt…</div>' : ''}
+    </div>
     <p class="form-error" id="estError"></p>
     <div class="est-check hidden" id="estCheck" role="alert"></div>
-    <div class="insp-footer est-actions">${actionsHtml(doc, editable)}</div>
-    <div id="estReminders"></div><div id="estVersions"></div>${doc.kind === 'invoice' && doc.status === 'paid' ? '<div id="estReceipt" class="est-receipt" role="status">Checking the receipt…</div>' : ''}`;
+    <div class="insp-footer est-actions"><span class="est-foot-total">${esc(relayFmt(isEst ? 'Estimated total' : 'Total due'))} <b id="estFootTotal">${money2(t.total)}</b></span>${actionsHtml(doc, editable)}</div>`;
   body.dataset.doc = String(doc.id);
   Object.keys(kept).forEach(id => { const ph = document.getElementById(id); if(ph) ph.replaceWith(kept[id]); else delete kept[id]; });
   wireEditor(editable);
+  estWireSections();
   const load = (id, fn) => { if(!kept[id] && typeof fn === 'function') fn(estCurrent.doc); };
   load('estPayments', typeof loadInvoicePayments === 'function' && loadInvoicePayments);
   load('estCredits', typeof loadInvoiceCredits === 'function' && loadInvoiceCredits);
@@ -269,7 +350,8 @@ function showSendChecklist(miss){
   box.querySelectorAll('.est-check-item').forEach(b => b.onclick = () => {
     const m = miss[Number(b.dataset.i)];
     const f = m.field ? document.getElementById(m.field) : document.querySelector('#estBody [data-add]');
-    if(f){ if(f.scrollIntoView) f.scrollIntoView({ block: 'center' }); f.focus(); }
+    if(f){ const fold = f.closest('details'); if(fold) fold.open = true;   // v2.18: the field may be in a folded section
+      if(f.scrollIntoView) f.scrollIntoView({ block: 'center' }); f.focus(); }
   });
 }
 // checks before sending; true = go ahead (a $0 invoice is sent only when the shop says it is meant to be $0)
