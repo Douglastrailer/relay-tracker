@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.20', date: '2026-12-07', note: 'Reports from your invoices' };
+const RELAY_VERSION = { n: '2.21', date: '2026-12-07', note: 'Admin usage statistics' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.21', '7 Dec 2026', ['Relay now notes when each person last used it (at most every 5 minutes, only while they are using it). Only the Relay admin sees it.']],
   ['2.20', '7 Dec 2026', ['Reports count every sent or paid invoice once. Sales are shown before tax, and tax is shown on its own.',
     'Gross margin only counts invoices where the parts cost is known, and says on how many. Nothing is guessed.',
     'New on Reports: sales from invoices month by month, top services and parts, and the fees charged. Click any month, service, part, mechanic, customer or unit to see the invoices behind it, and download them as a spreadsheet file.']],

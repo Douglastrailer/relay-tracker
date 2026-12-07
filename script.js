@@ -1308,6 +1308,7 @@ async function onAuthed(userId){
   if(typeof initHelpExtras === 'function') setTimeout(initHelpExtras, 0);
   if(typeof initHeaderTools === 'function') setTimeout(initHeaderTools, 0);
   if(typeof applyStartupLocation === 'function') applyStartupLocation();   // the right location from the very first request
+  relayStartSeen();   // v2.21 (0092): "last seen" for the Relay admin
 
   if(profile.active === false){
     showInactiveScreen();
@@ -3473,4 +3474,26 @@ async function renderFleetCustomers(){
     if(e3){ err(friendlyError(e3, 'Could not remove the fleet').message); return; }
     recordsToast('Removed from your regular customers'); renderFleetCustomers();
   });
+}
+
+
+// ---- v2.21 (Douglas, 7 Dec 2026): "last seen" (migration 0092) ----
+// Tells the database this person is using Relay: once at sign-in, then at most every 5 minutes, and only while they are actually
+// using it (a tap, a key or a scroll since the last time, with the page in front). Fails quietly before 0092 is run.
+let relaySeenAt = 0, relaySeenBusy = false, relaySeenUsed = true;
+function relayTouchSeen(force){
+  if(relaySeenBusy || typeof sb === 'undefined' || !sb || typeof session === 'undefined' || !session || !session.id) return;
+  const now = Date.now();
+  if(!force && (now - relaySeenAt < 5 * 60 * 1000 || !relaySeenUsed || (typeof document !== 'undefined' && document.visibilityState === 'hidden'))) return;
+  relaySeenBusy = true; relaySeenAt = now; relaySeenUsed = false;
+  Promise.resolve(sb.rpc('touch_seen')).catch(() => {}).then(() => { relaySeenBusy = false; });
+}
+function relayStartSeen(){
+  if(window.__relayTestHooks && !window.__relayTestHooks.seen) return;   // the app tests count database calls: off there unless a test asks for it
+  relayTouchSeen(true);
+  if(window.__relaySeenWired) return;
+  window.__relaySeenWired = true;
+  ['pointerdown', 'keydown', 'scroll'].forEach(ev => window.addEventListener(ev, () => { relaySeenUsed = true; }, { passive: true, capture: true }));
+  setInterval(() => relayTouchSeen(false), 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible'){ relaySeenUsed = true; relayTouchSeen(false); } });
 }

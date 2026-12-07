@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="vendor-leaflet-1.9.4.css?v=1eb6360632"/>
 <script src="look.js?v=0465e61215"></script>
 <script src="design2.js?v=1c00e19cc6"></script>
-<link rel="stylesheet" href="style.css?v=257d375945"/>
+<link rel="stylesheet" href="style.css?v=082923e0b7"/>
 <link rel="stylesheet" href="admin-v3.css?v=6a35ae02ad">
 <link rel="stylesheet" href="fmcsa.css?v=4ce216b70d">
 <link rel="stylesheet" href="glass.css?v=9a1209bb09">
@@ -1157,6 +1157,7 @@
       <button class="dash-tab active" data-target="admin-overview" title="Overview" aria-current="page"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Overview</span></button>
       <div class="nav-group">Shops and people</div>
       <button class="dash-tab" data-target="admin-shops" title="Shops"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v8h14v-8"/><path d="M10 21v-5h4v5"/></svg><span class="nav-label">Shops</span></button>
+      <button class="dash-tab" data-target="admin-usage" title="Usage"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span class="nav-label">Usage</span></button>
       <button class="dash-tab" data-target="admin-accounts" title="Accounts"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="nav-label">Accounts</span></button>
       <button class="dash-tab" data-target="admin-requests" title="Requests"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span class="nav-label">Requests</span> <span id="requestsBadge" class="req-badge hidden">0</span></button>
       <button class="dash-tab" data-target="admin-messages" title="Messages"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="nav-label">Messages</span><span class="nav-badge hidden" aria-label="unread"></span></button>
@@ -1186,6 +1187,10 @@
 
     <div class="dash-panel hidden" id="admin-shops">
       <div class="section" id="adminShopsBox"></div>
+    </div>
+
+    <div class="dash-panel hidden" id="admin-usage">
+      <div class="section" id="adminUsageMain"></div>
     </div>
 
     <div class="dash-panel hidden" id="admin-lines">
@@ -1309,7 +1314,7 @@
 <script src="voice-admin.js?v=a8c4aef681" defer></script>
 <script src="admin-console.js?v=ea80233671" defer></script>
 <script src="admin-shops.js?v=80a3587abb" defer></script>
-<script src="admin-overview.js?v=bcbb80c245" defer></script>
+<script src="admin-overview.js?v=1fc985aa0f" defer></script>
 <script src="admin-accounts.js?v=75fff4b196" defer></script>
 <script src="fmcsa-form.js?v=d1326b3a3a" defer></script>
 <script src="setup-gate.js?v=5769da0b03" defer></script>
@@ -1320,7 +1325,7 @@
 <script src="header.js?v=2cd35a21d2" defer></script>
 <script src="nav-subs.js?v=2be83ed5ea" defer></script>
 <script src="route.js?v=df3522a548" defer></script>
-<script src="script.js?v=e6bd8cb9fd" defer></script>
+<script src="script.js?v=33c961fb42" defer></script>
 <script src="ro.js?v=6877ce674d" defer></script>
 <script src="wo2.js?v=e6a544f628" defer></script>
 <script src="insp.js?v=6ec88dab28" defer></script>
@@ -1390,7 +1395,7 @@
 <script src="training.js?v=13bdd37312" defer></script>
 <script src="ux.js?v=0bdfb22aee" defer></script>
 <script src="subs.js?v=6abde4f6ef" defer></script>
-<script src="nav.js?v=2907dd15ac" defer></script>
+<script src="nav.js?v=a17361e7f5" defer></script>
 <script src="safety.js?v=59cbe0a228" defer></script>
 <script src="offline.js?v=59b2632a55" defer></script>
 <script src="account.js?v=8b08c5fd91" defer></script>
