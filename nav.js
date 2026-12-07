@@ -7,9 +7,12 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.19', date: '2026-12-06', note: 'Your own percent fees' };
+const RELAY_VERSION = { n: '2.20', date: '2026-12-07', note: 'Reports from your invoices' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.20', '7 Dec 2026', ['Reports count every sent or paid invoice once. Sales are shown before tax, and tax is shown on its own.',
+    'Gross margin only counts invoices where the parts cost is known, and says on how many. Nothing is guessed.',
+    'New on Reports: sales from invoices month by month, top services and parts, and the fees charged. Click any month, service, part, mechanic, customer or unit to see the invoices behind it, and download them as a spreadsheet file.']],
   ['2.19', '6 Dec 2026', ['Your own percent fees: Settings, Billing, "Your fees". Add a card fee, an EFS fee or any other fee in percent, and choose the way of paying that offers it.',
     'On an invoice, "+ Add fee" puts any of them on. Each is its own line the customer sees, worked out from the work. There is never a fee on a fee.',
     'Recording a payment or a counter sale offers the fees tied to the way they pay (for example Money code offers the EFS fee).']],

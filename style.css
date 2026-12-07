@@ -3886,3 +3886,24 @@ html[data-design="2"] body.in-app #billingFeesField button.fee-del, html[data-de
   background:var(--d-surface, transparent) !important; color:var(--d-ink, var(--ink)) !important; border:1px solid var(--d-line, var(--line, #d9dee3)) !important; box-shadow:none !important; font-weight:600; }
 #billingFeesField #billingFeeAdd{ width:auto; padding:8px 14px; margin-top:2px; }
 #billingFeesField button.fee-del:hover{ color:var(--danger, #b42318) !important; border-color:currentColor !important; }
+
+/* v2.20: Reports, sales from invoices (migration 0091) */
+.an-seg-pct_fees{ background:#E8B931; } .an-seg-other_fees{ background:#D98E2B; }
+.an-split-tax .an-dot, .an-split-minus .an-dot{ background:transparent; border:2px solid #C9D3D8; }
+.an-split-tax, .an-split-minus{ opacity:.9; }
+.an-tile.an-partial em{ line-height:1.35; }
+.an-sales{ margin:22px 0 8px; }
+.an-sales-head{ display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+.an-sales-head h3{ margin:0; }
+.an-cost-note{ border-left:3px solid #E8B931; padding:4px 0 4px 10px; }
+.an-sales-two{ display:grid; grid-template-columns:1fr; gap:0 18px; }
+@media (min-width:1000px){ .an-sales-two{ grid-template-columns:1fr 1fr; } .an-sales-two .an-table{ min-width:0; } }
+button.an-drill{ text-align:left; font-weight:600; }
+button.an-drill.an-drill-small{ font-size:.8rem; font-weight:500; }
+.relay-dlg.an-drill-dlg{ width:min(1100px, calc(100vw - 24px)); max-width:none; max-height:calc(100vh - 40px); display:flex; flex-direction:column; text-align:left; }
+.an-drill-top{ display:flex; align-items:center; gap:8px; margin-bottom:6px; }
+.an-drill-top h2{ flex:1; margin:0; font-size:1.1rem; }
+.an-drill-top .ghost-btn{ width:auto; padding:7px 12px; }
+#anDrillBody{ overflow:auto; min-height:120px; }
+.an-drill-table td:first-child{ white-space:nowrap; }
+@media (max-width:640px){ .an-drill-top{ flex-wrap:wrap; } .an-drill-top h2{ flex-basis:100%; } }

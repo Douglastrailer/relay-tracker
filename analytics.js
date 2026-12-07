@@ -42,8 +42,10 @@ async function refreshAnalyticsV2(){
   // the period just before, of the same length, is asked for at the same time (for the comparison)
   const span = rg.to.getTime() - rg.from.getTime();
   const prevArgs = Object.assign({}, args, { p_from: new Date(rg.from.getTime() - span).toISOString(), p_to: rg.from.toISOString() });
-  const [cur, prevRes] = await Promise.all([sb.rpc('shop_analytics', args), sb.rpc('shop_analytics', prevArgs)]);
+  const [cur, prevRes, salesRes] = await Promise.all([sb.rpc('shop_analytics', args), sb.rpc('shop_analytics', prevArgs), sb.rpc('invoice_sales_report', args)]);
   const { data, error } = cur;
+  anState.sales = salesRes && !salesRes.error && salesRes.data && salesRes.data.months ? salesRes.data : null;   // v2.20 (0091); none before the database has it
+  anState.args = args;
   anState.prev = prevRes && !prevRes.error && prevRes.data ? prevRes.data : null;
   anState.prevFrom = new Date(rg.from.getTime() - span); anState.prevTo = new Date(rg.from.getTime() - 1);
   if(error || !data || !data.summary){ out.innerHTML = `<p class="form-error">The report couldn't be worked out${error ? ': ' + esc(error.message) : '.'}</p>`; return; }
@@ -55,7 +57,10 @@ async function refreshAnalyticsV2(){
 function renderAnalyticsV2(){
   const d = anState.data; if(!d || !d.summary) return;   // nothing loaded yet
   const s = d.summary;
-  const marginPct = Number(s.revenue) > 0 ? Math.round(Number(s.gross_margin) / Number(s.revenue) * 100) : null;
+  const marginBase = s.margin_sales != null ? Number(s.margin_sales) : Number(s.revenue);   // v2.20: only invoices whose parts cost is known
+  const marginPct = marginBase > 0 ? Math.round(Number(s.gross_margin) / marginBase * 100) : null;
+  const marginNote = s.parts_invoices != null && Number(s.parts_invoices) > Number(s.parts_invoices_cost_known)
+    ? ' · ' + relayFmt('parts cost known on {k} of {n} invoices with parts', { k: s.parts_invoices_cost_known, n: s.parts_invoices }) : '';
   const ps = (anState.prev && anState.prev.summary) || null;
   // the change against the previous period; for times, lower is better
   const delta = (key, lowerIsBetter) => anDeltaHtml(s[key], ps ? ps[key] : null, lowerIsBetter);
@@ -65,11 +70,12 @@ function renderAnalyticsV2(){
     <p class="meta an-period">${anState.from.toLocaleDateString()} – ${toLabel.toLocaleDateString()}${d.location && (d.location.all || d.location.name) ? ' · <span>' + esc(d.location.all ? 'All locations' : d.location.name) + '</span>' : ''}</p>
     ${anByLocationHtml(d.by_location)}
     <div class="an-tiles">
-      ${tile('Revenue billed', anMoney0(s.revenue), relayFmt(s.invoices === 1 ? '{n} invoice' : '{n} invoices', { n: s.invoices }), '', delta('revenue', false))}
+      ${s.tax != null ? tile('Sales (before tax)', anMoney0(s.revenue), esc(relayFmt(s.invoices === 1 ? '{n} invoice' : '{n} invoices', { n: s.invoices })) + ' · ' + esc(relayFmt('tax {m}', { m: anMoney0(s.tax) })), '', delta('revenue', false))
+        : tile('Revenue billed', anMoney0(s.revenue), relayFmt(s.invoices === 1 ? '{n} invoice' : '{n} invoices', { n: s.invoices }), '', delta('revenue', false))}
       ${tile('Collected', anMoney0(s.collected), 'payments received, less refunds', '', delta('collected', false))}
       ${Number(s.written_off) > 0 ? tile('Written off', anMoney0(s.written_off), 'not collected', '', '') : ''}
       ${tile('Average work order', anMoney(s.avg_ro), '', '', delta('avg_ro', false))}
-      ${tile('Gross margin', anMoney0(s.gross_margin), marginPct == null ? 'after parts cost' : relayFmt('{p}% after {m} parts cost', { p: marginPct, m: anMoney0(s.parts_cost) }), '', delta('gross_margin', false))}
+      ${tile('Gross margin', anMoney0(s.gross_margin), esc(marginPct == null ? relayFmt('after parts cost') : relayFmt('{p}% after {m} parts cost', { p: marginPct, m: anMoney0(s.parts_cost) })) + (marginNote ? '<br>' + esc(marginNote.slice(3)) : ''), marginNote ? 'an-partial' : '', delta('gross_margin', false))}
       ${tile('Jobs completed', s.jobs_completed, relayFmt('{n} opened', { n: s.jobs_opened }), '', delta('jobs_completed', false))}
       ${tile('Response time', anMinutes(s.avg_response_minutes), 'request to work started', '', delta('avg_response_minutes', true))}
       ${tile('Roadside arrival', anMinutes(s.avg_roadside_minutes), 'request to on site', '', delta('avg_roadside_minutes', true))}
@@ -80,18 +86,21 @@ function renderAnalyticsV2(){
     ${anState.prev ? `<p class="meta an-vs">${esc(relayFmt('Compared with {from} – {to}', { from: anState.prevFrom.toLocaleDateString(relayLocale()), to: anState.prevTo.toLocaleDateString(relayLocale()) }))}</p>` : ''}
     <div class="an-csv-row"><button type="button" class="text-btn" data-csv="summary">${esc(relayFmt('Download these figures (CSV)'))}</button></div>
     ${anSplitHtml(d.split, anState.prev && anState.prev.split)}
+    ${anSalesHtml(anState.sales)}
     <section class="ro-sec"><h4>${esc(relayFmt('Revenue by {b}', { b: relayFmt(d.bucket) }))}</h4>${trendChart(d.trend, d.bucket)}</section>
     ${anTable('Technicians', 'tech', ['Mechanic','Jobs done','Roadside / in-shop','Labor','Drive','Avg completion','Revenue'],
-      d.technicians.map(t => [esc(t.name) + (t.active ? '' : ' <span class="meta">(inactive)</span>'), t.jobs_completed, `${t.roadside} / ${t.inshop}`, anHours(t.labor_hours), anHours(t.drive_hours), anHours(t.avg_completion_hours), anMoney(t.revenue)]),
+      d.technicians.map(t => [anDrillBtn(t.name, { mechanic_id: t.id }, relayFmt('Invoices: {n}', { n: t.name })) + (t.active ? '' : ' <span class="meta">(inactive)</span>'), t.jobs_completed, `${t.roadside} / ${t.inshop}`, anHours(t.labor_hours), anHours(t.drive_hours), anHours(t.avg_completion_hours), anMoney(t.revenue)]),
       'No mechanics yet.')}
     ${anTable('Customers', 'cust', ['Customer','Revenue','Invoices','Avg ticket','Jobs opened','Repeat','Owes now'],
-      d.customers.map(c => [esc(c.name || '—'), anMoney(c.revenue), c.invoices, anMoney(c.avg_ticket), c.jobs, c.repeat ? 'Yes' : '—', Number(c.outstanding) ? `<b class="neg">${anMoney(c.outstanding)}</b>` : '—']),
+      d.customers.map(c => [anDrillBtn(c.name || '—', c.customer_id ? { customer_id: c.customer_id } : { customer: c.name || '' }, relayFmt('Invoices: {n}', { n: c.name || '—' })), anMoney(c.revenue), c.invoices, anMoney(c.avg_ticket), c.jobs, c.repeat ? 'Yes' : '—', Number(c.outstanding) ? `<b class="neg">${anMoney(c.outstanding)}</b>` : '—']),
       'No billed customers in this period.')}
     ${anTable('Units', 'unit', ['Unit','Customer','Repair cost','Repairs opened','Downtime','Last service'],
-      d.units.map(u => [`<button type="button" class="text-btn an-unit" data-unit="${u.unit_id}">${esc(({ truck:'Truck', trailer:'Trailer' })[u.unit_type] || 'Unit')} ${esc(u.unit_number)}</button>`, esc(u.customer || '—'), anMoney(u.cost), u.repairs, anHours(u.downtime_hours), u.last_service ? fmtDate(u.last_service) : '—']),
+      d.units.map(u => [`<button type="button" class="text-btn an-unit" data-unit="${u.unit_id}">${esc(({ truck:'Truck', trailer:'Trailer' })[u.unit_type] || 'Unit')} ${esc(u.unit_number)}</button>${anState.sales ? ' ' + anDrillBtn(relayFmt('Invoices'), { unit_id: u.unit_id }, relayFmt('Invoices: unit {n}', { n: u.unit_number }), 'an-drill-small') : ''}`, esc(u.customer || '—'), anMoney(u.cost), u.repairs, anHours(u.downtime_hours), u.last_service ? fmtDate(u.last_service) : '—']),
       'No unit activity in this period.')}`;
   document.querySelectorAll('#anOut [data-csv]').forEach(b => b.onclick = () => downloadAnCsv(b.dataset.csv));
   document.querySelectorAll('#anOut .an-unit').forEach(b => b.onclick = () => { if(typeof openUnitHistory === 'function') openUnitHistory(Number(b.dataset.unit)); });
+  document.querySelectorAll('#anOut [data-drill]').forEach(b => b.onclick = () => openAnDrill(JSON.parse(b.dataset.drill), b.dataset.title));
+  document.querySelectorAll('#anOut [data-scsv]').forEach(b => b.onclick = () => downloadSalesCsv(b.dataset.scsv));
 }
 
 function anTable(title, key, heads, rows, empty){
@@ -127,11 +136,15 @@ function downloadAnCsv(key){
   };
   const pv = (anState.prev && anState.prev.summary) || {}, sp = d.split || {}, ppv = (anState.prev && anState.prev.split) || {};
   const ch = (a, b) => (b == null || Number(b) === 0 || a == null) ? '' : Math.round((Number(a) - Number(b)) / Math.abs(Number(b)) * 1000) / 10 + '%';
-  const figs = [['Revenue billed', 'revenue'], ['Invoices', 'invoices'], ['Collected', 'collected'], ['Average work order', 'avg_ro'], ['Gross margin', 'gross_margin'], ['Parts cost', 'parts_cost'],
+  const figs = [[d.summary.tax != null ? 'Sales (before tax)' : 'Revenue billed', 'revenue'], ...(d.summary.tax != null ? [['Tax', 'tax'], ['Billed with tax', 'billed_total']] : []), ['Invoices', 'invoices'], ['Collected', 'collected'], ['Average work order', 'avg_ro'], ['Gross margin', 'gross_margin'], ['Parts cost', 'parts_cost'],
     ['Jobs opened', 'jobs_opened'], ['Jobs completed', 'jobs_completed'], ['Response time (minutes)', 'avg_response_minutes'], ['Roadside arrival (minutes)', 'avg_roadside_minutes'],
     ['Repair time (hours)', 'avg_repair_hours'], ['Labor hours', 'labor_hours'], ['Unpaid invoices', 'unpaid_total'], ['Overdue', 'overdue_total']];
   sets.summary = [['Figure', 'This period', 'Previous period', 'Change'], figs.map(([l, k]) => [l, d.summary[k], pv[k], ch(d.summary[k], pv[k])])];
-  const parts = [['Labor', 'labor'], ['Labor hours billed', 'labor_hours'], ['Parts', 'parts'], ['Parts cost', 'parts_cost'], ['Parts margin', 'parts_margin'], ['Fees and mileage', 'fees'], ['Other', 'other'], ['Tax and adjustments', 'tax_and_adjustments']];
+  const parts = sp.tax != null
+    ? [['Labor', 'labor'], ['Labor hours billed', 'labor_hours'], ['Parts', 'parts'], ['Parts with known cost', 'parts_known'], ['Parts cost', 'parts_cost'], ['Parts margin (known cost only)', 'parts_margin'],
+       ['Fees charged (your percent fees)', 'pct_fees'], ['Other fees and mileage', 'other_fees'], ['Other', 'other'], ['Discounts', 'discount'], ['Tax collected', 'tax']]
+    : [['Labor', 'labor'], ['Labor hours billed', 'labor_hours'], ['Parts', 'parts'], ['Parts cost', 'parts_cost'], ['Parts margin', 'parts_margin'], ['Fees and mileage', 'fees'], ['Other', 'other'], ['Tax and adjustments', 'tax_and_adjustments']];
+  if(sp.tax != null){ sp.other_fees = Math.round((Number(sp.fees || 0) - Number(sp.pct_fees || 0)) * 100) / 100; if(ppv.tax != null) ppv.other_fees = Math.round((Number(ppv.fees || 0) - Number(ppv.pct_fees || 0)) * 100) / 100; }
   sets.split = [['Part of revenue', 'This period', 'Previous period', 'Change'], parts.map(([l, k]) => [l, sp[k], ppv[k], ch(sp[k], ppv[k])])];
   const [head, rows] = sets[key];
   const a = document.createElement('a');
@@ -192,6 +205,7 @@ function anDeltaHtml(cur, prev, lowerIsBetter, neutral){
 // ---- what revenue is made of ----
 function anSplitHtml(sp, prev){
   if(!sp) return '';
+  if(sp.tax != null) return anSplitHtml220(sp, prev);   // v2.20 (0091)
   const total = ['labor', 'parts', 'fees', 'other', 'tax_and_adjustments'].reduce((a, k) => a + Math.max(0, Number(sp[k] || 0)), 0);
   if(!total) return '';
   const pct = v => Math.max(0, Number(v || 0)) / total * 100;
@@ -204,4 +218,104 @@ function anSplitHtml(sp, prev){
     <div class="an-split-bar" role="img" aria-label="${esc(rows.map(([k, l]) => relayFmt(l) + ' ' + Math.round(pct(sp[k])) + '%').join(', '))}">${rows.map(([k]) => pct(sp[k]) > 0 ? `<span class="an-seg an-seg-${k}" style="width:${pct(sp[k]).toFixed(2)}%"></span>` : '').join('')}</div>
     <div class="an-split-rows">${rows.map(([k, l]) => `<div class="an-split-row"><i class="an-dot an-seg-${k}" aria-hidden="true"></i><span class="an-split-label">${esc(relayFmt(l))}</span>
       <b>${anMoney0(sp[k])}</b><span class="meta">${Math.round(pct(sp[k]))}%${extra[k] ? ' · ' + esc(extra[k]) : ''}</span>${anDeltaHtml(sp[k], prev ? prev[k] : null, false, k === 'tax_and_adjustments')}</div>`).join('')}</div></section>`;
+}
+
+
+// ============================================================
+// v2.20 (Douglas, 7 Dec 2026): "treat invoices as a complete work for record and reports". Migration 0091.
+// Sales from invoices: month by month, the top services and parts, the fees charged. Every figure opens the invoices behind it
+// (invoice_sales_rows), and every list downloads as a spreadsheet file (CSV).
+// ============================================================
+function anDrillBtn(label, filter, title, cls){
+  if(!anState.sales) return esc(label);   // the database does not have the lists yet
+  return `<button type="button" class="text-btn an-drill${cls ? ' ' + cls : ''}" data-drill="${esc(JSON.stringify(filter))}" data-title="${esc(title || label)}">${esc(label)}</button>`;
+}
+function anMonthLabel(m){ const [y, mo] = String(m).split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleDateString(typeof relayLocale === 'function' ? relayLocale() : undefined, { month: 'long', year: 'numeric' }); }
+function anSplitHtml220(sp, prev){
+  const otherFees = Math.round((Number(sp.fees || 0) - Number(sp.pct_fees || 0)) * 100) / 100;
+  const v = { labor: Number(sp.labor || 0), parts: Number(sp.parts || 0), pct_fees: Number(sp.pct_fees || 0), other_fees: otherFees, other: Number(sp.other || 0) };
+  const total = Object.values(v).reduce((a, x) => a + Math.max(0, x), 0);
+  if(!total && !Number(sp.tax)) return '';
+  const pct = x => total ? Math.max(0, x) / total * 100 : 0;
+  const rows = [['labor', 'Labor'], ['parts', 'Parts'], ['pct_fees', 'Fees charged (your percent fees)'], ['other_fees', 'Other fees and mileage'], ['other', 'Other']];
+  const rate = Number(sp.labor_hours) ? Number(sp.labor) / Number(sp.labor_hours) : null;
+  const known = Number(sp.parts_known || 0), partial = Number(sp.parts) > 0 && known < Number(sp.parts) - 0.004;
+  const pm = known > 0 ? Math.round(Number(sp.parts_margin) / known * 100) : null;
+  const extra = { labor: rate != null ? relayFmt('{h} h billed · {r} per hour', { h: Math.round(Number(sp.labor_hours) * 10) / 10, r: anMoney(rate) }) : '',
+                  parts: known > 0 ? relayFmt('cost {c} · margin {m}', { c: anMoney0(sp.parts_cost), m: anMoney0(sp.parts_margin) }) + (pm != null ? ' (' + pm + '%)' : '')
+                           + (partial ? ' · ' + relayFmt('only on {k} of parts with a known cost', { k: anMoney0(known) }) : '') : relayFmt('parts cost unknown') };
+  const pv = prev || {};
+  if(pv.tax != null) pv.other_fees = Math.round((Number(pv.fees || 0) - Number(pv.pct_fees || 0)) * 100) / 100;
+  return `<section class="ro-sec an-split"><div class="an-split-head"><h4>${esc(relayFmt('What sales are made of (before tax)'))}</h4><button type="button" class="text-btn" data-csv="split">${esc(relayFmt('Download CSV'))}</button></div>
+    <div class="an-split-bar" role="img" aria-label="${esc(rows.map(([k, l]) => relayFmt(l) + ' ' + Math.round(pct(v[k])) + '%').join(', '))}">${rows.map(([k]) => pct(v[k]) > 0 ? `<span class="an-seg an-seg-${k}" style="width:${pct(v[k]).toFixed(2)}%"></span>` : '').join('')}</div>
+    <div class="an-split-rows">${rows.filter(([k]) => k !== 'other_fees' || v[k]).map(([k, l]) => `<div class="an-split-row"><i class="an-dot an-seg-${k}" aria-hidden="true"></i><span class="an-split-label">${k === 'pct_fees' && v[k] ? anDrillBtn(relayFmt(l), { fee: 'any' }, relayFmt(l)) : esc(relayFmt(l))}</span>
+      <b>${anMoney0(v[k])}</b><span class="meta">${Math.round(pct(v[k]))}%${extra[k] ? ' · ' + esc(extra[k]) : ''}</span>${anDeltaHtml(v[k], pv[k] != null ? pv[k] : (k === 'other_fees' ? null : pv[k]), false)}</div>`).join('')}
+      ${Number(sp.discount) ? `<div class="an-split-row an-split-minus"><i class="an-dot" aria-hidden="true"></i><span class="an-split-label">${esc(relayFmt('Discounts'))}</span><b>−${anMoney0(sp.discount)}</b><span class="meta">${esc(relayFmt('already taken off the sales'))}</span></div>` : ''}
+      <div class="an-split-row an-split-tax"><i class="an-dot" aria-hidden="true"></i><span class="an-split-label">${esc(relayFmt('Tax collected'))}</span><b>${anMoney0(sp.tax)}</b><span class="meta">${esc(relayFmt('not part of sales: it goes to the state'))}</span></div></div></section>`;
+}
+function anSalesHtml(r){
+  if(!r) return '';
+  const t = r.totals || {};
+  const money = n => anMoney(n);
+  const mHead = ['Month', 'Invoices', 'Labor', 'Parts', 'Fees charged', 'Other', 'Discounts', 'Sales', 'Tax', 'Billed', 'Collected'];
+  const months = r.months.map(m => [anDrillBtn(anMonthLabel(m.month), { month: m.month }, anMonthLabel(m.month)), m.invoices, money(m.labor), money(m.parts), money(m.fees),
+    money(Number(m.other_fees) + Number(m.other)), Number(m.discount) ? '−' + money(m.discount) : '—', `<b>${money(m.sales)}</b>`, money(m.tax), money(m.billed), money(m.collected)]);
+  const itemRows = (list, grp) => list.map(x => [anDrillBtn(x.name, { item_key: x.key, item_group: grp }, x.name), Number(x.qty).toLocaleString(undefined, { maximumFractionDigits: 2 }), x.invoices, money(x.amount)]);
+  const table = (title, key, heads, rows, empty) => `<section class="ro-sec an-table-sec"><div class="an-table-head"><h4>${esc(relayFmt(title))}</h4>${rows.length ? `<button type="button" class="text-btn" data-scsv="${key}">${esc(relayFmt('Download CSV'))}</button>` : ''}</div>
+    ${rows.length ? `<div class="an-scroll"><table class="an-table"><thead><tr>${heads.map(h => `<th>${esc(relayFmt(h))}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(row => `<tr>${row.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="meta">${esc(relayFmt(empty))}</p>`}</section>`;
+  const costNote = Number(t.parts_invoices) > Number(t.parts_invoices_cost_known)
+    ? `<p class="meta an-cost-note">${esc(relayFmt('Parts cost is known on {k} of {n} invoices with parts. Parts sold without a cost from your parts list show as "cost unknown"; nothing is guessed.', { k: t.parts_invoices_cost_known, n: t.parts_invoices }))}</p>` : '';
+  return `<div class="an-sales" id="anSales"><div class="an-sales-head"><h3>${esc(relayFmt('Sales from invoices'))}</h3>
+      ${anDrillBtn(relayFmt('All invoices in this period ({n})', { n: t.invoices || 0 }), {}, relayFmt('All invoices in this period'))}</div>
+    <p class="meta">${esc(relayFmt('Every sent or paid invoice, counted once. Sales are before tax; tax is shown on its own.'))}</p>${costNote}
+    ${table('Month by month', 'months', mHead, months, 'No invoices in this period.')}
+    <div class="an-sales-two">
+      ${table('Top services', 'services', ['Service', 'Qty / hours', 'Invoices', 'Sales'], itemRows(r.top_services, 'services'), 'No services sold in this period.')}
+      ${table('Top parts', 'parts', ['Part', 'Qty', 'Invoices', 'Sales'], itemRows(r.top_parts, 'parts'), 'No parts sold in this period.')}
+    </div>
+    ${r.fees.length ? table('Fees charged', 'fees', ['Fee', 'Invoices', 'Amount'], r.fees.map(f => [esc(f.name), f.invoices, money(f.amount)]), '') : ''}</div>`;
+}
+function anCsv(name, head, rows){
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([[head, ...rows].map(r => r.map(q).join(',')).join('\r\n')], { type: 'text/csv' }));
+  a.download = `relay-${name}-${anState.from ? anState.from.toISOString().slice(0, 10) : 'report'}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function downloadSalesCsv(key){
+  const r = anState.sales; if(!r) return;
+  if(key === 'months') return anCsv('sales-by-month', ['Month', 'Invoices', 'Labor', 'Parts', 'Fees charged', 'Other fees and mileage', 'Other', 'Discounts', 'Sales before tax', 'Tax', 'Credit notes', 'Billed with tax', 'Collected'],
+    r.months.map(m => [m.month, m.invoices, m.labor, m.parts, m.fees, m.other_fees, m.other, m.discount, m.sales, m.tax, m.credits, m.billed, m.collected]));
+  if(key === 'services' || key === 'parts') return anCsv('top-' + key, [key === 'parts' ? 'Part' : 'Service', 'Qty', 'Invoices', 'Sales'], (key === 'parts' ? r.top_parts : r.top_services).map(x => [x.name, x.qty, x.invoices, x.amount]));
+  if(key === 'fees') return anCsv('fees-charged', ['Fee', 'Invoices', 'Amount'], r.fees.map(f => [f.name, f.invoices, f.amount]));
+}
+const AN_ROW_HEAD = ['Invoice', 'Date', 'Status', 'Customer', 'Unit', 'Mechanic', 'Labor', 'Parts', 'Fees charged', 'Other fees and mileage', 'Other', 'Discount', 'Sales before tax', 'Tax', 'Total', 'Paid', 'Balance', 'Parts cost'];
+// the invoices behind a figure: a list to look through, open, or download
+async function openAnDrill(filter, title){
+  if(!anState.args) return;
+  const wrap = document.createElement('div'); wrap.className = 'relay-dlg-backdrop';
+  wrap.innerHTML = `<div class="relay-dlg an-drill-dlg" role="dialog" aria-modal="true" aria-labelledby="anDrillT"><div class="an-drill-top"><h2 id="anDrillT">${esc(title)}</h2>
+    <button type="button" class="ghost-btn" id="anDrillCsv" disabled>${esc(relayFmt('Download CSV'))}</button><button type="button" class="ghost-btn" id="anDrillClose">${esc(relayFmt('Close'))}</button></div>
+    <div id="anDrillBody">${typeof skelRows === 'function' ? skelRows(5) : '…'}</div></div>`;
+  document.body.appendChild(wrap);
+  const close = () => { document.removeEventListener('keydown', onKey); wrap.remove(); };
+  const onKey = (e) => { if(e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  wrap.querySelector('#anDrillClose').onclick = close;
+  wrap.addEventListener('click', (e) => { if(e.target === wrap) close(); });
+  const { data, error } = await sb.rpc('invoice_sales_rows', Object.assign({}, anState.args, { p_filter: filter || {} }));
+  const body = wrap.querySelector('#anDrillBody'); if(!body) return;
+  if(error){ body.innerHTML = `<p class="form-error">${esc(relayFmt('The list could not be loaded'))}: ${esc(error.message)}</p>`; return; }
+  const rows = data || [];
+  const sum = k => rows.reduce((a, x) => a + Number(x[k] || 0), 0);
+  const st = x => ({ unpaid: 'Unpaid', sent: 'Sent', paid: 'Paid' })[x] || x;
+  body.innerHTML = !rows.length ? `<p class="meta">${esc(relayFmt('No invoices.'))}</p>` : `<p class="meta an-drill-sum">${esc(relayFmt(rows.length === 1 ? '{n} invoice' : '{n} invoices', { n: rows.length }))} · ${esc(relayFmt('sales {s} · tax {t} · balance {b}', { s: anMoney(sum('sales')), t: anMoney(sum('tax')), b: anMoney(sum('balance')) }))}</p>
+    <div class="an-scroll"><table class="an-table an-drill-table"><thead><tr>${['Invoice', 'Date', 'Customer', 'Unit', 'Mechanic', 'Sales', 'Tax', 'Total', 'Balance', 'Parts cost'].map(h => `<th>${esc(relayFmt(h))}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(x => `<tr><td><button type="button" class="text-btn" data-open="${x.id}">${esc(x.doc_number || '#' + x.id)}</button> <span class="meta">${esc(relayFmt(st(x.status)))}</span></td><td>${esc(fmtDate(x.invoice_date))}</td>
+      <td>${esc(x.customer || '—')}</td><td>${esc(x.unit_number || '—')}</td><td>${esc(x.mechanic || '—')}</td><td>${anMoney(x.sales)}</td><td>${anMoney(x.tax)}</td><td>${anMoney(x.total)}</td>
+      <td>${Number(x.balance) > 0.004 ? `<b class="neg">${anMoney(x.balance)}</b>` : '—'}</td><td>${x.parts_cost != null ? anMoney(x.parts_cost) : Number(x.parts) ? `<span class="meta">${esc(relayFmt('cost unknown'))}</span>` : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+  body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { close(); if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(b.dataset.open)); });
+  const csv = wrap.querySelector('#anDrillCsv'); csv.disabled = !rows.length;
+  csv.onclick = () => anCsv('invoices', AN_ROW_HEAD, rows.map(x => [x.doc_number, x.invoice_date, st(x.status), x.customer, x.unit_number, x.mechanic, x.labor, x.parts, x.fees, x.other_fees, x.other, x.discount, x.sales, x.tax, x.total, x.paid, x.balance, x.parts_cost == null ? (Number(x.parts) ? 'unknown' : '') : x.parts_cost]));
 }
