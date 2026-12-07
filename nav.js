@@ -7,9 +7,12 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.18', date: '2026-12-06', note: 'The invoice window in clear sections' };
+const RELAY_VERSION = { n: '2.19', date: '2026-12-06', note: 'Your own percent fees' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.19', '6 Dec 2026', ['Your own percent fees: Settings, Billing, "Your fees". Add a card fee, an EFS fee or any other fee in percent, and choose the way of paying that offers it.',
+    'On an invoice, "+ Add fee" puts any of them on. Each is its own line the customer sees, worked out from the work. There is never a fee on a fee.',
+    'Recording a payment or a counter sale offers the fees tied to the way they pay (for example Money code offers the EFS fee).']],
   ['2.18', '6 Dec 2026', ['The invoice and estimate window is sorted into clear sections: 1 Customer & details, 2 Work & parts, 3 Totals & notes. Nothing was removed and the lines work as before.',
     'Customer & details folds to one line once it is filled in. Click it to change anything.',
     'Below a line, "Office only": Payments, Who did the work · Pay and Credit notes, each folded to one line with a summary. The customer never sees these. They open by themselves when they need you (an overdue payment, a mechanic to choose).',

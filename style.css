@@ -3858,3 +3858,31 @@ html[data-design="2"] .nav-rail-pop{ background:var(--g2-pop, var(--card, #fff))
 /* v2.12: type any customer (custpick.js) */
 .cp-hint{ display:block; margin-top:4px; min-height:1em; font-size:.78rem; }
 .cp-hint.cp-new{ color:var(--accent); font-weight:600; }
+
+/* v2.19: Settings, "Your fees" (the shop's own percent fees) */
+.set-fees{ margin:6px 0 14px; }
+.fee-head, .fee-row{ display:grid; grid-template-columns:minmax(0,1.4fr) 110px minmax(0,1.3fr) 34px; gap:8px; align-items:center; }
+.fee-head{ font-size:.75rem; font-weight:600; color:var(--ink-soft); margin:6px 0 4px; }
+.fee-row{ margin-bottom:8px; }
+.fee-row input, .fee-row select{ margin:0; }
+.fee-pct{ position:relative; display:block; }
+.fee-pct input{ padding-right:26px; }
+.fee-pct i{ position:absolute; right:10px; top:50%; transform:translateY(-50%); font-style:normal; color:var(--ink-soft); pointer-events:none; }
+.set-fees .fee-row button.fee-del{ width:34px; height:34px; padding:0; border-radius:8px; background:transparent; border:1px solid var(--line, #d9dee3); color:var(--ink-soft); font-size:1.1rem; line-height:1; }
+.set-fees .fee-row button.fee-del:hover{ color:var(--danger, #b42318); border-color:currentColor; }
+@media (max-width:640px){
+  .fee-head{ display:none; }
+  .fee-row{ grid-template-columns:minmax(0,1fr) 96px 34px; padding:8px; border:1px solid var(--line, #d9dee3); border-radius:10px; }
+  .fee-row .fee-pay{ grid-column:1 / 3; grid-row:2; }
+}
+/* v2.19: invoice, "+ Add fee" chooser */
+.fee-pick{ display:flex; flex-direction:column; gap:8px; margin:4px 0 6px; text-align:left; }
+.fee-pick label{ display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line, #d9dee3); border-radius:10px; cursor:pointer; font-weight:600; }
+.fee-pick label input{ width:auto; margin:0; }
+.fee-pick label small{ margin-left:auto; font-weight:400; color:var(--ink-soft); }
+/* the form's own rule (and the new design's) makes every button a filled main button; the fee buttons are light */
+#billingFeesField button.fee-del, #billingFeesField #billingFeeAdd,
+html[data-design="2"] body.in-app #billingFeesField button.fee-del, html[data-design="2"] body.in-app #billingFeesField #billingFeeAdd{
+  background:var(--d-surface, transparent) !important; color:var(--d-ink, var(--ink)) !important; border:1px solid var(--d-line, var(--line, #d9dee3)) !important; box-shadow:none !important; font-weight:600; }
+#billingFeesField #billingFeeAdd{ width:auto; padding:8px 14px; margin-top:2px; }
+#billingFeesField button.fee-del:hover{ color:var(--danger, #b42318) !important; border-color:currentColor !important; }

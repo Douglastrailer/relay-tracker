@@ -2165,9 +2165,24 @@ async function populateBillingForm(){
   const tr = document.getElementById('billingTaxRate'); if(tr) tr.value = profile.default_tax_rate != null ? Number(profile.default_tax_rate) : '';
   const lr = document.getElementById('billingLaborRate'); if(lr) lr.value = profile.labor_rate != null ? Number(profile.labor_rate) : '';
   { const cf = document.getElementById('billingCardFee'), cff = document.getElementById('billingCardFeeField');   // v2.8: the shop's card fee
-    if(cf){ const { data: f, error: fe } = await sb.from('organizations').select('card_fee_percent').eq('id', session.orgId).maybeSingle();
-      cf.dataset.ready = fe ? '' : '1'; if(cff) cff.classList.toggle('hidden', !!fe);
-      cf.value = !fe && f && Number(f.card_fee_percent) > 0 ? Number(f.card_fee_percent) : ''; } }
+    const box = document.getElementById('billingFees'), wrap = document.getElementById('billingFeesField');
+    const fees = box ? await loadShopFees(session.orgId) : null;   // v2.19: the shop's own list of fees (0090)
+    if(fees){
+      if(cf) cf.dataset.ready = ''; if(cff) cff.classList.add('hidden');
+      wrap.classList.remove('hidden'); box.dataset.ready = '1';
+      let start = fees;
+      if(!start.length){   // nothing yet: one "Card fee" row to fill in (the old card fee setting, if the shop had one)
+        let pct = '';
+        if(cf){ const { data: f } = await sb.from('organizations').select('card_fee_percent').eq('id', session.orgId).maybeSingle(); if(f && Number(f.card_fee_percent) > 0) pct = Number(f.card_fee_percent); }
+        start = [{ name: relayFmt('Card fee'), percent: pct, pay_method: 'card' }];
+      }
+      renderBillingFees(start);
+    } else {
+      if(wrap) wrap.classList.add('hidden'); if(box) box.dataset.ready = '';
+      if(cf){ const { data: f, error: fe } = await sb.from('organizations').select('card_fee_percent').eq('id', session.orgId).maybeSingle();
+        cf.dataset.ready = fe ? '' : '1'; if(cff) cff.classList.toggle('hidden', !!fe);
+        cf.value = !fe && f && Number(f.card_fee_percent) > 0 ? Number(f.card_fee_percent) : ''; }
+    } }
   const preview = document.getElementById('billingLogoPreview');
   if(profile.logo_path){
     preview.src = billingLogoPublicUrl(profile.logo_path);
@@ -2175,6 +2190,50 @@ async function populateBillingForm(){
   } else {
     preview.style.display = 'none';
   }
+}
+
+// ---- v2.19 (Douglas, 6 Dec 2026): each shop's own percent fees (card fee, EFS fee, ...). Migration 0090: table shop_fees,
+// saved with shop_fees_save; on an invoice with invoice_add_fee / invoice_remove_fee. null = the database does not have them yet.
+const FEE_PAY = [['', 'Never (I add it by hand)'], ['card', 'Card'], ['money_code', 'Money code (EFS, Comdata)'], ['zelle', 'Zelle'], ['check', 'Check'], ['ach', 'ACH / bank transfer']];
+async function loadShopFees(orgId){
+  if(!orgId) return null;
+  const { data, error } = await sb.from('shop_fees').select('id, name, percent, pay_method, sort_order').eq('org_id', orgId).eq('active', true).order('sort_order').order('id');
+  return error ? null : (data || []).map(f => ({ ...f, percent: Number(f.percent) }));
+}
+function feeLabel(f){ return `${f.name} (${Number(f.percent)}%)`; }   // the same words the database puts on the line
+function billingFeeRowHtml(f){
+  return `<div class="fee-row"${f.id ? ` data-id="${f.id}"` : ''}>
+    <input class="fee-name" maxlength="40" value="${esc(f.name || '')}" placeholder="${esc(relayFmt('e.g. EFS fee'))}" aria-label="${esc(relayFmt('Fee name'))}">
+    <span class="fee-pct"><input class="fee-percent" type="number" min="0.01" max="10" step="0.01" inputmode="decimal" value="${f.percent !== '' && f.percent != null ? Number(f.percent) : ''}" placeholder="e.g. 3" aria-label="${esc(relayFmt('Percent'))}"><i>%</i></span>
+    <select class="fee-pay" aria-label="${esc(relayFmt('Offer it when paid by'))}">${FEE_PAY.map(([k, l]) => `<option value="${k}"${(f.pay_method || '') === k ? ' selected' : ''}>${esc(relayFmt(l))}</option>`).join('')}</select>
+    <button type="button" class="ghost-btn fee-del" aria-label="${esc(relayFmt('Remove this fee'))}" title="${esc(relayFmt('Remove this fee'))}">×</button></div>`;
+}
+function renderBillingFees(list){
+  const box = document.getElementById('billingFees'); if(!box) return;
+  box.innerHTML = list.map(billingFeeRowHtml).join('');
+  const add = document.getElementById('billingFeeAdd');
+  const sync = () => { if(add) add.disabled = box.querySelectorAll('.fee-row').length >= 10; };
+  if(add) add.onclick = () => { box.insertAdjacentHTML('beforeend', billingFeeRowHtml({ name: '', percent: '', pay_method: '' })); sync(); const r = box.lastElementChild; if(r) r.querySelector('.fee-name').focus(); };
+  box.onclick = (e) => { const d = e.target.closest('.fee-del'); if(d){ d.closest('.fee-row').remove(); sync(); } };
+  sync();
+}
+// what Settings sends: { list } or { error } (a row with a name but no percent, or a percent out of range)
+function billingFeesCollect(){
+  const box = document.getElementById('billingFees');
+  if(!box || box.dataset.ready !== '1') return { list: null };
+  const list = [];
+  for(const r of box.querySelectorAll('.fee-row')){
+    const name = r.querySelector('.fee-name').value.trim(), raw = r.querySelector('.fee-percent').value.trim(), pm = r.querySelector('.fee-pay').value;
+    if(!raw){
+      if(!name || (!r.dataset.id && name === relayFmt('Card fee'))) continue;   // an empty row, or the "Card fee" row left empty: no fee
+      return { error: relayFmt('Enter the percent for "{n}", or remove it.', { n: name }), row: r, field: '.fee-percent' };
+    }
+    const pct = Math.round(parseFloat(raw) * 100) / 100;
+    if(!(pct > 0 && pct <= 10)) return { error: relayFmt('The percent for "{n}" must be above 0 and at most 10.', { n: name || relayFmt('this fee') }), row: r, field: '.fee-percent' };
+    if(!name) return { error: relayFmt('Give each fee a name (for example "Card fee").'), row: r, field: '.fee-name' };
+    list.push({ ...(r.dataset.id ? { id: Number(r.dataset.id) } : {}), name, percent: pct, pay_method: pm || null });
+  }
+  return { list };
 }
 
 // Default tax rate (%) and labor rate ($/hour) used when starting estimates.
@@ -2189,6 +2248,8 @@ function billingRatesUpdate(){
 }
 async function saveBillingProfile(){
   const btn = document.getElementById('saveBillingProfileBtn');
+  const fees = billingFeesCollect();   // v2.19: checked first, so nothing is half saved
+  if(fees.error){ relayNotice(fees.error, { kind: 'info' }); if(fees.row) fees.row.querySelector(fees.field).focus(); return; }
   btn.disabled = true; btn.textContent = 'Saving…';
 
   const fileInput = document.getElementById('billingLogoInput');
@@ -2214,6 +2275,10 @@ async function saveBillingProfile(){
     ...logoPathUpdate,
   }).eq('id', session.orgId);
 
+  if(!error && fees.list){
+    const { error: fe } = await sb.rpc('shop_fees_save', { p_fees: fees.list });
+    if(fe){ btn.disabled = false; btn.textContent = 'Save billing info'; relayFail(fe, 'Could not save your fees'); return; }
+  }
   btn.disabled = false; btn.textContent = 'Save billing info';
   if(error){ relayFail(error, 'Could not save'); return; }
   fileInput.value = '';

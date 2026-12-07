@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="vendor-leaflet-1.9.4.css?v=1eb6360632"/>
 <script src="look.js?v=0465e61215"></script>
 <script src="design2.js?v=1c00e19cc6"></script>
-<link rel="stylesheet" href="style.css?v=d7512956bd"/>
+<link rel="stylesheet" href="style.css?v=8c10a6c70e"/>
 <link rel="stylesheet" href="admin-v3.css?v=6a35ae02ad">
 <link rel="stylesheet" href="fmcsa.css?v=4ce216b70d">
 <link rel="stylesheet" href="glass.css?v=9a1209bb09">
@@ -1034,6 +1034,11 @@
           <div class="field" id="billingCardFeeField"><label for="billingCardFee">Card fee (%)</label><input type="number" id="billingCardFee" min="0" max="10" step="0.01" inputmode="decimal" placeholder="e.g. 3.5">
             <p class="meta">When a customer pays by card. It is added to the invoice as its own line ("Card fee"), worked out from the invoice total, and the customer sees it. Leave empty or 0 for no card fee.</p></div>
           </div>
+          <div class="field set-fees hidden" id="billingFeesField"><label>Your fees</label>
+            <p class="meta">Percent fees you can add to an invoice, such as a card fee or an EFS fee. Each one is its own line the customer sees, worked out from the work (never a fee on a fee). Leave the percent empty for no fee.</p>
+            <div class="fee-head" aria-hidden="true"><span>Name</span><span>Percent</span><span>Offer it when paid by</span><span></span></div>
+            <div id="billingFees" class="fee-rows"></div>
+            <button type="button" class="ghost-btn" id="billingFeeAdd">+ Add a fee</button></div>
           <button id="saveBillingProfileBtn">Save billing info</button>
         </div>
       </div>
@@ -1315,11 +1320,11 @@
 <script src="header.js?v=2cd35a21d2" defer></script>
 <script src="nav-subs.js?v=2be83ed5ea" defer></script>
 <script src="route.js?v=df3522a548" defer></script>
-<script src="script.js?v=0397ae13fe" defer></script>
+<script src="script.js?v=e6bd8cb9fd" defer></script>
 <script src="ro.js?v=6877ce674d" defer></script>
 <script src="wo2.js?v=e6a544f628" defer></script>
 <script src="insp.js?v=6ec88dab28" defer></script>
-<script src="est.js?v=d84869f65e" defer></script>
+<script src="est.js?v=0d42448c32" defer></script>
 <script src="credit.js?v=68829a97f5" defer></script>
 <script src="tech.js?v=8fc5618b28" defer></script>
 <script src="fleet.js?v=4c40e61bcd" defer></script>
@@ -1337,11 +1342,11 @@
 <script src="shop.js?v=ae4e8aa63b" defer></script>
 <script src="insights.js?v=3da33b84cc" defer></script>
 <script src="pagehead.js?v=02d2aa3703" defer></script>
-<script src="sale.js?v=5e85d65921" defer></script>
+<script src="sale.js?v=a180c8e205" defer></script>
 <script src="navrail.js?v=2599923de9" defer></script>
 <script src="custpick.js?v=4a98229bce" defer></script>
 <script src="ops.js?v=6c3904d826" defer></script>
-<script src="pay.js?v=cbbefcdcd8" defer></script>
+<script src="pay.js?v=06c85852f7" defer></script>
 <script src="mechpay.js?v=7e16b86339" defer></script>
 <script src="story.js?v=01d79daf88" defer></script>
 <script src="finbank.js?v=f22d5e8479" defer></script>
@@ -1385,7 +1390,7 @@
 <script src="training.js?v=13bdd37312" defer></script>
 <script src="ux.js?v=0bdfb22aee" defer></script>
 <script src="subs.js?v=6abde4f6ef" defer></script>
-<script src="nav.js?v=99785982cb" defer></script>
+<script src="nav.js?v=8150dfade4" defer></script>
 <script src="safety.js?v=59cbe0a228" defer></script>
 <script src="offline.js?v=59b2632a55" defer></script>
 <script src="account.js?v=8b08c5fd91" defer></script>

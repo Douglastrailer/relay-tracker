@@ -5,7 +5,7 @@
 // a "Counter sale" work order, its parts (stock goes down, the cost is kept), its invoice, the card fee if ticked, and the
 // payment. The invoice then opens, to print or email it like any other.
 // ============================================================
-const SALE = { items: [], lines: [], taxRate: 0, cardPct: 0, custs: [], busy: false };
+const SALE = { items: [], lines: [], taxRate: 0, cardPct: 0, fees: null, custs: [], busy: false };
 const SALE_T = (s, v) => (typeof relayFmt === 'function' ? relayFmt(s, v) : s);
 const SALE_PAY = [['cash', 'Cash'], ['card', 'Card'], ['zelle', 'Zelle'], ['check', 'Check'], ['ach', 'Bank transfer (ACH)'], ['money_code', 'Money code'], ['other', 'Other'], ['', 'Bill them later']];
 const saleMoney = n => '$' + (Math.round(Number(n || 0) * 100) / 100).toFixed(2);
@@ -23,6 +23,8 @@ async function openCounterSale(){
   SALE.items = items.data || [];
   SALE.taxRate = Number((org.data || {}).default_tax_rate || 0);
   SALE.cardPct = !fee.error && fee.data ? Number(fee.data.card_fee_percent || 0) : 0;
+  { const list = typeof loadShopFees === 'function' ? await loadShopFees(session.orgId) : null;   // v2.19 (0090): the shop's own fees
+    SALE.fees = list && list.length ? list.filter(f => f.pay_method) : null; }
   SALE.custs = (Array.isArray(custs) ? custs : []).filter(c => c.active !== false);
   const f = document.createElement('div'); f.className = 'rec-form sale-form'; f.id = 'saleForm';
   f.innerHTML = `<p class="meta">${esc(SALE_T('Parts sold over the counter, without a repair. Relay makes the invoice and takes the parts out of stock.'))}</p>
@@ -69,13 +71,21 @@ function saleAdd(id){
   if(have) have.qty += 1; else SALE.lines.push({ item_id: id, name: it.name, part_number: it.part_number, qty: 1, unit_price: Number(it.unit_price || 0) });
   saleDraw();
 }
+// v2.19: the fees tied to this way of paying (the shop's list), or before 0090 the one card fee
+function saleFeesFor(pay){
+  if(!pay) return [];
+  if(SALE.fees) return SALE.fees.filter(f => f.pay_method === pay);
+  return pay === 'card' && SALE.cardPct > 0 ? [{ name: 'Card fee', percent: SALE.cardPct, pay_method: 'card', legacy: true }] : [];
+}
 function saleTotals(){
   const cust = document.getElementById('saleCust'), m = cust && typeof relayCustomerMatch === 'function' ? relayCustomerMatch(cust.value, SALE.custs) : null;
   const rate = m && m.tax_exempt ? 0 : SALE.taxRate;
   const sub = SALE.lines.reduce((s, l) => s + l.qty * l.unit_price, 0), tax = Math.round(sub * rate) / 100;
-  const pay = (document.getElementById('salePay') || {}).value, feeOn = pay === 'card' && SALE.cardPct > 0 && (document.getElementById('saleFee') || {}).checked;
-  const fee = feeOn ? Math.round((sub + tax) * SALE.cardPct) / 100 : 0;
-  return { sub, tax, rate, fee, total: Math.round((sub + tax + fee) * 100) / 100, pay, feeOn };
+  const pay = (document.getElementById('salePay') || {}).value, mine = saleFeesFor(pay);
+  const feeOn = mine.length > 0 && !!(document.getElementById('saleFee') || {}).checked;
+  const fees = feeOn ? mine.map(f => ({ ...f, amt: Math.round((sub + tax) * f.percent) / 100 })) : [];   // each from the parts and tax, never a fee on a fee
+  const fee = fees.reduce((a, f) => a + f.amt, 0);
+  return { sub, tax, rate, fee, fees, mine, total: Math.round((sub + tax + fee) * 100) / 100, pay, feeOn };
 }
 function saleDraw(){
   const box = document.getElementById('saleLines'); if(!box) return;
@@ -97,10 +107,12 @@ function saleRefresh(row, l){
   const t = saleTotals(), box = document.getElementById('saleTotals'); if(!box) return;
   box.innerHTML = `<div><span>${esc(SALE_T('Subtotal'))}</span><b>${saleMoney(t.sub)}</b></div>`
     + `<div><span>${esc(SALE_T('Tax ({p}%)', { p: t.rate }))}</span><b>${saleMoney(t.tax)}</b></div>`
-    + (t.feeOn ? `<div><span>${esc(SALE_T('Card fee ({p}%)', { p: SALE.cardPct }))}</span><b>${saleMoney(t.fee)}</b></div>` : '')
+    + t.fees.map(f => `<div><span>${esc(f.legacy ? SALE_T('Card fee ({p}%)', { p: f.percent }) : feeLabel(f))}</span><b>${saleMoney(f.amt)}</b></div>`).join('')
     + `<div class="sale-total"><span>${esc(SALE_T('Total'))}</span><b>${saleMoney(t.total)}</b></div>`;
   const feeBox = document.getElementById('saleFeeBox');
-  if(feeBox){ feeBox.classList.toggle('hidden', !(t.pay === 'card' && SALE.cardPct > 0)); document.getElementById('saleFeeTxt').textContent = SALE_T('Add the card fee ({p}%)', { p: SALE.cardPct }); }
+  if(feeBox){ feeBox.classList.toggle('hidden', !t.mine.length);
+    document.getElementById('saleFeeTxt').textContent = t.mine.length === 1 && t.mine[0].legacy ? SALE_T('Add the card fee ({p}%)', { p: t.mine[0].percent })
+      : SALE_T('Add {f}', { f: t.mine.map(feeLabel).join(' + ') }); }
   const refF = document.getElementById('saleRefField'), refL = document.getElementById('saleRefLabel');
   if(refF) refF.classList.toggle('hidden', !t.pay);
   if(refL) refL.textContent = SALE_T(t.pay === 'check' ? 'Check number (required)' : t.pay === 'money_code' ? 'Money code (required)' : t.pay === 'card' ? 'Card receipt / last 4 (optional)' : 'Reference (optional)');

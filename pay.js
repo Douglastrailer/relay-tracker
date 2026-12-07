@@ -142,25 +142,31 @@ function wirePayments(doc, st){
     amt.addEventListener('input', extraNote);
     const refLabel = () => { document.getElementById('payRefLabel').textContent = payRefLabel(method.value) + (['check', 'money_code'].includes(method.value) ? ' (required)' : ''); };
     method.addEventListener('change', refLabel); refLabel();
-    // v2.8: paying by card and the shop has a card fee (Settings): offer to add it to the invoice first (the customer sees it as a line)
+    // v2.8: paying by card and the shop has a card fee (Settings): offer to add it to the invoice first (the customer sees it as a line).
+    // v2.19: the shop's own fees (0090): each fee tied to the chosen way of paying is offered, ticked (e.g. Money code: the EFS fee).
     const cur = typeof estCurrent !== 'undefined' && estCurrent && estCurrent.doc && estCurrent.doc.id === doc.id ? estCurrent : null;
+    const onInv = cur ? cur.lines.filter(l => l.card_fee_pct != null) : [];
+    const base = Math.max(0, (Number(doc.total) || 0) - onInv.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.unit_price) || 0), 0));
     const feePct = cur ? Number((cur.org || {}).card_fee_percent) || 0 : 0;
-    const hasFee = cur ? cur.lines.some(l => l.card_fee_pct != null) : true;
-    const feeAmt = Math.round(Math.max(0, Number(doc.total) || 0) * feePct) / 100;
+    const offers = !cur ? [] : cur.fees ? cur.fees.filter(f => f.pay_method && !onInv.some(l => l.fee_id === f.id))
+      : (feePct > 0 && !onInv.length ? [{ id: null, name: 'card fee', percent: feePct, pay_method: 'card', legacy: true }] : []);
+    offers.forEach((f, i) => { f.amt = Math.round(base * f.percent) / 100; f.key = 'k' + i; });
     let feeBox = null;
-    if(feePct > 0 && !hasFee && feeAmt > 0){
-      feeBox = document.createElement('label'); feeBox.className = 'pay-cardfee hidden'; feeBox.id = 'payCardFeeBox';
-      feeBox.innerHTML = `<input type="checkbox" id="payCardFee" checked> <span>${esc(relayFmt('Add the card fee ({p}%): {m}', { p: feePct, m: money2(feeAmt) }))}</span>`;
+    const feeAmt = () => feeBox ? offers.filter(f => f.pay_method === method.value && f.amt > 0 && feeBox.querySelector(`[data-fee="${f.key}"]`).checked).reduce((s, f) => s + f.amt, 0) : 0;
+    if(offers.some(f => f.amt > 0)){
+      feeBox = document.createElement('div'); feeBox.className = 'pay-fees'; feeBox.id = 'payCardFeeBox';
+      feeBox.innerHTML = offers.filter(f => f.amt > 0).map(f => `<label class="pay-cardfee hidden" data-for="${f.pay_method}"><input type="checkbox" data-fee="${f.key}"${f.legacy ? ' id="payCardFee"' : ''} checked> <span>${esc(f.legacy
+        ? relayFmt('Add the card fee ({p}%): {m}', { p: f.percent, m: money2(f.amt) }) : relayFmt('Add {f}: {m}', { f: feeLabel(f), m: money2(f.amt) }))}</span></label>`).join('');
       const mf = method.closest('.field'); (mf || method).insertAdjacentElement('afterend', feeBox);
-      const syncAmt = () => {   // the amount follows the fee while it is still the full balance
-        const on = method.value === 'card' && document.getElementById('payCardFee').checked, a = Math.round(parseFloat(amt.value) * 100) / 100;
-        const full = Math.round(st.bal * 100) / 100, withFee = Math.round((st.bal + feeAmt) * 100) / 100;
-        if(on && Math.abs(a - full) < 0.005) amt.value = withFee.toFixed(2);
-        if(!on && Math.abs(a - withFee) < 0.005) amt.value = full.toFixed(2);
-        amt.dispatchEvent(new Event('input'));
+      let last = 0;   // the amount follows the fees while it is still the full balance
+      const syncAmt = () => {
+        const a = Math.round(parseFloat(amt.value) * 100) / 100, now = Math.round(feeAmt() * 100) / 100;
+        if(Math.abs(a - Math.round((st.bal + last) * 100) / 100) < 0.005) amt.value = (Math.round((st.bal + now) * 100) / 100).toFixed(2);
+        last = now; amt.dispatchEvent(new Event('input'));
       };
-      const showFee = () => { feeBox.classList.toggle('hidden', method.value !== 'card'); syncAmt(); };
-      method.addEventListener('change', showFee); document.getElementById('payCardFee').addEventListener('change', syncAmt); showFee();
+      const showFee = () => { feeBox.querySelectorAll('label').forEach(l => l.classList.toggle('hidden', l.dataset.for !== method.value));
+        feeBox.classList.toggle('hidden', !feeBox.querySelector(`label[data-for="${method.value}"]`)); syncAmt(); };
+      method.addEventListener('change', showFee); feeBox.querySelectorAll('input').forEach(i => i.addEventListener('change', syncAmt)); showFee();
     }
     document.getElementById('payCam').addEventListener('change', (e) => takeFiles(e.target.files));
     document.getElementById('payFiles').addEventListener('change', (e) => takeFiles(e.target.files));
@@ -176,11 +182,11 @@ function wirePayments(doc, st){
         if(dup && dup.length && !(await relayConfirm({ title: 'Money code already used', message: `Money code ${ref} was already recorded${dup[0].invoices && dup[0].invoices.doc_number ? ' on ' + dup[0].invoices.doc_number : ''}. Record it again anyway?`, confirmText: 'Record it again' }))) return;
       }
       const btn = document.getElementById('payAdd'); btn.disabled = true;
-      const feeTick = document.getElementById('payCardFee');
-      if(m === 'card' && feeTick && feeTick.checked && feeBox && !feeBox.classList.contains('hidden')){   // the card fee goes on the invoice first
-        const { error: fe } = await sb.rpc('invoice_card_fee', { p_invoice: doc.id, p_on: true });
+      for(const f of (feeBox ? offers : [])){   // the ticked fees go on the invoice first
+        if(f.pay_method !== m || !(f.amt > 0) || !feeBox.querySelector(`[data-fee="${f.key}"]`).checked) continue;
+        const { error: fe } = f.legacy ? await sb.rpc('invoice_card_fee', { p_invoice: doc.id, p_on: true }) : await sb.rpc('invoice_add_fee', { p_invoice: doc.id, p_fee: f.id });
         if(fe){ btn.disabled = false; err.textContent = fe.message || friendlyError(fe).message; return; }
-        st.bal = Math.round((st.bal + feeAmt) * 100) / 100;
+        st.bal = Math.round((st.bal + f.amt) * 100) / 100;
       }
       const { data, error } = await sb.from('payments').insert([{ invoice_id: doc.id, amount, method: m, reference: ref || null,
         paid_on: document.getElementById('payDate').value || null, note: document.getElementById('payNote').value.trim() || null }]).select('id').single();
