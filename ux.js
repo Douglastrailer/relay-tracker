@@ -163,3 +163,23 @@ document.addEventListener('click', (e) => {
   let q = false; new MutationObserver(() => { if(q) return; q = true; requestAnimationFrame(() => { q = false; uxSettingsTabs(); }); }).observe(panel, { childList:true });
   uxSettingsTabs();
 })();
+
+
+// ---- v2.23 (Douglas, 8 Dec 2026, phone screenshots): on a phone a list table stacks its cells; each one now carries its
+// column name (data-label, shown by style.css), so "Off" and "3" read "AI line: Off" and "People: 3". Rows with their own
+// phone card layout (invoices, completed work) ignore it.
+function relayLabelCells(root){
+  (root || document).querySelectorAll('table.cw-table').forEach(t => {
+    const heads = [...t.querySelectorAll('thead th')].map(th => (th.textContent || '').trim());
+    if(!heads.length) return;
+    t.querySelectorAll('tbody tr').forEach(tr => [...tr.children].forEach((td, i) => {
+      if(td.tagName === 'TD' && heads[i] && td.getAttribute('data-label') !== heads[i] && !td.hasAttribute('colspan')) td.setAttribute('data-label', heads[i]);
+    }));
+  });
+}
+(function(){
+  if(typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
+  let t = null;
+  const run = () => { t = null; try { relayLabelCells(document); } catch(_){} };
+  new MutationObserver(() => { if(!t) t = setTimeout(run, 120); }).observe(document.documentElement, { childList: true, subtree: true });
+})();

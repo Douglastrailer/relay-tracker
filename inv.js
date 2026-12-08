@@ -96,8 +96,8 @@ function renderParts(){
         <div class="rec-main"><b>${esc(i.name)}</b> <span class="kind-tag kind-${itemKind(i)}">${itemKind(i) === 'service' ? 'Service' : 'Part'}</span>
           <div class="meta">${[i.part_number ? '#' + i.part_number : '', i.brand, i.category, vendorName(i.vendor_id), Number(i.core_charge) > 0 ? 'Core ' + invMoney(i.core_charge) : ''].filter(Boolean).map(esc).join(' · ')}</div>
           ${i.track_stock && lv.length ? `<div class="meta">${lv.map(l => `${esc(locName(l.location_id))}: <b class="${Number(l.qty) < 0 ? 'neg' : ''}">${qtyFmt(l.qty)}</b>${l.bin ? ' (' + esc(l.bin) + ')' : ''}`).join(' · ')}</div>` : ''}</div>
-        <div class="inv-nums"><span><em>Price</em>${invMoney(i.unit_price)}</span>${i.cost != null ? `<span><em>Cost</em>${invMoney(i.cost)}</span>` : ''}
-          ${i.track_stock ? `<span><em>On hand</em><b class="${Number(i.on_hand) < 0 ? 'neg' : ''}">${qtyFmt(i.on_hand)}</b></span><span><em>Min</em>${qtyFmt(i.min_qty)}</span>` : itemKind(i) === 'service' ? '' : '<span><em>Stock</em>Not counted</span>'}</div>
+        <div class="inv-nums"><span class="n-price"><em>Price</em>${invMoney(i.unit_price)}</span>${i.cost != null ? `<span class="n-cost"><em>Cost</em>${invMoney(i.cost)}</span>` : ''}
+          ${i.track_stock ? `<span class="n-onhand"><em>On hand</em><b class="${Number(i.on_hand) < 0 ? 'neg' : ''}">${qtyFmt(i.on_hand)}</b></span><span class="n-min"><em>Min</em>${qtyFmt(i.min_qty)}</span>` : itemKind(i) === 'service' ? '' : '<span class="n-onhand"><em>Stock</em>Not counted</span>'}</div>
         <div class="inv-actions"><button type="button" class="text-btn" data-edit="${i.id}">Edit</button>
           <details class="row-more"><summary aria-label="More actions for ${esc(i.name)}">More</summary><div class="row-menu">
           ${i.track_stock ? `<button type="button" class="text-btn" data-count="${i.id}">Count</button><button type="button" class="text-btn" data-move="${i.id}">Move</button><button type="button" class="text-btn" data-hist="${i.id}">History</button>` : ''}

@@ -3973,3 +3973,81 @@ tr.adm-unused td{ color:var(--ink-soft); }
 .labels-copies{ margin:0; }
 .labels-price{ flex-direction:row !important; align-items:center; gap:8px !important; }
 .labels-price input{ width:auto; margin:0; }
+
+/* ============================================================
+   v2.23 (Douglas, 8 Dec 2026): the phone pass, from his 14 phone screenshots. Phones and small tablets only.
+   ============================================================ */
+@media (max-width:760px){
+  /* 1. the chat button: smaller, above Safari's bar; every page leaves room for it at the bottom */
+  .assist-fab, html[data-design="2"] .assist-fab{ width:44px; height:44px; padding:0 !important; justify-content:center; right:12px; bottom:calc(14px + env(safe-area-inset-bottom, 0px)); opacity:.92; }
+  .assist-fab svg{ width:20px; height:20px; }
+  body.in-app main{ padding-bottom:calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
+  body.modal-open .assist-fab, body.sheet-open .assist-fab{ display:none; }
+  body:has(details[open] > .g2-more-menu) .assist-fab, body:has(details[open] > .row-menu) .assist-fab, body:has(.est-more[open]) .assist-fab, body.nav-open .assist-fab{ display:none; }
+  /* the menu: the account card scrolls with the list, so nothing hides behind it */
+  body.has-sidebar .dash-tabs .nav-account, html[data-design="2"] body.has-sidebar .dash-tabs .nav-account{ position:static !important; }
+  body.has-sidebar .dash-tabs{ padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px)); }
+  /* pop-up menus that open as a sheet at the bottom: above the chat button and Safari's bar, every item one full-width line */
+  html[data-design="2"] .g2-more-menu{ bottom:calc(12px + env(safe-area-inset-bottom, 0px)) !important; z-index:1300 !important; }
+  html[data-design="2"] .g2-more-menu > button, .g2-more-menu > button{ width:100% !important; margin:0 !important; text-align:left; justify-content:flex-start; border:0 !important; background:transparent !important; box-shadow:none !important; padding:12px 14px !important; border-radius:10px; color:var(--ink) !important; font-weight:600; }
+
+  /* 2. the invoice window: one slim bar at the bottom: total, Save, Email, ⋯ */
+  #estBody .est-actions{ display:grid !important; grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto; gap:8px; align-items:center; padding:8px 12px calc(8px + env(safe-area-inset-bottom, 0px)) !important; }
+  #estBody .est-actions > button, #estBody .est-actions > .est-more > summary{ min-height:46px; padding:6px 8px !important; margin:0 !important; width:100%; font-size:.85rem; line-height:1.15; white-space:normal; }
+  #estBody .est-actions > button:nth-of-type(n+3){ display:none; }   /* a third main button goes to ⋯ (it is also in the menu) */
+  #estBody .est-foot-total{ display:flex; flex-direction:column; line-height:1.1; font-size:.72rem; color:var(--ink-soft); margin:0 !important; }
+  #estBody .est-foot-total b{ font-size:1.05rem; color:var(--ink); }
+  #estBody .est-actions > .est-more{ position:static; }
+  #estBody .est-actions > .est-more > summary{ font-size:0 !important; width:44px; display:flex; align-items:center; justify-content:center; }
+  #estBody .est-actions > .est-more > summary::after{ content:"\22EF"; font-size:1.3rem; }
+  #estBody .est-actions > .est-more > .est-more-menu{ position:fixed; left:12px; right:12px; bottom:calc(72px + env(safe-area-inset-bottom, 0px)); top:auto; z-index:1300; max-height:60vh; overflow:auto; }
+  #estBody .est-actions > .est-more > .est-more-menu > button{ width:100%; text-align:left; justify-content:flex-start; }
+
+  /* 3. lists: compact cards instead of one box per cell */
+  .cw-table tr, html[data-design="2"] .cw-table tr{ padding:10px 12px !important; }
+  .cw-table td, html[data-design="2"] .cw-table td{ border:0 !important; padding:2px 0 !important; background:transparent !important; }
+  .cw-table td[data-label]:not(:first-child){ display:flex !important; justify-content:space-between; align-items:baseline; gap:12px; }
+  .cw-table td[data-label]:not(:first-child)::before{ content:attr(data-label); font-size:.78rem; font-weight:600; color:var(--ink-soft); flex:0 0 auto; }
+  .cw-table td[data-label]:first-child{ padding-bottom:6px !important; }
+  /* invoices and estimates: number + status / customer + total / date + ⋯ */
+  .cw-table tr.doc-row{ display:grid !important; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"num status" "cust total" "date acts"; gap:2px 12px; align-items:center; }
+  .cw-table tr.doc-row > td, .cw-table tr.doc-row > td[data-label]:not(:first-child){ display:block !important; padding:0 !important; }
+  .cw-table tr.doc-row > td::before{ content:none !important; }
+  .cw-table tr.doc-row > td:nth-child(1){ grid-area:num; } .cw-table tr.doc-row > td:nth-child(2){ grid-area:cust; }
+  .cw-table tr.doc-row > td:nth-child(3){ grid-area:date; font-size:.85rem; color:var(--ink-soft); } .cw-table tr.doc-row > td:nth-child(4){ grid-area:status; justify-self:end; }
+  .cw-table tr.doc-row > td:nth-child(5){ grid-area:total; justify-self:end; text-align:right !important; } .cw-table tr.doc-row > td:nth-child(6){ grid-area:acts; justify-self:end; }
+  .cw-table tr.doc-row .meta{ display:inline; } .cw-table tr.doc-row > td:nth-child(2) .meta::before, .cw-table tr.doc-row > td:nth-child(3) .meta::before{ content:" · "; }
+  /* completed work orders: WO + amount / customer + invoice / what was done */
+  #fullHistoryList tr.cw-row{ display:grid !important; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"wo total" "cust inv" "what what"; gap:2px 12px; align-items:center; }
+  #fullHistoryList tr.cw-row > td, #fullHistoryList tr.cw-row > td[data-label]:not(:first-child){ display:block !important; padding:0 !important; }
+  #fullHistoryList tr.cw-row > td::before{ content:none !important; }
+  #fullHistoryList tr.cw-row > td:nth-child(1){ grid-area:wo; } #fullHistoryList tr.cw-row > td:nth-child(2){ grid-area:cust; } #fullHistoryList tr.cw-row > td:nth-child(3){ grid-area:what; font-size:.85rem; color:var(--ink-soft); }
+  #fullHistoryList tr.cw-row > td:nth-child(4){ grid-area:inv; justify-self:end; } #fullHistoryList tr.cw-row > td:nth-child(5){ grid-area:total; justify-self:end; text-align:right !important; }
+  #fullHistoryList tr.cw-row .meta{ display:inline; } #fullHistoryList tr.cw-row > td:nth-child(3) .meta::before{ content:" · "; } #fullHistoryList tr.cw-row > td:nth-child(1) .meta::before, #fullHistoryList tr.cw-row > td:nth-child(2) .meta::before{ content:" · "; }
+
+  /* 4. parts: name + stock / part number + price / Edit · More */
+  .inv-row{ grid-template-columns:minmax(0,1fr) auto !important; grid-template-areas:"main nums" "acts acts"; gap:4px 12px !important; padding:10px 12px !important; }
+  .inv-row > .rec-main{ grid-area:main; min-width:0; } .inv-row > .inv-nums{ grid-area:nums; } .inv-row > .inv-actions{ grid-area:acts; }
+  .inv-row .kind-tag.kind-part{ display:none; }
+  .inv-row .rec-main > b{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .inv-row .rec-main .meta{ font-size:.8rem; }
+  .inv-nums{ flex-direction:column !important; align-items:flex-end !important; gap:0 !important; }
+  .inv-nums .n-cost, .inv-nums .n-min{ display:none !important; }
+  .inv-nums span{ flex-direction:row !important; gap:4px; align-items:baseline; }
+  .inv-nums .n-price em{ display:none; }
+  .inv-nums .n-price{ font-weight:700; }
+  .inv-nums .n-onhand em{ text-transform:none; letter-spacing:0; font-weight:600; font-size:.75rem; }
+  .inv-actions{ display:flex; gap:16px; align-items:center; }
+
+  /* 5. admin home: number tiles 2 by 2 */
+  #adminView #adminStats, #adminView .stat-strip#adminStats{ display:grid !important; grid-template-columns:1fr 1fr !important; gap:10px !important; margin-bottom:18px !important; }
+  #adminStats .stat-box{ padding:12px 14px !important; min-height:0 !important; margin:0 !important; }
+  #adminStats .stat-box b{ font-size:1.6rem !important; line-height:1.1; }
+  #adminStats .stat-box span{ font-size:.8rem; }
+
+  /* 6. Messages: a full-width Send; Settings: sections that scroll sideways show it, and less padding around boxes */
+  .ib-compose-row{ flex-direction:column; align-items:stretch !important; gap:8px; }
+  #ibSend{ width:100%; min-height:46px; }
+  .set-nav, .settings-tabs, .set-pills{ -webkit-mask-image:linear-gradient(90deg, #000 85%, transparent); mask-image:linear-gradient(90deg, #000 85%, transparent); }
+  .set-form, html[data-design="2"] .set-form{ padding:16px 14px !important; }
+}

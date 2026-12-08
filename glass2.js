@@ -48,7 +48,7 @@
   // ---- fewer buttons: secondary buttons fold into one "..." menu, and rows of pills become one menu ----
   // The buttons are MOVED, not copied, so every id and click handler they already have keeps working.
   var FOLD = [
-    { panel: 'shop-inventory', re: /^(Scan part|Scan vendor invoice|Received invoices|Change prices)$/ },
+    { panel: 'shop-inventory', re: /^(Scan part|Scan many|Labels|Scan vendor invoice|Received invoices|Change prices)$/ },   // v2.23: + Scan many, Labels
     { panel: 'shop-units', re: /^(QR stickers|Import)$/ },
     { panel: 'shop-time', re: /^Download CSV$/ }
   ];
