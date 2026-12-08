@@ -71,7 +71,7 @@ function renderParts(){
       <input type="search" id="invSearch" placeholder="Search name, part #, brand, cross-reference, vendor" aria-label="Search parts" value="${esc(partsState.q)}">
       <select id="invVendorFilter" aria-label="Filter by vendor"><option value="">All vendors</option>${invState.vendors.filter(v => v.active).map(v => `<option value="${v.id}" ${String(partsState.vendor) === String(v.id) ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
       <select id="invCatFilter" aria-label="Filter by category"><option value="">All categories</option>${cats.map(c => `<option value="${esc(c)}" ${partsState.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-      <button type="button" class="ghost-btn" id="invScanCode">Scan part</button>
+      <button type="button" class="ghost-btn" id="invScanCode">Scan part</button><button type="button" class="ghost-btn" id="invScanMany">Scan many</button><button type="button" class="ghost-btn" id="invLabels">Labels</button>
       <button type="button" class="ghost-btn" id="invScan">Scan vendor invoice</button><button type="button" class="ghost-btn" id="invBills">Received invoices</button>
       <button type="button" class="ghost-btn" id="invPrices">Change prices</button>
       <button type="button" id="invAdd">Add part or service</button>
@@ -140,6 +140,9 @@ function renderParts(){
   const scanBtn = document.getElementById('invScan'); if(scanBtn) scanBtn.onclick = () => startInvoiceScan();
   const billsBtn = document.getElementById('invBills'); if(billsBtn) billsBtn.onclick = () => { if(typeof fcReceivedInvoices === 'function') fcReceivedInvoices(); };   // v2 feature 7
   const codeBtn = document.getElementById('invScanCode'); if(codeBtn){ if(typeof inventoryScan === 'function') codeBtn.onclick = () => inventoryScan(); else codeBtn.remove(); }
+  { const m = document.getElementById('invScanMany'), l = document.getElementById('invLabels');   // v2.22
+    if(m){ if(typeof openScanMany === 'function') m.onclick = () => openScanMany('receive'); else m.remove(); }
+    if(l){ if(typeof openLabels === 'function') l.onclick = () => openLabels([]); else l.remove(); } }
   panel.addEventListener('click', async (e) => {
     const f = e.target.closest('[data-pfilter]'); if(f){ partsState.filter = f.dataset.pfilter; load(false); return; }
     if(e.target.closest('[data-pclear]')){ Object.assign(partsState, { q:'', filter:'all', vendor:'', category:'' }); document.getElementById('invSearch').value = ''; document.getElementById('invVendorFilter').value = ''; document.getElementById('invCatFilter').value = ''; load(false); return; }

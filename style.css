@@ -3937,3 +3937,39 @@ tr.adm-unused td{ color:var(--ink-soft); }
 .adm-seen-note{ margin-top:14px; }
 #admShopBody h3{ margin:16px 0 6px; font-size:1rem; }
 #adminUsageMain .adm-use-ranges .ghost-btn.active, html[data-design="2"] body.in-app #adminUsageMain .adm-use-ranges .ghost-btn.active{ background:var(--accent) !important; color:#fff !important; border-color:var(--accent) !important; }
+
+/* v2.22: Scan button, part card, scan many, labels */
+.hdr-quick.hdr-scan span::before{ content:""; display:inline-block; width:14px; height:11px; margin-right:6px; vertical-align:-1px;
+  background:repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 3px, currentColor 3px 4px, transparent 4px 6px); }
+.scan-head{ display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
+.scan-name{ font-size:1.15rem; }
+.scan-price{ font-size:1.15rem; white-space:nowrap; }
+.scan-levels{ margin:12px 0; border:1px solid var(--line, #e3e7ea); border-radius:10px; overflow:hidden; }
+.scan-levels > div{ display:flex; justify-content:space-between; padding:8px 12px; border-bottom:1px solid var(--line, #e3e7ea); }
+.scan-levels > div:last-child{ border-bottom:0; }
+.scan-levels .scan-total{ background:var(--accent-soft, rgba(13,92,110,.08)); font-weight:700; }
+.scan-actions{ display:flex; flex-wrap:wrap; gap:8px; }
+.scan-actions button{ width:auto; padding:9px 14px; }
+.scan-form{ margin-top:12px; }
+.scan-row{ display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; }
+.scan-row label{ display:flex; flex-direction:column; gap:4px; font-size:.82rem; font-weight:600; color:var(--ink-soft); min-width:110px; flex:1; }
+.scan-row label.scan-wide{ flex:2; min-width:200px; }
+.scan-row input, .scan-row select{ margin:0; }
+.scan-form > button{ margin-top:10px; width:auto; }
+.scan-torch{ width:auto !important; padding:8px 12px; }
+.scan-torch.active{ background:#FFD84D !important; color:#000 !important; }
+.scan-tools{ display:flex; gap:8px; margin:6px 0; }
+.scan-cam-small{ max-height:220px; overflow:hidden; }
+.sm-list{ margin:10px 0; max-height:320px; overflow:auto; }
+.sm-table{ min-width:0; }
+.sm-table td{ vertical-align:middle; }
+.sm-qty{ width:80px; margin:0; }
+.labels-quick{ display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+.labels-quick .ghost-btn{ width:auto; padding:6px 10px; font-size:.85rem; }
+.labels-list{ max-height:360px; overflow:auto; border:1px solid var(--line, #e3e7ea); border-radius:10px; margin-bottom:12px; }
+.labels-row{ display:grid; grid-template-columns:auto minmax(0,1fr) 70px; gap:10px; align-items:center; padding:8px 10px; border-bottom:1px solid var(--line, #e3e7ea); cursor:pointer; }
+.labels-row:last-child{ border-bottom:0; }
+.labels-row input[type=checkbox]{ width:auto; margin:0; }
+.labels-copies{ margin:0; }
+.labels-price{ flex-direction:row !important; align-items:center; gap:8px !important; }
+.labels-price input{ width:auto; margin:0; }
