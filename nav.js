@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.24', date: '2026-12-09', note: 'Admin: Sales calls' };
+const RELAY_VERSION = { n: '2.25', date: '2026-12-09', note: 'Clear message for old browsers' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.25', '9 Dec 2026', ['If a computer\'s browser is too old for Relay (for example Safari on an older Mac), the sign-in page now says so and how to fix it: update Safari or use Google Chrome.']],
   ['2.24', '9 Dec 2026', ['Behind the scenes for the Relay team only. Nothing changes on your screens.']],
   ['2.23', '8 Dec 2026', ['On phones: the invoice window has one slim bar at the bottom (total, the main buttons, ⋯), and nothing hides behind it.',
     'On phones, lists are compact cards: invoices (number, customer, date, amount), completed work orders and parts (name, stock, price). Other lists name each line, for example "AI line: Off".',

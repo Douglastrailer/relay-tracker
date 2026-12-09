@@ -44,9 +44,20 @@ const SUPABASE_URL = 'https://okcogufppsubntrchfuf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_Z8qgdFjVetqSOfmZKhxkpQ_XX2tYHDp';
 let sb = null;
 
+// v2.25: an old browser (e.g. Safari 13 on macOS Catalina, 9 Dec 2026) cannot read the database library at all, and the page
+// used to blame the internet connection. The library needs Safari 14 or newer (?., ?? and ||=). Checked with
+// new Function so this file itself still runs on the old browser and can say so.
+function relayBrowserTooOld(){
+  try { new Function('let a = 0, o = null; a ||= 1; return (o?.x ?? 0) + a;')(); return false; }
+  catch(_){ return true; }
+}
+const RELAY_OLD_BROWSER_MSG = 'Your browser is too old for Relay. Update Safari (Apple menu → System Preferences → Software Update) or use Google Chrome, then open relayfleet.us again.';
+const relayNoDbMsg = () => relayBrowserTooOld() ? RELAY_OLD_BROWSER_MSG : 'Not connected to the database yet — reload and try again.';
+
 (function checkEnv(){
   const box = document.getElementById('fatalError');
   const problems = [];
+  if(typeof window.supabase === 'undefined' && relayBrowserTooOld()){ box.style.display = 'block'; box.textContent = RELAY_OLD_BROWSER_MSG; return; }
   if(typeof window.supabase === 'undefined') problems.push('The Supabase library failed to load — check your internet connection and reload.');
   if(typeof L === 'undefined') problems.push('The map library failed to load — check your internet connection and reload.');
   if(problems.length){ box.style.display = 'block'; box.textContent = problems.join(' '); return; }
@@ -1013,7 +1024,7 @@ document.getElementById('signupSubmit').onclick = async (e)=>{
   authError.textContent = '';
   if(!name || !email || !phone || !pass || (role==='fleet' && !company)){ authError.textContent = 'Fill in all required fields.'; btn.disabled=false; return; }
   if(pass.length < 8){ authError.textContent = 'Password must be at least 8 characters.'; btn.disabled=false; return; }
-  if(!sb){ authError.textContent = 'Not connected to the database yet — reload and try again.'; btn.disabled=false; return; }
+  if(!sb){ authError.textContent = relayNoDbMsg(); btn.disabled=false; return; }
 
   // The sign-up details travel with the account (never the password), so the account can be finished
   // automatically when the person clicks the link in the confirmation email, on any phone or computer.
@@ -1142,7 +1153,7 @@ document.getElementById('loginSubmit').onclick = async (e)=>{
   const email = document.getElementById('loginEmail').value.trim();
   const pass = document.getElementById('loginPass').value;
   authError.textContent = '';
-  if(!sb){ authError.textContent = 'Not connected to the database yet — reload and try again.'; btn.disabled=false; return; }
+  if(!sb){ authError.textContent = relayNoDbMsg(); btn.disabled=false; return; }
 
   const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
   if(isEmailNotConfirmed(error)){ btn.disabled = false; showCheckEmail(email, 'login'); return; }   // v2 feature 9
