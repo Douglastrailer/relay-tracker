@@ -271,3 +271,53 @@ body.has-sidebar.nav-collapsed #adminView .nav-group{ font-size:0; height:1px; p
 /* v2.8: on phones and tablets the admin menu opened UNDER the dark backdrop (#adminView is its own layer because of
    "isolation"), so every tap closed it. While the menu is open the admin screen is not its own layer. */
 @media (max-width:900px){ body.has-sidebar.nav-open #adminView{ isolation:auto; } }
+
+/* Admin → Sales calls (v2.24) */
+#adminSalesBox .section-head{ flex-wrap:wrap; gap:10px; }
+.sales-head-btns{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.sales-next{ display:inline-flex; gap:6px; align-items:center; }
+.sales-next select, .sales-tools select, .sales-tools input{ min-height:40px; font:inherit; border:1px solid var(--line); border-radius:var(--r-md, 10px); padding:0 10px; background:var(--panel); color:var(--ink); }
+.sales-warn{ padding:10px 12px; border-radius:var(--r-md, 10px); background:rgba(217,140,30,.12); border:1px solid rgba(217,140,30,.4); color:var(--ink); font-weight:600; }
+.sales-stats{ margin:12px 0; }
+.sales-views{ display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 12px; border-bottom:1px solid var(--line); }
+.sales-view{ background:none; border:0; border-bottom:3px solid transparent; padding:8px 10px; font:inherit; font-weight:600; color:var(--ink-soft); cursor:pointer; min-height:40px; }
+.sales-view.active{ color:var(--ink); border-bottom-color:var(--accent); }
+.sales-tools{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+.sales-tools input[type=search], .sales-tools input[type=tel], .sales-tools input[type=text]{ flex:1 1 200px; }
+.sales-list{ display:flex; flex-direction:column; gap:8px; }
+.sales-lead{ border:1px solid var(--line); border-radius:var(--r-md, 10px); background:var(--panel); }
+.sales-lead.is-demo{ border-color:var(--accent); box-shadow:inset 3px 0 0 var(--accent); }
+.sales-lead-main{ display:grid; grid-template-columns:1.4fr 1fr auto; gap:6px 14px; align-items:center; padding:10px 12px; }
+.sales-who, .sales-st{ display:flex; flex-direction:column; gap:2px; min-width:0; }
+.sales-who span, .sales-st span{ overflow-wrap:anywhere; }
+.sales-act{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:flex-end; }
+.sales-tag{ display:inline-block; align-self:flex-start; font-size:.8rem; font-weight:700; padding:2px 8px; border-radius:999px; background:rgba(13,92,110,.1); color:var(--ink); }
+.sales-tag.tone-good{ background:rgba(46,160,90,.16); color:#1d7a43; }
+.sales-tag.tone-warn{ background:rgba(217,140,30,.16); color:#94600f; }
+.sales-tag.tone-live{ background:rgba(20,160,180,.18); color:#0d6e7c; }
+.sales-tag.tone-bad{ background:rgba(200,60,60,.14); color:#a33; }
+.sales-tag.tone-muted{ background:rgba(120,120,120,.14); color:var(--ink-soft); }
+.sales-calls{ border-top:1px solid var(--line); padding:8px 12px 12px; display:flex; flex-direction:column; gap:8px; }
+.sales-call{ border:1px solid var(--line); border-radius:var(--r-md, 10px); padding:10px 12px; background:var(--panel); display:flex; flex-direction:column; gap:6px; }
+.sales-call.flash{ box-shadow:0 0 0 3px var(--accent); }
+.sales-call-head{ display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; }
+.sales-call audio{ width:100%; max-width:520px; height:40px; }
+.sales-sum{ margin:0; }
+.sales-tr pre{ white-space:pre-wrap; overflow-wrap:anywhere; max-height:340px; overflow:auto; font:inherit; font-size:.9rem; margin:6px 0 0; padding:8px; border-radius:8px; background:rgba(13,92,110,.05); }
+.sales-dnc-row{ display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; padding:8px 12px; border:1px solid var(--line); border-radius:var(--r-md, 10px); background:var(--panel); }
+.sales-form{ display:flex; flex-direction:column; gap:12px; }
+.sales-form label{ display:flex; flex-direction:column; gap:4px; font-weight:600; }
+.sales-form label.sales-check{ flex-direction:row; align-items:center; gap:8px; }
+.sales-form textarea, .sales-form input[type=text], .sales-form input[type=time], .sales-form input[type=number]{ font:inherit; min-height:40px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; }
+.sales-two{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.demo-src{ font-size:.85rem; font-weight:700; color:var(--accent); }
+@media (max-width:760px){
+  .sales-lead-main{ grid-template-columns:1fr; }
+  .sales-act{ justify-content:flex-start; }
+  .sales-stats{ grid-template-columns:repeat(2, 1fr); }
+}
+html[data-theme="dark"] .sales-tag.tone-good, body.dark .sales-tag.tone-good{ color:#6fd69a; }
+html[data-theme="dark"] .sales-tag.tone-warn, body.dark .sales-tag.tone-warn{ color:#f0b860; }
+html[data-theme="dark"] .sales-tag.tone-live, body.dark .sales-tag.tone-live{ color:#6ad3e0; }
+html[data-theme="dark"] .sales-tag.tone-bad, body.dark .sales-tag.tone-bad{ color:#f08a8a; }
+html[data-theme="dark"] .sales-tr pre, body.dark .sales-tr pre{ background:rgba(255,255,255,.05); }
