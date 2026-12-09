@@ -41,12 +41,17 @@ async function openUnitHistory(unitId){
   if(!u){ body.innerHTML = '<p class="form-error" style="padding:24px;">This unit could not be loaded.</p>'; return; }
   const jobs = jobsRes.data || [];
   const jobIds = jobs.map(j => j.id);
-  const [custRes, invRes, photoRes] = await Promise.all([
+  const [custRes, invRes, photoRes, multiRes] = await Promise.all([
     u.customer_id ? sb.from('customers').select('company_name').eq('id', u.customer_id).maybeSingle() : Promise.resolve({ data:null }),
     jobIds.length ? sb.from('invoices').select('doc_number, id, job_id, kind, status, total, created_at, due_date, invoice_items(description, quantity, unit_price, item_type, customer_decision)').in('job_id', jobIds).neq('status', 'draft').order('created_at', { ascending:false }) : Promise.resolve({ data:[] }),
     jobIds.length ? sb.from('job_attachments').select('id, job_id, file_path, file_name, file_type, created_at').in('job_id', jobIds).order('created_at', { ascending:false }).limit(40) : Promise.resolve({ data:[] })
+    ,// v2.26 (0095): this unit on an invoice for many trailers (its own lines and spot only)
+    sb.from('invoice_units').select('id, spot, invoices(id, doc_number, kind, status, total, created_at, due_date), invoice_items(description, quantity, unit_price, item_type, customer_decision)').eq('unit_id', unitId).limit(200).then(r => r, () => ({ data: [] }))
   ]);
-  unitHistCurrent = { u, sum: sumRes.data || {}, jobs, insps: inspRes.data || [], docs: invRes.data || [], photos: (photoRes.data || []).filter(p => /^image\//.test(p.file_type || '') || /\.(jpe?g|png|webp|gif)$/i.test(p.file_name || '')), customer: custRes.data ? custRes.data.company_name : '' };
+  const multiDocs = ((multiRes && !multiRes.error && multiRes.data) || []).filter(r => r.invoices && r.invoices.status !== 'draft')
+    .map(r => ({ ...r.invoices, job_id: null, invoice_items: r.invoice_items || [], trailer_spot: r.spot, multi: true,
+      total: (r.invoice_items || []).filter(i => i.customer_decision !== 'declined').reduce((s, i) => s + Number(i.quantity) * Number(i.unit_price), 0) }));
+  unitHistCurrent = { u, sum: sumRes.data || {}, jobs, insps: inspRes.data || [], docs: (invRes.data || []).concat(multiDocs.filter(m => !(invRes.data || []).some(d => d.id === m.id))), photos: (photoRes.data || []).filter(p => /^image\//.test(p.file_type || '') || /\.(jpe?g|png|webp|gif)$/i.test(p.file_name || '')), customer: custRes.data ? custRes.data.company_name : '' };
   renderUnitHistory();
 }
 
@@ -126,7 +131,7 @@ function renderUnitHistory(){
     </section>
 
     <section class="ro-sec"><h4>Invoices &amp; estimates (${docs.length})</h4>
-      ${docs.length ? docs.map(d => `<div class="ro-inv"><span>${d.kind === 'estimate' ? 'Estimate' : 'Invoice'} ${esc(docNo(d))}</span><span class="meta">${fmtDate(d.created_at)}</span>
+      ${docs.length ? docs.map(d => `<div class="ro-inv"><span>${d.kind === 'estimate' ? 'Estimate' : 'Invoice'} ${esc(docNo(d))}</span><span class="meta">${fmtDate(d.created_at)}${d.multi ? ' · ' + esc(relayFmt('with other trailers')) + (d.trailer_spot ? ' · ' + esc(relayFmt('Spot {s}', { s: d.trailer_spot })) : '') : ''}</span>
         <span class="rec-tag">${esc(String(d.status).replace(/_/g, ' '))}</span><b>${unitMoney(d.total)}</b><button type="button" class="text-btn" data-pdf="${d.id}">PDF</button></div>`).join('') : '<p class="meta">None yet.</p>'}
     </section>
 

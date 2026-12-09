@@ -127,6 +127,7 @@ async function openEstimateEditor(docId, suggestRecs){
                  laborMinutes: timeRes.data ? Number(timeRes.data.labor_minutes) || 0 : 0,
                  jobParts: (partsRes.data || []).map(p => ({ ...p, net: Number(p.qty) - Number(p.returned_qty) })).filter(p => p.net > 0) };
   if(suggestRecs && estCurrent.recs.length && !estCurrent.lines.length) addRecommendedLines();
+  if(doc.multi_unit && typeof mtLoad === 'function') await mtLoad(estCurrent);   // v2.26: the trailers on a many-trailer invoice (0095)
   renderEstimateEditor();
 }
 
@@ -169,7 +170,7 @@ function estUi(){
 }
 function estSecOpen(key, dflt){ const u = estUi(); return key in u.open ? u.open[key] : dflt; }
 function estDetailsSummary(d){
-  return [d.customer_name ? d.customer_name : relayFmt('No customer yet'), d.unit_number ? relayFmt('Unit {u}', { u: d.unit_number }) : '',
+  return [d.customer_name ? d.customer_name : relayFmt('No customer yet'), d.unit_number ? (d.multi_unit ? d.unit_number : relayFmt('Unit {u}', { u: d.unit_number })) : '',
     d.po_number ? relayFmt('PO {p}', { p: d.po_number }) : '', d.kind === 'invoice' ? (TERMS[d.payment_terms || 'due_on_receipt'] || '') : '', d.customer_email || ''].filter(Boolean).join(' · ');
 }
 // the one-line summary of each office box, worked out from what the box shows; a box with nothing in it is not shown
@@ -236,6 +237,20 @@ function renderEstimateEditor(opts){
   const scroll = sameDoc ? [overlay ? overlay.scrollTop : 0, card ? card.scrollTop : 0] : null;
   const kept = {};
   if(opts.keep && sameDoc) EST_ASYNC_BOXES.forEach(id => { const el = document.getElementById(id); if(el) kept[id] = el; });
+  // v2.26: the lines and the add buttons; on a many-trailer invoice (0095) they are drawn per trailer (multi.js)
+  const estLinesHtml = `<div class="est-lines">
+      <div class="est-line est-line-head"><span>Type</span><span>Description</span><span>Qty / hrs</span><span>Price</span><span>Tax</span><span>Amount</span><span></span></div>
+      ${lines.map((l, i) => lineRowHtml(l, i, editable)).join('') || '<p class="meta">No lines yet.</p>'}
+    </div>`;
+  const estAddHtml = editable ? `<div class="est-add">
+      <button type="button" class="ghost-btn" data-add="labor">+ Labor</button><button type="button" class="ghost-btn" data-add="part">+ Part</button>
+      <button type="button" class="ghost-btn" data-add="fee">+ Fee</button><button type="button" class="ghost-btn" data-add="mileage">+ Mileage</button>
+      ${estCurrent.priceList.length ? `<div class="est-pl"><select id="estPriceList" aria-label="Add from price list"><option value="">+ Part or service…</option>${estPriceListSorted().map(p => `<option value="${p.id}" data-search="${esc([p.part_number, p.brand, p.description, estKind(p) === 'service' ? 'service labor' : 'part'].filter(Boolean).join(' '))}" data-sub="${esc([estKind(p) === 'service' ? 'Service' : 'Part', p.part_number ? '#' + p.part_number : '', p.brand].filter(Boolean).join(' · '))}">${esc(p.name)}${p.part_number ? ' (' + esc(p.part_number) + ')' : ''} — ${money2(p.unit_price)}</option>`).join('')}</select></div>` : ''}
+      ${typeof sjAddButtonHtml === 'function' ? sjAddButtonHtml() : ''}
+      ${unusedRecs.length ? `<button type="button" class="ghost-btn" id="estAddRecs">+ Recommended repairs (${unusedRecs.length})</button>` : ''}
+      ${estCurrent.jobParts && estCurrent.jobParts.length ? `<button type="button" class="ghost-btn" id="estAddParts">+ Parts used on this job (${estCurrent.jobParts.length})</button>` : ''}
+      ${estCurrent.laborMinutes ? `<button type="button" class="ghost-btn" id="estAddTime">+ Labor from tracked time (${(Math.round(estCurrent.laborMinutes / 15) / 4).toFixed(2)} h)</button>` : ''}
+    </div>` : '';
   body.innerHTML = `
     <div class="ro-head"><div>
       <div class="ro-head-num">${isEst ? 'ESTIMATE' : 'INVOICE'} ${esc(docNo(doc))}${job && job.ro_number ? ' · ' + esc(job.ro_number) : ''}</div>
@@ -248,7 +263,7 @@ function renderEstimateEditor(opts){
     <div class="rec-grid est-head-grid">
       <div class="field rec-span"><label for="estCust">Customer</label><input id="estCust" maxlength="200" value="${esc(doc.customer_name || '')}" ${editable ? '' : 'disabled'}></div>
       <div class="field rec-span"><label for="estAddr">Billing address</label><input id="estAddr" maxlength="500" value="${esc(doc.customer_address || '')}" ${editable ? '' : 'disabled'}></div>
-      <div class="field"><label for="estUnit">Unit</label><input id="estUnit" maxlength="60" value="${esc(doc.unit_number || '')}" ${editable ? '' : 'disabled'}></div>
+      <div class="field"><label for="estUnit">Unit</label><input id="estUnit" maxlength="60" value="${esc(doc.unit_number || '')}" ${editable && !estCurrent.units ? '' : 'disabled'}${estCurrent.units ? ' title="Set by the trailer list"' : ''}></div>
       <div class="field"><label for="estDate">${isEst ? 'Estimate date' : 'Invoice date'}</label><input id="estDate" type="date" value="${esc(doc.invoice_date || '')}" ${editable ? '' : 'disabled'}>
         <span class="meta est-date-note" id="estDateNote">${estDateNote(doc)}</span></div>
       <div class="field"><label>PO number</label><input id="estPo" maxlength="60" value="${esc(doc.po_number || '')}" ${editable ? '' : 'disabled'}></div>
@@ -256,23 +271,11 @@ function renderEstimateEditor(opts){
       <div class="field rec-span"><label>Customer email</label><input id="estEmail" type="email" maxlength="200" value="${esc(doc.customer_email || '')}"></div>
     </div></details>
     <section class="est-sec" data-sec="work">
-      <div class="est-sec-h"><span class="est-sec-n">2</span><b>${esc(relayFmt('Work & parts'))}</b><small class="est-sum">${esc(relayFmt(lines.length === 1 ? '{n} line' : '{n} lines', { n: lines.length }))}</small></div>
+      <div class="est-sec-h"><span class="est-sec-n">2</span><b>${esc(relayFmt('Work & parts'))}</b><small class="est-sum">${esc(estCurrent.units ? relayFmt(estCurrent.units.length === 1 ? '{n} trailer' : '{n} trailers', { n: estCurrent.units.length }) + ' · ' : '')}${esc(relayFmt(lines.length === 1 ? '{n} line' : '{n} lines', { n: lines.length }))}</small>${editable && !estCurrent.units && doc.kind === 'invoice' && typeof mtSwitchBtnHtml === 'function' ? mtSwitchBtnHtml() : ''}</div>
       <div class="est-sec-b">
     ${job && job.warranty_claim_status === 'warranty' ? '<div class="auth-banner ok">This repair was accepted as a <b>warranty claim</b>. Price it accordingly (often $0 to the customer).</div>'
       : job && job.warranty_claim_status === 'pending_review' ? '<div class="auth-banner wait"><b>Potential warranty repair.</b> Decide on the work order before billing.</div>' : ''}
-    <div class="est-lines">
-      <div class="est-line est-line-head"><span>Type</span><span>Description</span><span>Qty / hrs</span><span>Price</span><span>Tax</span><span>Amount</span><span></span></div>
-      ${lines.map((l, i) => lineRowHtml(l, i, editable)).join('') || '<p class="meta">No lines yet.</p>'}
-    </div>
-    ${editable ? `<div class="est-add">
-      <button type="button" class="ghost-btn" data-add="labor">+ Labor</button><button type="button" class="ghost-btn" data-add="part">+ Part</button>
-      <button type="button" class="ghost-btn" data-add="fee">+ Fee</button><button type="button" class="ghost-btn" data-add="mileage">+ Mileage</button>
-      ${estCurrent.priceList.length ? `<div class="est-pl"><select id="estPriceList" aria-label="Add from price list"><option value="">+ Part or service…</option>${estPriceListSorted().map(p => `<option value="${p.id}" data-search="${esc([p.part_number, p.brand, p.description, estKind(p) === 'service' ? 'service labor' : 'part'].filter(Boolean).join(' '))}" data-sub="${esc([estKind(p) === 'service' ? 'Service' : 'Part', p.part_number ? '#' + p.part_number : '', p.brand].filter(Boolean).join(' · '))}">${esc(p.name)}${p.part_number ? ' (' + esc(p.part_number) + ')' : ''} — ${money2(p.unit_price)}</option>`).join('')}</select></div>` : ''}
-      ${typeof sjAddButtonHtml === 'function' ? sjAddButtonHtml() : ''}
-      ${unusedRecs.length ? `<button type="button" class="ghost-btn" id="estAddRecs">+ Recommended repairs (${unusedRecs.length})</button>` : ''}
-      ${estCurrent.jobParts && estCurrent.jobParts.length ? `<button type="button" class="ghost-btn" id="estAddParts">+ Parts used on this job (${estCurrent.jobParts.length})</button>` : ''}
-      ${estCurrent.laborMinutes ? `<button type="button" class="ghost-btn" id="estAddTime">+ Labor from tracked time (${(Math.round(estCurrent.laborMinutes / 15) / 4).toFixed(2)} h)</button>` : ''}
-    </div>` : ''}
+    ${estCurrent.units && typeof mtWorkHtml === 'function' ? mtWorkHtml(editable, estAddHtml) : estLinesHtml + estAddHtml}
       </div></section>
     <section class="est-sec" data-sec="totals">
       <div class="est-sec-h"><span class="est-sec-n">3</span><b>${esc(relayFmt('Totals & notes'))}</b></div>
@@ -514,6 +517,7 @@ function collectEditor(){
     const no = document.getElementById('estNotes'); if(no) d.notes = no.value.trim() || null;
   }
   const em = document.getElementById('estEmail'); if(em) d.customer_email = em.value.trim() || null;
+  if(estCurrent.units && typeof mtCollect === 'function') mtCollect();   // v2.26: trailers, facility, PDF choice
 }
 
 function wireEditor(editable){
@@ -674,6 +678,7 @@ function wireEditor(editable){
   });
   on('estPdf', () => { if(typeof viewInvoicePdf === 'function') viewInvoicePdf(estCurrent.doc.id); });
   if(estCurrent.doc.kind === 'invoice' && estCurrent.doc.status === 'paid') loadReceiptStatus(estCurrent.doc);
+  if(typeof mtWire === 'function') mtWire(editable);   // v2.26: many trailers (and the switch to it)
 }
 
 // Tells the shop what happened to the automatic paid receipt for this invoice (it is queued when the invoice becomes paid).
@@ -713,12 +718,15 @@ async function saveEstimate(){
   const btn = document.getElementById('estSave'); if(btn) btn.disabled = true;
   const up = docEditable(d)
     ? { po_number: d.po_number, payment_terms: d.payment_terms, tax_rate: d.tax_rate, discount_amount: d.discount_amount, notes: d.notes, customer_email: d.customer_email,
-        customer_name: d.customer_name, customer_address: d.customer_address, unit_number: d.unit_number, invoice_date: d.invoice_date }
+        customer_name: d.customer_name, customer_address: d.customer_address, unit_number: d.unit_number, invoice_date: d.invoice_date,
+        ...(cur.units ? { facility: d.facility || null, trailer_pdf: d.trailer_pdf === 'summary' ? 'summary' : 'full', attach_csv: !!d.attach_csv } : {}) }
     : { customer_email: d.customer_email };
   const { error: e1 } = await sb.from('invoices').update(up).eq('id', d.id);
-  let e2 = null;
-  if(!e1 && docEditable(d)){
-    ({ error: e2 } = await sb.rpc('replace_invoice_items', { p_invoice: d.id, p_items: cur.lines.map(l => ({
+  let e2 = null, uids = null;
+  // v2.26: the trailers first (0095), so each line can say which trailer it is for
+  if(!e1 && docEditable(d) && cur.units && typeof mtSaveUnits === 'function'){ const r = await mtSaveUnits(cur); if(r.error) e2 = r.error; else uids = r.ids; }
+  if(!e1 && !e2 && docEditable(d)){
+    ({ error: e2 } = await sb.rpc('replace_invoice_items', { p_invoice: d.id, p_items: cur.lines.map(l => ({ ...(uids && l._uk && uids[l._uk] ? { invoice_unit_id: uids[l._uk] } : {}),
       description: l.description, quantity: l.quantity, unit_price: l.unit_price, item_type: l.item_type, taxable: !!l.taxable, recommended_repair_id: l.recommended_repair_id || null,
       ...(l.card_fee_pct != null ? { card_fee_pct: l.card_fee_pct, ...(l.fee_id ? { fee_id: l.fee_id } : {}) } : {}), ...(l.item_id ? { item_id: l.item_id } : {}) })) }));
   }

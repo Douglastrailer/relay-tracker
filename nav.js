@@ -7,9 +7,12 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.25', date: '2026-12-09', note: 'Clear message for old browsers' };
+const RELAY_VERSION = { n: '2.26', date: '2026-12-09', note: 'One invoice for many trailers' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.26', '9 Dec 2026', ['One invoice for many trailers: in an invoice, press "Many trailers". Each trailer has its own section with unit, VIN, year/make/model, spot, date and its own lines and total.',
+    'Add trailers by typing the unit number or VIN, scanning the VIN, or pasting a list from a spreadsheet. "Add a line to many trailers" puts the same job on all of them at once.',
+    'The PDF lists every trailer on page 1, then each trailer\'s work. Choose "Summary only" for the list alone, and tick "Email a spreadsheet" to send every line as a spreadsheet too.']],
   ['2.25', '9 Dec 2026', ['If a computer\'s browser is too old for Relay (for example Safari on an older Mac), the sign-in page now says so and how to fix it: update Safari or use Google Chrome.']],
   ['2.24', '9 Dec 2026', ['Behind the scenes for the Relay team only. Nothing changes on your screens.']],
   ['2.23', '8 Dec 2026', ['On phones: the invoice window has one slim bar at the bottom (total, the main buttons, ⋯), and nothing hides behind it.',

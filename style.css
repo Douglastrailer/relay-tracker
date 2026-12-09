@@ -4051,3 +4051,57 @@ tr.adm-unused td{ color:var(--ink-soft); }
   .set-nav, .settings-tabs, .set-pills{ -webkit-mask-image:linear-gradient(90deg, #000 85%, transparent); mask-image:linear-gradient(90deg, #000 85%, transparent); }
   .set-form, html[data-design="2"] .set-form{ padding:16px 14px !important; }
 }
+
+/* v2.26: one invoice for many trailers (multi.js, migration 0095) */
+.mt-switch{ margin-left:auto; }
+.mt-wrap{ display:flex; flex-direction:column; gap:10px; }
+.mt-bar{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:flex-end; }
+.mt-fl{ display:flex; flex-direction:column; gap:3px; font-size:.78rem; font-weight:600; color:var(--ink-soft, #4A5D62); min-width:0; }
+.mt-fl input, .mt-fl select, .mt-add input, .mt-tools input{ font:inherit; font-size:16px; min-height:44px; box-sizing:border-box; padding:0 10px; border:1px solid var(--line); border-radius:10px; background:var(--panel, #fff); color:var(--ink); }
+.mt-bar .mt-fl input{ width:220px; max-width:100%; }
+.mt-check{ display:flex; align-items:center; gap:8px; min-height:44px; font-size:.9rem; }
+.mt-add, .mt-tools{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.mt-add input{ flex:1 1 220px; border:2px solid var(--accent); }
+.mt-add button, .mt-tools button{ min-height:44px; }
+.mt-add #mtAddGo{ padding:0 20px; min-width:72px; }
+.mt-tools input{ flex:1 1 200px; }
+.mt-emptybtn.active{ background:#FFF1D6; border-color:#D9A441; color:#8A5A00; }
+.mt-count{ margin-left:auto; }
+.mt-list{ display:flex; flex-direction:column; gap:6px; }
+.mt-unit{ border:1px solid var(--line); border-radius:12px; background:var(--panel, #fff); overflow:hidden; }
+.mt-unit.is-empty .mt-head{ background:#FFF7E6; }
+.mt-unit.open{ border-color:var(--accent); box-shadow:inset 3px 0 0 var(--accent); }
+.mt-head{ all:unset; box-sizing:border-box; width:100%; display:flex; align-items:center; gap:8px 12px; min-height:48px; padding:6px 12px; cursor:pointer; }
+.mt-head:focus-visible{ outline:3px solid var(--accent); outline-offset:-3px; }
+.mt-num{ font-size:1rem; min-width:3.5em; }
+.mt-spot{ font-size:.75rem; font-weight:700; color:var(--accent); background:rgba(13,92,110,.1); padding:2px 8px; border-radius:999px; white-space:nowrap; }
+.mt-sub{ flex:1; min-width:0; font-size:.82rem; color:var(--ink-soft, #5D7277); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mt-n{ font-size:.78rem; color:var(--ink-soft, #5D7277); white-space:nowrap; }
+.mt-amt{ white-space:nowrap; }
+.mt-body{ border-top:1px solid var(--line); padding:10px 12px 12px; display:flex; flex-direction:column; gap:10px; }
+.mt-fields{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px 10px; align-items:end; }
+.mt-fields .mt-wide{ grid-column:span 2; }
+.mt-fields .mt-vingo{ min-height:44px; }
+.mt-foot{ display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; }
+.mt-next{ min-height:48px; }
+.mt-loose{ border:1px dashed var(--line); border-radius:12px; padding:8px 12px; }
+.mt-none{ padding:8px 2px; }
+.mt-pick{ display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:4px 10px; max-height:260px; overflow:auto; padding:6px 0; }
+.mt-pick label{ display:flex; align-items:center; gap:6px; min-height:36px; }
+.mt-pick-tools{ display:flex; gap:12px; }
+.mt-lbl{ font-weight:600; }
+html[data-theme="dark"] .mt-unit.is-empty .mt-head, body.dark .mt-unit.is-empty .mt-head{ background:rgba(217,164,65,.12); }
+html[data-theme="dark"] .mt-emptybtn.active, body.dark .mt-emptybtn.active{ background:rgba(217,164,65,.2); color:#f0c870; }
+@media (max-width:760px){
+  .mt-bar .mt-fl, .mt-bar .mt-fl input, .mt-bar .mt-fl select{ width:100%; }
+  .mt-add #mtAddGo{ flex:0 0 auto; }
+  .mt-add .ghost-btn{ flex:1 1 40%; }
+  .mt-head{ gap:4px 8px; padding:4px 10px; }
+  .mt-n{ display:none; }
+  .mt-fields{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .mt-fields .mt-wide{ grid-column:1 / -1; }
+  .mt-body{ padding:8px 10px 10px; }
+  .mt-foot{ position:sticky; bottom:0; background:var(--panel, #fff); padding:8px 0; border-top:1px solid var(--line); }
+  .mt-next{ flex:1; }
+  .mt-count{ margin-left:0; width:100%; }
+}
