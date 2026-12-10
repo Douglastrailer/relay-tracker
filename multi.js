@@ -1,18 +1,19 @@
 // ============================================================
 // RelayFleet v2.26 — one invoice for many trailers (migration 0095). Plan: docs/MULTI-TRAILER-INVOICE-PLAN.md.
-// A shop working a big fleet's yard bills 30–40 trailers on ONE invoice: each trailer (unit, VIN, year/make/model, spot,
-// date, mechanic) gets its own section with its own lines and subtotal. Made in the invoice window itself (est.js calls in
-// here): add trailers by unit number or VIN, scan the VIN, or paste a list; add the same line to many trailers; find a
-// trailer by unit or spot; download a spreadsheet of every line. One trailer is open at a time; the others are one line.
+// v2.27 (Douglas, 10 Dec 2026, phone screenshots: "disgustingly bad, too complicated and me myself do not understand it"):
+// redone as a plain list. Each trailer is ONE row (unit, spot, its work, amount). "+ Add trailer" opens one small box:
+// unit (or scan the VIN), spot, and the work picked from the price list. Tapping a row opens the same box to change it.
+// VIN, year, make and model are filled in quietly and go on the PDF; they are not boxes to fill. Facility, Summary only and
+// the spreadsheet are folded under "More options". "Done" saves the invoice straight away.
 // ============================================================
-const MT = { doc: null, open: null, q: '', empty: false };
+const MT = { doc: null, q: '' };
 const mtKey = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const mtVin = v => (typeof cleanVin === 'function' ? cleanVin(v) : String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''));
 const mtIsVin = v => /^[A-HJ-NPR-Z0-9]{17}$/.test(mtVin(v)) && /[A-Z]/.test(mtVin(v)) && /\d/.test(mtVin(v));
 const mtSum = (cur, key) => cur.lines.filter(l => l._uk === key && l.customer_decision !== 'declined').reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.unit_price) || 0), 0);
 const mtLinesOf = (cur, key) => cur.lines.map((l, i) => ({ l, i })).filter(x => x.l._uk === key);
 const mtName = u => [u.year, u.make, u.model].filter(Boolean).join(' ');
-const mtFmtDate = d => { if(!d) return ''; const x = new Date(d + 'T12:00:00'); return isNaN(x) ? d : x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+const mtTitle = s => String(s || '').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
 
 // ---------- load (est.js openEstimateEditor) ----------
 async function mtLoad(cur){
@@ -22,92 +23,50 @@ async function mtLoad(cur){
   cur.units = (u.data || []).map(r => ({ ...r, key: 'u' + r.id }));
   cur.customerId = j && j.data ? j.data.customer_id : null;
   cur.lines.forEach(l => { if(l.invoice_unit_id) l._uk = 'u' + l.invoice_unit_id; });
-  if(MT.doc !== cur.doc.id){ MT.doc = cur.doc.id; MT.q = ''; MT.empty = false; MT.open = cur.units.length ? cur.units[0].key : null; }
-  else if(MT.open && !cur.units.some(x => x.key === MT.open)) MT.open = cur.units.length ? cur.units[0].key : null;
+  if(MT.doc !== cur.doc.id){ MT.doc = cur.doc.id; MT.q = ''; }
 }
 
-// ---------- draw (est.js renderEstimateEditor, section 2) ----------
+// ---------- the list (est.js renderEstimateEditor, section 2) ----------
 function mtSwitchBtnHtml(){
-  return `<button type="button" class="ghost-btn mt-switch" id="mtSwitch" title="${esc(relayFmt('One invoice for many trailers, each with its unit, VIN and spot'))}">${esc(relayFmt('Many trailers'))}</button>`;
+  return `<button type="button" class="ghost-btn mt-switch" id="mtSwitch">${esc(relayFmt('Many trailers'))}</button>`;
 }
-function mtFieldHtml(u, f, label, opts){
-  opts = opts || {};
-  return `<label class="mt-fl${opts.wide ? ' mt-wide' : ''}"><span>${esc(relayFmt(label))}</span><input class="mt-f${opts.mono ? ' mono' : ''}" data-f="${f}" ${opts.type ? `type="${opts.type}"` : ''} ${opts.max ? `maxlength="${opts.max}"` : ''}
-    ${opts.mode ? `inputmode="${opts.mode}"` : ''} value="${esc(u[f] == null ? '' : u[f])}" autocomplete="off"></label>`;
-}
-function mtWorkHtml(editable, addHtml){
+function mtWorkHtml(editable){
   const cur = estCurrent, d = cur.doc, units = cur.units;
-  // lines added with the normal buttons go to the open trailer (or the first); fees stay with the whole invoice
-  cur.lines.forEach(l => { if(!l._uk && l.card_fee_pct == null && units.length) l._uk = MT.open || units[0].key; });
+  // a line without a trailer (e.g. added before the switch) goes to the first trailer; fees stay with the whole invoice
+  cur.lines.forEach(l => { if(!l._uk && l.card_fee_pct == null && units.length) l._uk = units[0].key; });
   const q = MT.q.trim().toLowerCase();
-  const empties = units.filter(u => !cur.lines.some(l => l._uk === u.key)).length;
-  const shown = units.filter(u => (!q || [u.unit_number, u.spot, u.vin, u.make].some(v => String(v || '').toLowerCase().includes(q)))
-    && (!MT.empty || !cur.lines.some(l => l._uk === u.key)));
-  const head = editable ? `<div class="mt-bar">
-      <label class="mt-fl"><span>${esc(relayFmt('Facility'))}</span><input id="mtFacility" maxlength="120" value="${esc(d.facility || '')}" placeholder="${esc(relayFmt('e.g. ORL2 · Orlando yard'))}"></label>
-      <label class="mt-fl"><span>${esc(relayFmt('PDF'))}</span><select id="mtPdf"><option value="full" ${d.trailer_pdf !== 'summary' ? 'selected' : ''}>${esc(relayFmt('Full: every trailer\'s lines'))}</option><option value="summary" ${d.trailer_pdf === 'summary' ? 'selected' : ''}>${esc(relayFmt('Summary only: the trailer list'))}</option></select></label>
-      <label class="mt-check"><input type="checkbox" id="mtCsv" ${d.attach_csv ? 'checked' : ''}> ${esc(relayFmt('Email a spreadsheet of every line with it'))}</label>
-    </div>
-    <div class="mt-add">
-      <input id="mtAdd" maxlength="60" autocomplete="off" autocapitalize="characters" placeholder="${esc(relayFmt('Add a trailer: unit or VIN'))}" aria-label="${esc(relayFmt('Add a trailer: unit number or VIN'))}">
-      <button type="button" class="btn-primary" id="mtAddGo">${esc(relayFmt('Add'))}</button>
-      <button type="button" class="ghost-btn" id="mtScan">${esc(relayFmt('Scan VIN'))}</button>
-      <button type="button" class="ghost-btn" id="mtPaste">${esc(relayFmt('Paste a list'))}</button>
-      ${units.length ? `<button type="button" class="ghost-btn" id="mtMany">${esc(relayFmt('Add a line to many trailers'))}</button>` : ''}
-    </div>` : (d.facility ? `<p class="meta">${esc(relayFmt('Facility'))}: <b>${esc(d.facility)}</b></p>` : '');
-  const tools = units.length ? `<div class="mt-tools">
-      <input type="search" id="mtFind" value="${esc(MT.q)}" placeholder="${esc(relayFmt('Find a trailer: unit or spot'))}" aria-label="${esc(relayFmt('Find a trailer: unit or spot'))}">
-      ${empties ? `<button type="button" class="ghost-btn mt-emptybtn${MT.empty ? ' active' : ''}" id="mtEmpty" aria-pressed="${MT.empty}">${esc(relayFmt(empties === 1 ? '{n} with no lines' : '{n} with no lines', { n: empties }))}</button>` : ''}
-      <button type="button" class="ghost-btn" id="mtCsvDl">${esc(relayFmt('Spreadsheet'))}</button>
-      <span class="meta mt-count">${esc(relayFmt(units.length === 1 ? '{n} trailer' : '{n} trailers', { n: units.length }))}</span>
-    </div>` : '';
-  const list = shown.map(u => {
-    const open = MT.open === u.key, rows = mtLinesOf(cur, u.key), sum = mtSum(cur, u.key), idx = units.indexOf(u);
-    const sumLine = [u.vin ? '…' + u.vin.slice(-6) : '', mtName(u), mtFmtDate(u.work_date), u.mechanic].filter(Boolean).join(' · ');
-    return `<section class="mt-unit${open ? ' open' : ''}${rows.length ? '' : ' is-empty'}" data-uk="${esc(u.key)}">
-      <button type="button" class="mt-head" data-mthead="${esc(u.key)}" aria-expanded="${open}">
-        <b class="mt-num">${esc(u.unit_number || relayFmt('New trailer'))}</b>${u.spot ? `<span class="mt-spot">${esc(u.spot)}</span>` : ''}
-        <span class="mt-sub">${esc(sumLine)}${rows.length ? '' : (sumLine ? ' · ' : '') + esc(relayFmt('no lines yet'))}</span>
-        <span class="mt-n">${esc(relayFmt(rows.length === 1 ? '{n} line' : '{n} lines', { n: rows.length }))}</span><b class="mt-amt">${money2(sum)}</b>
-      </button>
-      ${open ? `<div class="mt-body">
-        ${editable ? `<div class="mt-fields">
-          ${mtFieldHtml(u, 'unit_number', 'Unit', { max: 60 })}${mtFieldHtml(u, 'spot', 'Spot', { max: 40 })}
-          ${mtFieldHtml(u, 'work_date', 'Date', { type: 'date' })}${mtFieldHtml(u, 'mechanic', 'Mechanic', { max: 80 })}
-          ${mtFieldHtml(u, 'vin', 'VIN', { max: 17, mono: true, wide: true })}<button type="button" class="ghost-btn mt-vingo" data-mtvin="${esc(u.key)}">${esc(relayFmt('Look up VIN'))}</button>
-          ${mtFieldHtml(u, 'year', 'Year', { max: 4, mode: 'numeric' })}${mtFieldHtml(u, 'make', 'Make', { max: 60 })}${mtFieldHtml(u, 'model', 'Model', { max: 60 })}
-        </div>` : `<p class="meta">${esc([u.vin ? 'VIN ' + u.vin : '', mtName(u), u.spot ? relayFmt('Spot {s}', { s: u.spot }) : '', mtFmtDate(u.work_date), u.mechanic].filter(Boolean).join(' · '))}</p>`}
-        <div class="est-lines">${rows.length ? `<div class="est-line est-line-head"><span>Type</span><span>Description</span><span>Qty / hrs</span><span>Price</span><span>Tax</span><span>Amount</span><span></span></div>` : ''}
-          ${rows.map(x => lineRowHtml(x.l, x.i, editable)).join('') || `<p class="meta">${esc(relayFmt('No lines for this trailer yet.'))}</p>`}</div>
-        ${addHtml}
-        ${editable ? `<div class="mt-foot"><button type="button" class="text-btn danger" data-mtdel="${esc(u.key)}">${esc(relayFmt('Remove this trailer'))}</button>
-          ${idx < units.length - 1 ? `<button type="button" class="btn-primary mt-next" data-mtnext="${esc(units[idx + 1].key)}">${esc(relayFmt('Next trailer: {u}', { u: units[idx + 1].unit_number || '' }))} ›</button>` : ''}</div>` : ''}
-      </div>` : ''}
-    </section>`;
+  const shown = units.filter(u => !q || [u.unit_number, u.spot, u.vin].some(v => String(v || '').toLowerCase().includes(q)));
+  const rows = shown.map(u => {
+    const ls = mtLinesOf(cur, u.key).map(x => x.l), sum = mtSum(cur, u.key);
+    const work = ls.length ? String(ls[0].description || '') + (ls.length > 1 ? ' ' + relayFmt('+{n} more', { n: ls.length - 1 }) : '') : relayFmt(editable ? 'Tap to add work' : 'No work');
+    return `<button type="button" class="mt-row${ls.length ? '' : ' is-empty'}" data-mtopen="${esc(u.key)}">
+      <b class="mt-num">${esc(u.unit_number)}</b>${u.spot ? `<span class="mt-spot">${esc(u.spot)}</span>` : ''}
+      <span class="mt-work">${esc(work)}</span><b class="mt-amt">${money2(sum)}</b></button>`;
   }).join('');
-  const loose = cur.lines.map((l, i) => ({ l, i })).filter(x => !x.l._uk);
-  return `<div class="mt-wrap">${head}${tools}
-    <div class="mt-list">${list || (units.length ? `<p class="meta">${esc(relayFmt('No trailer matches.'))}</p>` : `<p class="meta mt-none">${esc(relayFmt('No trailers yet. Add the first one above: type its unit number or VIN, scan the VIN, or paste a list.'))}</p>`)}</div>
-    ${loose.length ? `<div class="mt-loose"><b>${esc(relayFmt('For the whole invoice'))}</b><div class="est-lines">${loose.map(x => lineRowHtml(x.l, x.i, editable)).join('')}</div></div>` : ''}
+  const loose = cur.lines.filter(l => !l._uk);
+  return `<div class="mt-wrap">
+    ${units.length > 8 ? `<input type="search" id="mtFind" class="mt-find" value="${esc(MT.q)}" placeholder="${esc(relayFmt('Find a trailer: unit or spot'))}" aria-label="${esc(relayFmt('Find a trailer: unit or spot'))}">` : ''}
+    <div class="mt-list">${rows || (units.length ? `<p class="meta">${esc(relayFmt('No trailer matches.'))}</p>` : `<p class="meta mt-none">${esc(relayFmt('No trailers yet.'))}</p>`)}</div>
+    ${loose.length ? `<div class="mt-loose">${loose.map(l => `<div class="mt-row ro"><span class="mt-work">${esc(l.description)}</span><b class="mt-amt">${money2((Number(l.quantity) || 0) * (Number(l.unit_price) || 0))}</b></div>`).join('')}</div>` : ''}
+    ${editable ? `<button type="button" class="btn-primary mt-addbtn" id="mtAddBtn">+ ${esc(relayFmt('Add trailer'))}</button>` : ''}
+    <div class="mt-links">${editable ? `<button type="button" class="text-btn" id="mtPaste">${esc(relayFmt('Paste a list'))}</button>
+      ${units.length > 1 ? `<button type="button" class="text-btn" id="mtMany">${esc(relayFmt('Same work on many trailers'))}</button>` : ''}` : ''}
+      ${units.length ? `<button type="button" class="text-btn" id="mtCsvDl">${esc(relayFmt('Download spreadsheet'))}</button>` : ''}</div>
+    ${editable ? `<details class="mt-more"><summary>${esc(relayFmt('More options'))}</summary>
+      <label class="mt-fl"><span>${esc(relayFmt('Facility (optional)'))}</span><input id="mtFacility" maxlength="120" value="${esc(d.facility || '')}" placeholder="${esc(relayFmt('e.g. ORL2 · Orlando yard'))}"></label>
+      <label class="mt-check"><input type="checkbox" id="mtSummary" ${d.trailer_pdf === 'summary' ? 'checked' : ''}> ${esc(relayFmt('PDF: list of trailers only (no lines)'))}</label>
+      <label class="mt-check"><input type="checkbox" id="mtCsv" ${d.attach_csv ? 'checked' : ''}> ${esc(relayFmt('Email a spreadsheet of every line with it'))}</label>
+    </details>` : (d.facility ? `<p class="meta">${esc(relayFmt('Facility'))}: ${esc(d.facility)}</p>` : '')}
   </div>`;
 }
 
-// ---------- read what was typed (est.js collectEditor) ----------
+// ---------- read what was typed in the list (est.js collectEditor) ----------
 function mtCollect(){
   const cur = estCurrent; if(!cur || !cur.units) return;
   const v = id => document.getElementById(id);
   if(v('mtFacility')) cur.doc.facility = v('mtFacility').value.trim() || null;
-  if(v('mtPdf')) cur.doc.trailer_pdf = v('mtPdf').value;
+  if(v('mtSummary')) cur.doc.trailer_pdf = v('mtSummary').checked ? 'summary' : 'full';
   if(v('mtCsv')) cur.doc.attach_csv = v('mtCsv').checked;
-  document.querySelectorAll('#estBody .mt-unit.open').forEach(sec => {
-    const u = cur.units.find(x => x.key === sec.dataset.uk); if(!u) return;
-    sec.querySelectorAll('.mt-f').forEach(inp => {
-      let val = inp.value.trim();
-      if(inp.dataset.f === 'vin') val = mtVin(val);
-      if(inp.dataset.f === 'year') val = /^\d{4}$/.test(val) ? Number(val) : null;
-      u[inp.dataset.f] = val === '' ? null : val;
-    });
-  });
 }
 
 // ---------- save (est.js saveEstimate): the trailers, then the lines get their ids ----------
@@ -124,7 +83,7 @@ async function mtSaveUnits(cur){
   return { ids };
 }
 
-// ---------- add trailers ----------
+// ---------- trailers ----------
 async function mtFindUnit(cur, number, vin){
   // the customer's own unit with this number or VIN (never another customer's)
   if(!cur.customerId) return null;
@@ -134,61 +93,172 @@ async function mtFindUnit(cur, number, vin){
   const want = String(number || '').trim().toLowerCase();
   return (data || []).find(u => u.customer_id === cur.customerId && (vin ? u.vin === vin : String(u.unit_number || '').trim().toLowerCase() === want)) || null;
 }
-async function mtAddTrailer(raw, opts){
+async function mtDecode(u){
+  if(!u || !u.vin || u.vin.length !== 17 || typeof vinDecodeFull !== 'function') return false;
+  try {
+    const x = await vinDecodeFull(u.vin);
+    if(!x || !(x.Make || x.ModelYear)) return false;
+    if(!u.year && /^\d{4}$/.test(String(x.ModelYear || ''))) u.year = Number(x.ModelYear);
+    const make = mtTitle(x.Make), model = String(x.Model || '').trim();
+    if(!u.make && make) u.make = make.slice(0, 60);
+    // trailers often come back with the maker's name as the model too: printed once
+    if(!u.model && model && !make.toLowerCase().includes(model.toLowerCase()) && !model.toLowerCase().includes(make.toLowerCase())) u.model = model.slice(0, 60);
+    return true;
+  } catch(_){ return false; }
+}
+async function mtAddTrailer(raw, opts){   // used by "Paste a list" (adds quietly)
   opts = opts || {};
   const cur = estCurrent; if(!cur || !cur.units) return null;
-  if(!opts.quiet) collectEditor();
   const typed = String(raw || '').trim(); if(!typed) return null;
   const isVin = mtIsVin(typed), vin = isVin ? mtVin(typed) : (opts.vin ? mtVin(opts.vin) : null);
   let number = isVin ? (opts.unit || '') : typed;
   const known = await mtFindUnit(cur, number, isVin ? vin : null).catch(() => null);
   if(known) number = known.unit_number;
-  if(!number && vin) number = vin.slice(-6);   // a VIN with no unit number: the last 6 characters, which the shop can change
-  const dup = cur.units.find(u => String(u.unit_number || '').trim().toLowerCase() === String(number).trim().toLowerCase() || (vin && u.vin === vin));
-  if(dup){ if(!opts.quiet){ MT.open = dup.key; estRedrawLines(); recordsToast(relayFmt('Unit {u} is already on this invoice', { u: dup.unit_number })); } return null; }
-  const last = cur.units[cur.units.length - 1];
+  if(!number && vin) number = vin.slice(-6);
+  if(cur.units.some(u => String(u.unit_number || '').trim().toLowerCase() === String(number).trim().toLowerCase() || (vin && u.vin === vin))) return null;
   const u = { key: mtKey(), id: null, unit_number: number, vin: (known && known.vin) || vin || null, year: known ? known.year : null, make: known ? known.make : null,
-    model: known ? known.model : null, spot: opts.spot || null, work_date: (last && last.work_date) || (typeof estToday === 'function' ? estToday() : null), mechanic: (last && last.mechanic) || null };
+    model: known ? known.model : null, spot: opts.spot || null, work_date: typeof estToday === 'function' ? estToday() : null, mechanic: null };
   cur.units.push(u);
-  if(!opts.quiet){
-    MT.open = u.key; MT.q = ''; MT.empty = false;
-    estRedrawLines();
-    if(u.vin && !u.make) mtDecode(u);
-    const sp = document.querySelector(`.mt-unit[data-uk="${u.key}"] .mt-f[data-f="spot"]`); if(sp) sp.focus();
-  }
   return u;
 }
-async function mtDecode(u){
-  if(!u || !u.vin || u.vin.length !== 17 || typeof vinDecodeFull !== 'function') return;
-  try {
-    const x = await vinDecodeFull(u.vin);
-    if(!x || !(x.Make || x.ModelYear)) return;
-    collectEditor();
-    if(!u.year && /^\d{4}$/.test(String(x.ModelYear || ''))) u.year = Number(x.ModelYear);
-    if(!u.make && x.Make) u.make = typeof titleCase === 'function' ? titleCase(x.Make) : x.Make;
-    if(!u.model && x.Model) u.model = x.Model;
-    if(estCurrent && estCurrent.units && estCurrent.units.includes(u)) estRedrawLines();
-  } catch(_){ /* the VIN service is not reachable: the shop types it */ }
+
+// ---------- the trailer box: add one, or change one ----------
+function mtTrailerSheet(key){
+  const cur = estCurrent; if(!cur || !cur.units) return;
+  const editable = docEditable(cur.doc);
+  let u = key ? cur.units.find(x => x.key === key) : null;
+  const isNew = !u;
+  if(isNew){ u = { key: mtKey(), id: null, unit_number: '', vin: null, year: null, make: null, model: null, spot: '', work_date: typeof estToday === 'function' ? estToday() : null, mechanic: null }; }
+  const pl = typeof estPriceListSorted === 'function' ? estPriceListSorted() : [];
+  const f = document.createElement('div'); f.className = 'mt-sheet';
+  const linesHtml = () => (editable && mtLinesOf(cur, u.key).length ? `<div class="mt-line mt-lhead" aria-hidden="true"><span></span><span>${esc(relayFmt('Qty'))}</span><span>${esc(relayFmt('Price'))}</span><span></span></div>` : '') + mtLinesOf(cur, u.key).map(({ l, i }) => `<div class="mt-line" data-li="${i}">
+      ${editable ? `<input class="mt-ld" value="${esc(l.description)}" maxlength="500" aria-label="${esc(relayFmt('Work'))}">
+      <input class="mt-lq" type="number" min="0.01" step="0.01" inputmode="decimal" value="${Number(l.quantity)}" aria-label="${esc(relayFmt('Qty / hrs'))}">
+      <input class="mt-lp" type="number" min="0" step="0.01" inputmode="decimal" value="${Number(l.unit_price)}" aria-label="${esc(relayFmt('Price'))}">
+      <button type="button" class="mt-lx" aria-label="${esc(relayFmt('Remove'))}">×</button>`
+      : `<span class="mt-ld">${esc(l.description)}</span><span class="meta">${Number(l.quantity)} × ${money2(l.unit_price)}</span>`}</div>`).join('')
+    || `<p class="meta">${esc(relayFmt(editable ? 'No work yet. Pick it below.' : 'No work.'))}</p>`;
+  const vinLine = () => [u.vin ? 'VIN ' + u.vin : '', mtName(u)].filter(Boolean).join(' · ');
+  f.innerHTML = `
+    <div class="mt-two">
+      <label class="mt-fl"><span>${esc(relayFmt('Unit'))}</span><span class="mt-unitrow"><input id="mtU" maxlength="60" autocomplete="off" autocapitalize="characters" value="${esc(u.unit_number || '')}" ${editable ? '' : 'disabled'} placeholder="${esc(relayFmt('Unit number or VIN'))}">
+        ${editable ? `<button type="button" class="ghost-btn mt-scan" id="mtScanBtn" aria-label="${esc(relayFmt('Scan the VIN'))}" title="${esc(relayFmt('Scan the VIN'))}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"></path></svg> ${esc(relayFmt('Scan'))}</button>` : ''}</span></label>
+      <label class="mt-fl"><span>${esc(relayFmt('Spot'))}</span><input id="mtS" maxlength="40" autocomplete="off" value="${esc(u.spot || '')}" ${editable ? '' : 'disabled'} placeholder="${esc(relayFmt('optional'))}"></label>
+    </div>
+    <p class="meta mt-vinline" id="mtVinLine">${esc(vinLine())}</p>
+    <div class="mt-sh"><b>${esc(relayFmt('Work'))}</b><b id="mtTot">${money2(mtSum(cur, u.key))}</b></div>
+    <div id="mtLines">${linesHtml()}</div>
+    ${editable ? `<div class="mt-addwork">
+      ${pl.length ? `<select id="mtPick" aria-label="${esc(relayFmt('Add work from your price list'))}"><option value="">+ ${esc(relayFmt('Add work'))}</option>${pl.map(p => `<option value="${p.id}">${esc(p.name)} · ${money2(p.unit_price)}</option>`).join('')}</select>` : ''}
+      <button type="button" class="ghost-btn" id="mtOther">+ ${esc(relayFmt(pl.length ? 'Other work' : 'Add work'))}</button>
+    </div>
+    <p class="form-error" id="mtErr" role="alert"></p>
+    <div class="mt-sheetfoot">
+      ${isNew ? `<button type="button" class="ghost-btn" id="mtNext">${esc(relayFmt('Add and next'))}</button>` : `<button type="button" class="text-btn danger" id="mtDel">${esc(relayFmt('Remove trailer'))}</button>`}
+      <button type="button" class="btn-primary" id="mtDone">${esc(relayFmt(isNew ? 'Add' : 'Done'))}</button>
+    </div>` : ''}`;
+  const $ = s => f.querySelector(s);
+  const redraw = () => { $('#mtLines').innerHTML = linesHtml(); $('#mtTot').textContent = money2(mtSum(cur, u.key)); wireLines(); };
+  const wireLines = () => f.querySelectorAll('.mt-line').forEach(r => {
+    const l = cur.lines[Number(r.dataset.li)]; if(!l || !editable) return;
+    r.querySelector('.mt-ld').oninput = e => { l.description = e.target.value; };
+    r.querySelector('.mt-lq').oninput = e => { l.quantity = Number(e.target.value); $('#mtTot').textContent = money2(mtSum(cur, u.key)); };
+    r.querySelector('.mt-lp').oninput = e => { l.unit_price = Number(e.target.value); $('#mtTot').textContent = money2(mtSum(cur, u.key)); };
+    r.querySelector('.mt-lx').onclick = () => { cur.lines.splice(cur.lines.indexOf(l), 1); redraw(); };
+  });
+  wireLines();
+  const take = () => { u.unit_number = $('#mtU').value.trim(); u.spot = $('#mtS').value.trim() || null; };
+  // unit or VIN typed: a known unit fills its VIN/make; a VIN is looked up
+  const look = async () => {
+    const typed = $('#mtU').value.trim(); if(!typed || !editable) return;
+    if(mtIsVin(typed)){
+      u.vin = mtVin(typed);
+      const known = await mtFindUnit(cur, '', u.vin).catch(() => null);
+      if(known){ Object.assign(u, { unit_number: known.unit_number, year: known.year, make: known.make, model: known.model }); }
+      else { u.unit_number = u.vin.slice(-6); await mtDecode(u); }
+      $('#mtU').value = u.unit_number;
+    } else {
+      const known = await mtFindUnit(cur, typed, null).catch(() => null);
+      if(known && !u.vin){ Object.assign(u, { vin: known.vin, year: known.year, make: known.make, model: known.model }); }
+    }
+    $('#mtVinLine').textContent = vinLine();
+  };
+  if(editable){
+    $('#mtU').addEventListener('change', look);
+    const pick = $('#mtPick');
+    if(pick && typeof relaySearchableSelect === 'function') relaySearchableSelect(pick, { label: relayFmt('Add work from your price list'), placeholder: relayFmt('Search your work and parts') });
+    if(pick) pick.onchange = () => { const p = pl.find(x => x.id === Number(pick.value)); if(!p) return;
+      cur.lines.push({ item_id: p.id, item_type: estKind(p) === 'service' ? 'labor' : 'part', description: p.name + (p.part_number ? ' (' + p.part_number + ')' : ''),
+        quantity: 1, unit_price: Number(p.unit_price), taxable: estKind(p) !== 'service', _uk: u.key });
+      estCoreLine(p.name, 1, p.core_charge).forEach(l => cur.lines.push({ ...l, _uk: u.key }));
+      pick.value = ''; redraw(); };
+    $('#mtOther').onclick = () => { cur.lines.push({ item_type: 'labor', description: '', quantity: 1, unit_price: 0, taxable: false, _uk: u.key }); redraw();
+      const ds = f.querySelectorAll('.mt-ld'); if(ds.length) ds[ds.length - 1].focus(); };
+    $('#mtScanBtn').onclick = () => {
+      take();
+      if(typeof openScanner !== 'function'){ relayNotice(relayFmt('The scanner is not available here. Type the VIN instead.')); return; }
+      if(isNew && !cur.units.includes(u)) cur.units.push(u);   // keep it while the camera is open
+      openScanner(relayFmt('Scan the VIN'), async code => {
+        u.vin = mtVin(code);
+        const known = await mtFindUnit(cur, '', u.vin).catch(() => null);
+        if(known) Object.assign(u, { unit_number: known.unit_number, year: known.year, make: known.make, model: known.model });
+        else { if(!u.unit_number) u.unit_number = u.vin.slice(-6); await mtDecode(u); }
+        mtTrailerSheet(u.key);
+      }, { vin: true });
+    };
+    const finish = async (next) => {
+      take();
+      const err = $('#mtErr'); err.textContent = '';
+      if(!u.unit_number){ err.textContent = relayFmt('Type the unit number (or scan the VIN).'); $('#mtU').focus(); return; }
+      if(cur.units.some(x => x !== u && String(x.unit_number || '').trim().toLowerCase() === u.unit_number.toLowerCase())){ err.textContent = relayFmt('Unit {u} is already on this invoice', { u: u.unit_number }); return; }
+      if(cur.units.length >= 100 && !cur.units.includes(u)){ err.textContent = relayFmt('At most 100 trailers on one invoice.'); return; }
+      const bad = cur.lines.find(l => l._uk === u.key && (!String(l.description || '').trim() || !(l.quantity > 0) || l.unit_price < 0));
+      if(bad){ err.textContent = relayFmt('Each line needs a description, a quantity above 0 and a price.'); return; }
+      if(!cur.units.includes(u)) cur.units.push(u);
+      if(u.vin && !u.make) await mtDecode(u);
+      closeFormSheet(true);
+      estRedrawLines();
+      const ok = await saveEstimate();
+      if(ok) recordsToast(isNew ? relayFmt('Unit {u} added', { u: u.unit_number }) : relayFmt('Saved'));
+      if(next && ok) mtTrailerSheet(null);
+    };
+    $('#mtDone').onclick = () => finish(false);
+    const nx = $('#mtNext'); if(nx) nx.onclick = () => finish(true);
+    const del = $('#mtDel');
+    if(del) del.onclick = async () => {
+      const n = mtLinesOf(cur, u.key).length;
+      if(n && !(await relayConfirm({ message: relayFmt('Remove unit {u} and its {n} lines from this invoice?', { u: u.unit_number || '', n }), confirmText: relayFmt('Remove'), danger: true }))) return;
+      cur.lines = cur.lines.filter(l => l._uk !== u.key); cur.units = cur.units.filter(x => x !== u);
+      closeFormSheet(true); estRedrawLines(); if(await saveEstimate()) recordsToast(relayFmt('Removed'));
+    };
+  }
+  // closing the box without Add: a new trailer and its unsaved work are dropped
+  openFormSheet(isNew ? relayFmt('Add a trailer') : relayFmt('Unit {u}', { u: u.unit_number }), [f], (silent) => {
+    if(silent) return;
+    if(isNew && !u.id){ cur.units = cur.units.filter(x => x !== u); cur.lines = cur.lines.filter(l => l._uk !== u.key); }
+    estRedrawLines();
+  });
+  if(isNew) setTimeout(() => { const i = $('#mtU'); if(i) i.focus(); }, 150);
 }
+
+// ---------- paste a list ----------
 function mtPasteDialog(){
   const f = document.createElement('div'); f.className = 'rec-form mt-paste';
-  f.innerHTML = `<p class="meta">${esc(relayFmt('One trailer per line: unit number, VIN and spot, in any order (commas or tabs, so you can paste from a spreadsheet). Only the unit number is needed.'))}</p>
-    <div class="field"><label for="mtPasteBox">${esc(relayFmt('Trailers'))}</label><textarea id="mtPasteBox" rows="9" placeholder="5521, 1JJV532D8KL174416, D-14&#10;5538, D-15&#10;6012"></textarea></div>
-    <p class="meta" id="mtPasteN">0</p>
+  f.innerHTML = `<p class="meta">${esc(relayFmt('One trailer per line: unit number, then spot if you have it. Commas or tabs, so you can paste from a spreadsheet.'))}</p>
+    <div class="field"><label for="mtPasteBox">${esc(relayFmt('Trailers'))}</label><textarea id="mtPasteBox" rows="8" placeholder="5521, D-14&#10;5538, D-15&#10;6012"></textarea></div>
+    <p class="meta" id="mtPasteN"></p>
     <div class="job-actions"><button type="button" class="btn-primary" id="mtPasteGo">${esc(relayFmt('Add the trailers'))}</button></div>`;
   const box = f.querySelector('#mtPasteBox'), n = f.querySelector('#mtPasteN');
   box.oninput = () => { n.textContent = relayFmt('{n} found', { n: mtParseList(box.value).length }); };
   f.querySelector('#mtPasteGo').onclick = async () => {
     const rows = mtParseList(box.value); if(!rows.length) return;
-    const go = f.querySelector('#mtPasteGo'); go.disabled = true;
+    f.querySelector('#mtPasteGo').disabled = true;
     collectEditor();
     let added = 0, skipped = 0;
-    for(const r of rows){ if(estCurrent.units.length >= 100) { skipped++; continue; }
-      const u = await mtAddTrailer(r.unit || r.vin, { quiet: true, spot: r.spot, vin: r.vin, unit: r.unit }); if(u) added++; else skipped++; }
-    closeFormSheet();
-    if(added && !MT.open) MT.open = estCurrent.units[0].key;
-    estRedrawLines();
-    recordsToast(relayFmt('{a} trailers added', { a: added }) + (skipped ? ' · ' + relayFmt('{s} already on it or over 100', { s: skipped }) : ''));
+    for(const r of rows){ if(estCurrent.units.length >= 100){ skipped++; continue; }
+      const u = await mtAddTrailer(r.unit || r.vin, { spot: r.spot, vin: r.vin, unit: r.unit }); if(u) added++; else skipped++; }
+    closeFormSheet(true); estRedrawLines();
+    if(await saveEstimate()) recordsToast(relayFmt('{a} trailers added', { a: added }) + (skipped ? ' · ' + relayFmt('{s} already on it or over 100', { s: skipped }) : ''));
   };
   openFormSheet(relayFmt('Paste a list of trailers'), [f]);
 }
@@ -200,44 +270,36 @@ function mtParseList(text){
     return { unit: rest[0] || '', spot: rest[1] || '', vin };
   }).filter(r => r.unit || r.vin);
 }
+// ---------- the same work on many trailers ----------
 function mtManyDialog(){
   const cur = estCurrent; collectEditor();
+  const pl = typeof estPriceListSorted === 'function' ? estPriceListSorted() : [];
   const f = document.createElement('div'); f.className = 'rec-form mt-many';
-  const pl = (typeof estPriceListSorted === 'function' ? estPriceListSorted() : []);
-  f.innerHTML = `${pl.length ? `<div class="field"><label for="mtManyPl">${esc(relayFmt('From your parts and services (optional)'))}</label><select id="mtManyPl"><option value="">—</option>${pl.map(p => `<option value="${p.id}">${esc(p.name)} · ${money2(p.unit_price)}</option>`).join('')}</select></div>` : ''}
-    <div class="field"><label for="mtManyDesc">${esc(relayFmt('Description'))}</label><input id="mtManyDesc" maxlength="500" placeholder="${esc(relayFmt('e.g. DOT annual inspection'))}"></div>
-    <div class="rec-grid">
-      <div class="field"><label for="mtManyType">${esc(relayFmt('Type'))}</label><select id="mtManyType">${Object.keys(LINE_TYPES).map(k => `<option value="${k}" ${k === 'labor' ? 'selected' : ''}>${esc(LINE_TYPES[k])}</option>`).join('')}</select></div>
-      <div class="field"><label for="mtManyQty">${esc(relayFmt('Qty / hrs'))}</label><input id="mtManyQty" type="number" min="0.01" step="0.01" inputmode="decimal" value="1"></div>
-      <div class="field"><label for="mtManyPrice">${esc(relayFmt('Price'))}</label><input id="mtManyPrice" type="number" min="0" step="0.01" inputmode="decimal" value="0"></div>
-    </div>
-    <label class="mt-check"><input type="checkbox" id="mtManyTax"> ${esc(relayFmt('Taxable'))}</label>
+  const empties = cur.units.filter(u => !cur.lines.some(l => l._uk === u.key)).length;
+  f.innerHTML = `${pl.length ? `<div class="field"><label for="mtManyPl">${esc(relayFmt('Work'))}</label><select id="mtManyPl"><option value="">—</option>${pl.map(p => `<option value="${p.id}">${esc(p.name)} · ${money2(p.unit_price)}</option>`).join('')}</select></div>` : ''}
+    <div class="mt-two"><div class="field"><label for="mtManyDesc">${esc(relayFmt('Description'))}</label><input id="mtManyDesc" maxlength="500" placeholder="${esc(relayFmt('e.g. DOT annual inspection'))}"></div>
+      <div class="field"><label for="mtManyPrice">${esc(relayFmt('Price'))}</label><input id="mtManyPrice" type="number" min="0" step="0.01" inputmode="decimal" value=""></div></div>
     <div class="field"><span class="mt-lbl">${esc(relayFmt('Add it to'))}</span>
-      <div class="mt-pick-tools"><button type="button" class="text-btn" id="mtPickAll">${esc(relayFmt('All'))}</button><button type="button" class="text-btn" id="mtPickNone">${esc(relayFmt('None'))}</button><button type="button" class="text-btn" id="mtPickEmpty">${esc(relayFmt('Only those with no lines'))}</button></div>
-      <div class="mt-pick">${cur.units.map(u => `<label><input type="checkbox" value="${esc(u.key)}" checked> <b>${esc(u.unit_number)}</b>${u.spot ? ' · ' + esc(u.spot) : ''}</label>`).join('')}</div></div>
+      <label class="mt-check"><input type="radio" name="mtWho" value="all" checked> ${esc(relayFmt('All {n} trailers', { n: cur.units.length }))}</label>
+      ${empties ? `<label class="mt-check"><input type="radio" name="mtWho" value="empty"> ${esc(relayFmt('Only the {n} with no work yet', { n: empties }))}</label>` : ''}</div>
     <p class="form-error" id="mtManyErr"></p>
-    <div class="job-actions"><button type="button" class="btn-primary" id="mtManyGo">${esc(relayFmt('Add the line'))}</button></div>`;
-  const $ = s => f.querySelector(s), boxes = () => [...f.querySelectorAll('.mt-pick input')];
+    <div class="job-actions"><button type="button" class="btn-primary" id="mtManyGo">${esc(relayFmt('Add the work'))}</button></div>`;
+  const $ = s => f.querySelector(s); let picked = null;
   const sel = $('#mtManyPl');
-  if(sel) sel.onchange = () => { const p = pl.find(x => x.id === Number(sel.value)); if(!p) return;
-    $('#mtManyDesc').value = p.name + (p.part_number ? ' (' + p.part_number + ')' : ''); $('#mtManyPrice').value = Number(p.unit_price);
-    $('#mtManyType').value = estKind(p) === 'service' ? 'labor' : 'part'; $('#mtManyTax').checked = estKind(p) !== 'service'; };
-  $('#mtPickAll').onclick = () => boxes().forEach(b => b.checked = true);
-  $('#mtPickNone').onclick = () => boxes().forEach(b => b.checked = false);
-  $('#mtPickEmpty').onclick = () => boxes().forEach(b => b.checked = !cur.lines.some(l => l._uk === b.value));
-  $('#mtManyGo').onclick = () => {
-    const desc = $('#mtManyDesc').value.trim(), qty = Number($('#mtManyQty').value), price = Number($('#mtManyPrice').value);
-    const keys = boxes().filter(b => b.checked).map(b => b.value);
-    if(!desc){ $('#mtManyErr').textContent = relayFmt('Type what the line is.'); return; }
-    if(!(qty > 0) || !(price >= 0)){ $('#mtManyErr').textContent = relayFmt('Each line needs a quantity above 0 and a price of 0 or more.'); return; }
-    if(!keys.length){ $('#mtManyErr').textContent = relayFmt('Tick at least one trailer.'); return; }
-    const p = sel ? pl.find(x => x.id === Number(sel.value)) : null;
-    keys.forEach(k => cur.lines.push({ item_type: $('#mtManyType').value, description: desc, quantity: qty, unit_price: price, taxable: $('#mtManyTax').checked,
-      ...(p ? { item_id: p.id } : {}), _uk: k }));
-    closeFormSheet(); estRedrawLines();
-    recordsToast(relayFmt('Line added to {n} trailers', { n: keys.length }));
+  if(sel && typeof relaySearchableSelect === 'function') relaySearchableSelect(sel, { label: relayFmt('Add work from your price list'), placeholder: relayFmt('Search your work and parts') });
+  if(sel) sel.onchange = () => { picked = pl.find(x => x.id === Number(sel.value)) || null; if(!picked) return;
+    $('#mtManyDesc').value = picked.name + (picked.part_number ? ' (' + picked.part_number + ')' : ''); $('#mtManyPrice').value = Number(picked.unit_price); };
+  $('#mtManyGo').onclick = async () => {
+    const desc = $('#mtManyDesc').value.trim(), price = Number($('#mtManyPrice').value);
+    if(!desc || !($('#mtManyPrice').value !== '' && price >= 0)){ $('#mtManyErr').textContent = relayFmt('Pick the work, or type it with its price.'); return; }
+    const who = (f.querySelector('input[name="mtWho"]:checked') || {}).value || 'all';
+    const keys = cur.units.filter(u => who === 'all' || !cur.lines.some(l => l._uk === u.key)).map(u => u.key);
+    const svc = picked ? estKind(picked) === 'service' : true;
+    keys.forEach(k => cur.lines.push({ item_type: svc ? 'labor' : 'part', description: desc, quantity: 1, unit_price: price, taxable: !svc, ...(picked ? { item_id: picked.id } : {}), _uk: k }));
+    closeFormSheet(true); estRedrawLines();
+    if(await saveEstimate()) recordsToast(relayFmt('Added to {n} trailers', { n: keys.length }));
   };
-  openFormSheet(relayFmt('Add a line to many trailers'), [f]);
+  openFormSheet(relayFmt('Same work on many trailers'), [f]);
 }
 
 // ---------- spreadsheet of every line ----------
@@ -263,41 +325,21 @@ function mtWire(editable){
   const $ = id => document.getElementById(id);
   const sw = $('mtSwitch');
   if(sw) sw.onclick = async () => {
-    if(!(await relayConfirm({ title: relayFmt('Many trailers on this invoice?'), message: relayFmt('Each trailer gets its own section with its unit, VIN, spot and lines, and the PDF lists them all. The lines already here go to the first trailer.'), confirmText: relayFmt('Many trailers') }))) return;
+    if(!(await relayConfirm({ title: relayFmt('Many trailers on this invoice?'), message: relayFmt('The invoice becomes a list of trailers: each with its unit, spot and work. The PDF lists them all.'), confirmText: relayFmt('Many trailers') }))) return;
     collectEditor();
-    cur.units = []; cur.doc.multi_unit = true; MT.doc = cur.doc.id; MT.q = ''; MT.empty = false; MT.open = null;
+    cur.units = []; cur.doc.multi_unit = true; MT.doc = cur.doc.id; MT.q = '';
     const first = String(cur.doc.unit_number || '').trim();
-    if(first){ const u = await mtAddTrailer(first, { quiet: true }); if(u) MT.open = u.key; }
+    if(first) await mtAddTrailer(first);
     estRedrawLines();
+    if(!cur.units.length) mtTrailerSheet(null);
   };
   if(!cur.units) return;
-  document.querySelectorAll('#estBody [data-mthead]').forEach(b => b.onclick = () => { collectEditor(); MT.open = MT.open === b.dataset.mthead ? null : b.dataset.mthead; estRedrawLines(); });
-  document.querySelectorAll('#estBody [data-mtnext]').forEach(b => b.onclick = () => {
-    collectEditor(); MT.open = b.dataset.mtnext; estRedrawLines();
-    const sec = document.querySelector(`.mt-unit[data-uk="${MT.open}"]`); if(sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'start' });
-  });
+  document.querySelectorAll('#estBody [data-mtopen]').forEach(b => b.onclick = () => { collectEditor(); mtTrailerSheet(b.dataset.mtopen); });
+  const add = $('mtAddBtn'); if(add) add.onclick = () => { collectEditor(); mtTrailerSheet(null); };
   const find = $('mtFind');
   if(find) find.oninput = () => { MT.q = find.value; clearTimeout(MT.t); MT.t = setTimeout(() => { collectEditor(); estRedrawLines();
     const n = $('mtFind'); if(n){ n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch(_){} } }, 250); };
-  const em = $('mtEmpty'); if(em) em.onclick = () => { collectEditor(); MT.empty = !MT.empty; estRedrawLines(); };
   const dl = $('mtCsvDl'); if(dl) dl.onclick = () => { collectEditor(); mtDownloadCsv(cur); };
-  if(!editable) return;
-  const add = $('mtAdd'), go = $('mtAddGo');
-  if(go) go.onclick = () => { if(add.value.trim()) mtAddTrailer(add.value); };
-  if(add) add.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); if(add.value.trim()) mtAddTrailer(add.value); } });
-  const sc = $('mtScan');
-  if(sc) sc.onclick = () => { if(typeof openScanner === 'function') openScanner(relayFmt('Scan the VIN'), code => mtAddTrailer(code), { vin: true }); else relayNotice(relayFmt('The scanner is not available here. Type the VIN instead.')); };
   const pa = $('mtPaste'); if(pa) pa.onclick = () => { collectEditor(); mtPasteDialog(); };
   const many = $('mtMany'); if(many) many.onclick = mtManyDialog;
-  document.querySelectorAll('#estBody [data-mtvin]').forEach(b => b.onclick = () => { collectEditor(); const u = cur.units.find(x => x.key === b.dataset.mtvin);
-    if(!u || !u.vin || u.vin.length !== 17){ relayNotice(relayFmt('Type the 17-character VIN first.')); return; } u.make = u.make || null; mtDecode(Object.assign(u, { make: null, model: null, year: null })); });
-  document.querySelectorAll('#estBody [data-mtdel]').forEach(b => b.onclick = async () => {
-    collectEditor();
-    const u = cur.units.find(x => x.key === b.dataset.mtdel); if(!u) return;
-    const n = mtLinesOf(cur, u.key).length;
-    if(n && !(await relayConfirm({ message: relayFmt('Remove unit {u} and its {n} lines from this invoice?', { u: u.unit_number || '', n }), confirmText: relayFmt('Remove'), danger: true }))) return;
-    cur.lines = cur.lines.filter(l => l._uk !== u.key); cur.units = cur.units.filter(x => x !== u);
-    if(MT.open === u.key) MT.open = cur.units.length ? cur.units[0].key : null;
-    estRedrawLines();
-  });
 }

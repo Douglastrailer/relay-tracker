@@ -7,9 +7,11 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.26', date: '2026-12-09', note: 'One invoice for many trailers' };
+const RELAY_VERSION = { n: '2.28', date: '2026-12-10', note: 'Admin: sales board' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.28', '10 Dec 2026', ['Behind the scenes for the Relay team only. Nothing changes on your screens.']],
+  ['2.27', '10 Dec 2026', ['Many-trailer invoices are now a simple list: one row per trailer with its unit, spot, work and amount. Tap "+ Add trailer", type the unit (or scan the VIN), the spot, pick the work, and press Add. Tap a trailer to change it.']],
   ['2.26', '9 Dec 2026', ['One invoice for many trailers: in an invoice, press "Many trailers". Each trailer has its own section with unit, VIN, year/make/model, spot, date and its own lines and total.',
     'Add trailers by typing the unit number or VIN, scanning the VIN, or pasting a list from a spreadsheet. "Add a line to many trailers" puts the same job on all of them at once.',
     'The PDF lists every trailer on page 1, then each trailer\'s work. Choose "Summary only" for the list alone, and tick "Email a spreadsheet" to send every line as a spreadsheet too.']],
