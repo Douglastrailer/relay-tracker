@@ -74,9 +74,8 @@ function humanCallHide(){
 }
 
 async function humanInvoke(action, callId){
-  const { data, error } = await sb.functions.invoke('sales-call', { body: { action, call_id: callId } });
-  if(error || !data || data.ok === false) return { error: error || { message: (data && data.error) || 'No answer from the server' } };
-  return { data };
+  const r = await salesInvoke({ action, call_id: callId });   // the server's own reason when it says no (sales-admin.js)
+  return r.error ? { error: r.error } : { data: r.data };
 }
 
 async function humanTake(callId, fromScreen){

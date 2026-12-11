@@ -26,6 +26,17 @@ const salesTag = st => `<span class="sales-tag tone-${SALES_TONE[st] || 'plain'}
 const salesPhone = p => { const m = String(p || '').match(/^\+1(\d{3})(\d{3})(\d{4})$/); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : String(p || ''); };
 const salesEndOfToday = () => { const d = new Date(); d.setHours(23, 59, 59, 999); return d; };
 const salesLiveCall = c => ['queued', 'ringing', 'in-progress', 'forwarding'].includes(c.status);
+// v2.29 fix (11 Dec): when the server says no, show ITS reason ("Outside calling hours …"), not "non-2xx status code"
+async function salesInvoke(body){
+  const { data, error } = await sb.functions.invoke('sales-call', { body });
+  if(error){
+    let msg = null;
+    try { const r = error.context; if(r && typeof r.json === 'function'){ const j = await r.clone().json(); msg = j && (j.error || j.message); } } catch(_){}
+    return { data: null, error: msg ? { message: msg } : error };
+  }
+  if(!data || data.ok === false) return { data: null, error: { message: (data && data.error) || 'No answer from the server' } };
+  return { data, error: null };
+}
 
 // ---------- reading lists: paste or file ----------
 // lines like "Summit Truck, (407) 555-0101, Mike, mike@x.com" (commas or tabs; the phone can be in any column)
@@ -269,8 +280,8 @@ async function salesPlayRecording(callId, btn){
   if(btn){ btn.disabled = true; btn.textContent = 'Getting the recording…'; }
   let path = c.recording_path;
   if(!path){
-    const { data, error } = await sb.functions.invoke('sales-call', { body: { action: 'recording', call_id: callId } });
-    if(error || !data || data.ok === false){ if(btn){ btn.disabled = false; btn.textContent = 'Play recording'; } relayNotice((data && data.error) || 'The recording could not be fetched. Try again in a minute.'); return; }
+    const { data, error } = await salesInvoke({ action: 'recording', call_id: callId });
+    if(error){ if(btn){ btn.disabled = false; btn.textContent = 'Play recording'; } relayNotice(error.message || 'The recording could not be fetched. Try again in a minute.'); return; }
     path = data.path; c.recording_path = path;
   }
   const { data: signed, error: e2 } = await sb.storage.from('sales-recordings').createSignedUrls([path], 3600);
@@ -313,8 +324,8 @@ function salesListen(callId){
 }
 
 async function salesPlace(body){
-  const { data, error } = await sb.functions.invoke('sales-call', { body });
-  if(error || !data || data.ok === false){ relayFail(error || { message: (data && data.error) || 'No answer from the server' }, 'Could not start the calls'); renderSalesAdmin(); return; }
+  const { data, error } = await salesInvoke(body);
+  if(error){ relayFail(error, 'Could not start the calls'); renderSalesAdmin(); return; }
   const fails = (data.failed || []).map(x => `${x.business}: ${x.error}`);
   if(data.started) recordsToast(`Calling ${data.started} ${data.started === 1 ? 'number' : 'numbers'} now`);
   if(fails.length) relayNotice(`${fails.length} could not be called:\n${fails.join('\n')}`);
@@ -441,7 +452,7 @@ function salesSettingsDialog(){
   };
   form.querySelector('#ssConnect').onclick = async ev => {
     const b = ev.currentTarget; b.disabled = true; b.textContent = 'Connecting…';
-    const { data, error } = await sb.functions.invoke('sales-call', { body: { action: 'setup' } });
+    const { data, error } = await salesInvoke({ action: 'setup' });
     b.disabled = false; b.textContent = 'Connect the agent to Relay';
     if(error || !data || data.ok === false){ relayFail(error || { message: (data && data.error) || 'No answer from the server' }, 'Could not connect the agent'); return; }
     recordsToast(`Connected: ${data.assistant}`);
