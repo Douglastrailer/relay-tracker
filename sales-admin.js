@@ -86,7 +86,7 @@ async function salesLoad(){
     sb.rpc('sales_stats', { p_days: 14 })]);
   const err = s.error || l.error || c.error || d.error;
   if(err) return { error: err };
-  return { settings: s.data || {}, leads: l.data || [], calls: c.data || [], dnc: d.data || [], stats: st && !st.error ? (st.data || []) : [] };
+  return { settings: s.data || {}, leads: (l.data || []).filter(x => !x.source || x.source === 'list') /* 0100: shop, website and hand-added cards stay on the CRM page */, calls: c.data || [], dnc: d.data || [], stats: st && !st.error ? (st.data || []) : [] };
 }
 
 function salesCallCard(c, leadsById){
