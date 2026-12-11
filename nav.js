@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.31', date: '2026-12-11', note: 'Admin: CRM' };
+const RELAY_VERSION = { n: '2.32', date: '2026-12-11', note: 'Admin: Demo calendar like Google Calendar' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.32', '11 Dec 2026', ['Behind the scenes for the Relay team only. Nothing changes on your screens.']],
   ['2.31', '11 Dec 2026', ['Behind the scenes for the Relay team only. Nothing changes on your screens.']],
   ['2.30', '11 Dec 2026', ['Behind the scenes for the Relay team only. Nothing changes on your screens.']],
   ['2.29', '10 Dec 2026', ['Behind the scenes for the Relay team only. Nothing changes on your screens.']],

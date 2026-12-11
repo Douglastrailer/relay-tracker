@@ -356,7 +356,7 @@ html[data-theme="dark"] .sales-tr pre, body.dark .sales-tr pre{ background:rgba(
 }
 #adminSalesBox .sales-stats{ display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:8px; }
 #adminSalesBox .sales-stats .stat-box{ min-height:0; padding:10px 12px; }
-#adminSalesBox .btn-primary{ min-height:44px; padding:0 16px; white-space:nowrap; }
+:is(#adminSalesBox, #adminDemoBox, #adminCrmBox) .btn-primary{ min-height:44px; padding:0 16px; white-space:nowrap; }   /* v2.32: Demo calendar + CRM too (Save was a tiny pill) */
 @media (max-width:760px){
   #adminSalesBox .section-head h2{ display:none; }
   #adminSalesBox .sales-stats{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
@@ -508,3 +508,38 @@ body.hc-open{ overflow:hidden; }
   .crm-task{ grid-template-columns:1fr auto auto; } .crm-task .meta{ grid-column:1 / -1; }
 }
 html[data-theme="dark"] .crm-flag.f-nostep, body.dark .crm-flag.f-nostep{ color:#f0b860; }
+
+/* ---------- v2.32: Demo calendar as a calendar (demo-cal.js; grid styles shared with the shops' Schedule: .sch-*) ---------- */
+.demo-bar{ margin-top:6px; }
+.demo-bar h3{ margin:0; }
+.demo-col{ cursor:copy; }
+.demo-col.is-off{ background-color:rgba(120,120,120,.08); }
+.demo-grey{ position:absolute; left:0; right:0; top:0; background:repeating-linear-gradient(135deg, rgba(120,120,120,.07) 0 6px, transparent 6px 12px); pointer-events:none; }
+.demo-offlabel{ position:absolute; top:4px; left:6px; font-size:.7rem; font-weight:700; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em; z-index:1; pointer-events:none; }
+.demo-ev.st-booked{ background:#E3EFF2; border-left-color:var(--accent); }
+.demo-ev.st-done{ background:#E6F4EC; border-left-color:#2f8f5b; }
+.demo-ev.st-no_show{ background:#FDF3E1; border-left-color:#B7791F; }
+.demo-ev.st-cancelled{ background:#F1F2F4; border-left-color:#8A93A0; opacity:.75; text-decoration:line-through; }
+.demo-hint{ margin:8px 0 4px; }
+.demo-ev.short{ flex-direction:row; align-items:center; gap:5px; white-space:nowrap; padding-top:2px; padding-bottom:2px; }
+.demo-ev.short .sch-ev-reason{ display:none; }
+.demo-ev.short b{ overflow:hidden; text-overflow:ellipsis; }
+.demo-month{ border:1px solid var(--line); border-radius:var(--r-lg, 14px); background:var(--panel); overflow:hidden; }
+.demo-mhead, .demo-mgrid{ display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); }
+.demo-mhead div{ padding:8px 6px; font-size:.78rem; font-weight:700; color:var(--ink-soft); text-align:center; border-bottom:1px solid var(--line); }
+.demo-mday{ position:relative; min-height:96px; padding:4px 5px 6px; border-right:1px solid var(--line); border-bottom:1px solid var(--line); display:flex; flex-direction:column; gap:3px; cursor:pointer; }
+.demo-mday:nth-child(7n){ border-right:none; }
+.demo-mday:hover, .demo-mday:focus-visible{ background:rgba(13,92,110,.04); outline:none; }
+.demo-mday.other{ background:rgba(120,120,120,.04); } .demo-mday.other .demo-mnum{ color:var(--ink-faint, #9aa); }
+.demo-mday.is-off{ background:rgba(120,120,120,.09); }
+.demo-mday .demo-offlabel{ position:static; }
+.demo-mnum{ font-size:.82rem; font-weight:700; align-self:flex-start; }
+.demo-mday.is-today .demo-mnum{ display:inline-flex; width:24px; height:24px; align-items:center; justify-content:center; border-radius:50%; background:var(--accent); color:#fff; }
+.demo-mev{ display:block; width:100%; text-align:left; border:none; border-left:3px solid var(--accent); border-radius:5px; background:#E3EFF2; color:var(--ink); font:inherit; font-size:.74rem; padding:2px 5px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; cursor:pointer; }
+.demo-mev.st-done{ background:#E6F4EC; border-left-color:#2f8f5b; } .demo-mev.st-no_show{ background:#FDF3E1; border-left-color:#B7791F; }
+.demo-mev.st-cancelled{ background:#F1F2F4; border-left-color:#8A93A0; text-decoration:line-through; }
+.demo-settings-box{ margin-top:16px; border:1px solid var(--line); border-radius:12px; padding:10px 14px; background:var(--panel); }
+.demo-settings-box > summary{ font-weight:700; cursor:pointer; min-height:32px; display:flex; align-items:center; }
+.demo-open .demo-card{ grid-template-columns:1fr; }
+.demo-open-when{ margin:0 0 8px; }
+@media (max-width:640px){ .demo-mday{ min-height:64px; } .demo-mev{ font-size:0; height:8px; padding:0; } }
