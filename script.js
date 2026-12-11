@@ -1638,7 +1638,7 @@ function enterApp(){
   if(typeof prepareRoute === 'function') prepareRoute();   // the saved section is set before the screen is drawn
   if(session.role === 'mechanic'){ document.getElementById('mechanicView').classList.remove('hidden'); initMechanicView(); if(typeof initMechanicScan === 'function') initMechanicScan(); }
   else if(session.role === 'shop'){ document.getElementById('shopView').classList.remove('hidden'); initShopView(); if(typeof checkShopSetupGate === 'function') checkShopSetupGate(); if(typeof maybeStartTour === 'function') maybeStartTour(); }
-  else if(session.role === 'admin'){ document.getElementById('adminView').classList.remove('hidden'); initAdminView(); if(typeof watchDemoRequests === 'function') watchDemoRequests(); if(typeof renderDemoRequests === 'function') renderDemoRequests(); }
+  else if(session.role === 'admin'){ document.getElementById('adminView').classList.remove('hidden'); initAdminView(); if(typeof watchDemoRequests === 'function') watchDemoRequests(); if(typeof renderDemoRequests === 'function') renderDemoRequests(); if(typeof startHumanCallWatch === 'function') startHumanCallWatch(); }
   else if(session.role === 'accountant'){ if(typeof accEnter === 'function') accEnter(); }   // Finance and invoices only (finance.js, v2 feature 10c)
   else { document.getElementById('fleetView').classList.remove('hidden'); initFleetView(); }
   if(typeof wo2Init === 'function') wo2Init();   // Work orders 2.0, for shops Relay switched on (wo2.js)

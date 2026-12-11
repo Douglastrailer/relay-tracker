@@ -7,6 +7,8 @@
 //  - a sales board: status tabs with counts, call-backs due today, results per day and this week, notes, city/state/website,
 //    filter by state, sort;
 //  - "Add numbers": a full form for one shop, or a CSV/Excel file (columns matched, checked before adding), or a pasted list.
+// v2.29 (0098): "Take over" on any live call moves it to Douglas's cell; settings for that phone and how long the call screen rings;
+//  phone alerts on this device (the call screen itself is human-call.js).
 // ============================================================
 const SALES_STATUS = { new: 'To call', calling: 'Calling now', no_answer: 'No answer', voicemail: 'Voicemail', talked: 'Spoke, no result',
   call_back: 'Call back', not_interested: 'Not interested', wants_demo: 'Wants a demo', do_not_call: 'Do not call', wrong_number: 'Wrong number', failed: 'Call failed' };
@@ -66,7 +68,7 @@ async function salesReadFile(file){
 
 async function salesLoad(){
   const [s, l, c, d, st] = await Promise.all([
-    sb.from('sales_settings').select('id, assistant_id, phone_number_id, daily_limit, call_from, call_to, timezone, weekdays_only, max_attempts, paused, updated_at').eq('id', 1).maybeSingle(),
+    sb.from('sales_settings').select('id, assistant_id, phone_number_id, daily_limit, call_from, call_to, timezone, weekdays_only, max_attempts, paused, updated_at, human_phone, human_ring_seconds').eq('id', 1).maybeSingle(),
     sb.from('sales_leads').select('*').order('id', { ascending: false }).limit(3000),
     sb.from('sales_calls').select('*').order('created_at', { ascending: false }).limit(300),
     sb.from('sales_dnc').select('*').order('created_at', { ascending: false }).limit(1000),
@@ -85,7 +87,8 @@ function salesCallCard(c, leadsById){
     <div class="sales-call-head"><b>${esc(who)}</b>${live ? salesTag('calling') : salesTag(c.outcome || 'talked')}
       <span class="meta">${esc(salesWhen(c.created_at))}${c.duration_seconds != null ? ' · ' + esc(salesDur(c.duration_seconds)) : ''}${c.cost != null ? ' · $' + Number(c.cost).toFixed(2) : ''}${lead.business ? ' · ' + esc(salesPhone(c.phone)) : ''}</span></div>
     ${live && c.listen_url ? `<p>${SALES_LIVE.id === c.id ? `<button type="button" class="btn-primary" data-saleslisten="${c.id}">${esc('Stop listening')}</button> <span class="sales-live-dot">Listening…</span>`
-      : `<button type="button" class="btn-primary" data-saleslisten="${c.id}">Listen live</button>`}</p>` : ''}
+      : `<button type="button" class="btn-primary" data-saleslisten="${c.id}">Listen live</button>`} <button type="button" class="ghost-btn" data-salestake="${c.id}">Take over</button></p>` : ''}
+    ${c.human_state && c.human_state !== 'ringing' ? `<p class="meta">${esc({ taken: 'You took this call.', declined: 'Asked for you: you pressed Not now.', missed: 'Asked for you: no answer in time.', failed: 'Could not move the call to you' + (c.human_error ? ': ' + c.human_error : '.') }[c.human_state] || '')}</p>` : ''}
     ${c.summary ? `<p class="sales-sum">${esc(c.summary)}</p>` : ''}
     ${c.notes ? `<p class="meta">Agent's note: ${esc(c.notes)}</p>` : ''}
     ${c.callback_at ? `<p class="meta">Call back: ${esc(salesWhen(c.callback_at))}</p>` : ''}
@@ -186,9 +189,10 @@ async function renderSalesAdmin(){
       <button type="button" class="ghost-btn" id="salesSettings">Settings</button></div></div>
     ${!ready ? `<p class="sales-warn">Add the Vapi phone number (your Twilio number) in Settings before calling.</p>` : ''}
     ${s.paused ? `<p class="sales-warn">Calling is paused. Turn it back on in Settings.</p>` : ''}
+    <div id="salesPushRow" class="sales-push-row"></div>
     <p class="meta">Calls ${esc(hours)} · ${callsToday} of ${s.daily_limit || 0} today · up to ${s.max_attempts || 3} tries per number · the agent says the call is recorded.</p>
     ${live.length ? `<div class="sales-livebox"><b>On a call now</b>${live.map(c => `<div class="sales-live-row"><span>${esc((leadsById[c.lead_id] || {}).business || salesPhone(c.phone))}</span>
-      ${c.listen_url ? `<button type="button" class="btn-primary" data-saleslisten="${c.id}">${SALES_LIVE.id === c.id ? 'Stop listening' : 'Listen live'}</button>` : '<span class="meta">Ringing…</span>'}</div>`).join('')}</div>` : ''}
+      ${c.listen_url ? `<button type="button" class="btn-primary" data-saleslisten="${c.id}">${SALES_LIVE.id === c.id ? 'Stop listening' : 'Listen live'}</button> <button type="button" class="ghost-btn" data-salestake="${c.id}">Take over</button>` : '<span class="meta">Ringing…</span>'}</div>`).join('')}</div>` : ''}
     <div class="stat-strip sales-stats">
       <div class="stat-box"><b>${due}</b><span>To call</span></div>
       <div class="stat-box"><b>${backToday.length}</b><span>Call back today</span></div>
@@ -248,6 +252,8 @@ async function renderSalesAdmin(){
   });
   host.querySelectorAll('[data-salesrec]').forEach(b => b.onclick = () => salesPlayRecording(Number(b.dataset.salesrec), b));
   host.querySelectorAll('[data-saleslisten]').forEach(b => b.onclick = () => salesListen(Number(b.dataset.saleslisten)));
+  host.querySelectorAll('[data-salestake]').forEach(b => b.onclick = () => humanTakeOver(Number(b.dataset.salestake)));
+  if(typeof humanPushRow === 'function') humanPushRow(document.getElementById('salesPushRow'));
   host.querySelectorAll('[data-salesdemo]').forEach(b => b.onclick = () => { const t = document.querySelector('.dash-tab[data-target="admin-requests"]'); if(t) t.click(); });
   const df = host.querySelector('#salesDncForm'); if(df) df.onsubmit = async e => {
     e.preventDefault(); const ph = host.querySelector('#salesDncPhone').value.trim(); if(!ph) return;
@@ -284,7 +290,7 @@ function salesStopListening(){
 function salesListen(callId){
   if(SALES_LIVE.id === callId){ salesStopListening(); renderSalesAdmin(); return; }
   salesStopListening();
-  const c = ((salesState.data || {}).calls || []).find(x => x.id === callId);
+  const c = ((salesState.data || {}).calls || []).find(x => x.id === callId) || (window.__humanCallRow && window.__humanCallRow.id === callId ? window.__humanCallRow : null);
   if(!c || !c.listen_url){ relayNotice('This call cannot be listened to.'); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if(!AC || typeof WebSocket === 'undefined'){ relayNotice('This browser cannot play the live call.'); return; }
@@ -301,7 +307,7 @@ function salesListen(callId){
     if(at < ctx.currentTime) at = ctx.currentTime + 0.08;
     src.start(at); at += buf.duration;
   };
-  ws.onclose = () => { if(SALES_LIVE.ws === ws){ salesStopListening(); renderSalesAdmin(); } };
+  ws.onclose = () => { if(SALES_LIVE.ws === ws){ salesStopListening(); renderSalesAdmin(); if(typeof humanCallRefresh === 'function') humanCallRefresh(); } };
   ws.onerror = () => { if(SALES_LIVE.ws === ws){ relayNotice('The live call could not be played. It may have just ended.'); } };
   renderSalesAdmin();
 }
@@ -416,13 +422,17 @@ function salesSettingsDialog(){
     <div class="sales-two"><label>Call from<input type="time" id="ssFrom" value="${esc(t(s.call_from) || '09:00')}"></label><label>Call until<input type="time" id="ssTo" value="${esc(t(s.call_to) || '17:00')}"></label></div>
     <label>Time zone<input type="text" id="ssTz" value="${esc(s.timezone || 'America/Chicago')}" placeholder="America/Chicago"></label>
     <label class="sales-check"><input type="checkbox" id="ssWeek" ${s.weekdays_only !== false ? 'checked' : ''}> Weekdays only</label>
+    <div class="sales-two"><label>Your cell (rings when you take a call)<input type="tel" id="ssHuman" value="${esc(salesPhone(s.human_phone || '+14172030461'))}" autocomplete="off"></label>
+      <label>Call screen rings for<select id="ssRing">${[15, 20, 25, 30, 45].map(n => `<option value="${n}" ${Number(s.human_ring_seconds || 25) === n ? 'selected' : ''}>${n} seconds</option>`).join('')}</select></label></div>
     <div class="sales-two"><label>Calls per day<input type="number" id="ssLimit" min="1" max="500" value="${Number(s.daily_limit || 30)}"></label><label>Tries per number<input type="number" id="ssTries" min="1" max="10" value="${Number(s.max_attempts || 3)}"></label></div>
     <div class="form-actions"><button type="submit" class="btn-primary">Save</button></div>
     <hr><p class="meta">After saving a new assistant, press this once so the agent sends results, demo requests and recordings back to Relay, and can be listened to live.</p>
     <button type="button" class="ghost-btn" id="ssConnect">Connect the agent to Relay</button>`;
   form.onsubmit = async e => {
     e.preventDefault(); const v = id => form.querySelector(id);
-    const rec = { paused: v('#ssPaused').checked, assistant_id: v('#ssAsst').value.trim() || null, phone_number_id: v('#ssPhone').value.trim() || null,
+    const cell = v('#ssHuman').value.replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+    if(!/^[2-9]\d{9}$/.test(cell)){ relayNotice('Your cell number: 10 digits, like (417) 203-0461.'); return; }
+    const rec = { human_phone: '+1' + cell, human_ring_seconds: Number(v('#ssRing').value) || 25, paused: v('#ssPaused').checked, assistant_id: v('#ssAsst').value.trim() || null, phone_number_id: v('#ssPhone').value.trim() || null,
       call_from: v('#ssFrom').value || '09:00', call_to: v('#ssTo').value || '17:00', timezone: v('#ssTz').value.trim() || 'America/Chicago',
       weekdays_only: v('#ssWeek').checked, daily_limit: Math.min(500, Math.max(1, Number(v('#ssLimit').value) || 30)), max_attempts: Math.min(10, Math.max(1, Number(v('#ssTries').value) || 3)) };
     const { error } = await sb.from('sales_settings').update(rec).eq('id', 1);

@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.28', date: '2026-12-10', note: 'Admin: sales board' };
+const RELAY_VERSION = { n: '2.29', date: '2026-12-10', note: 'Admin: demo calendar, talk to Douglas' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.29', '10 Dec 2026', ['Behind the scenes for the Relay team only. Nothing changes on your screens.']],
   ['2.28', '10 Dec 2026', ['Behind the scenes for the Relay team only. Nothing changes on your screens.']],
   ['2.27', '10 Dec 2026', ['Many-trailer invoices are now a simple list: one row per trailer with its unit, spot, work and amount. Tap "+ Add trailer", type the unit (or scan the VIN), the spot, pick the work, and press Add. Tap a trailer to change it.']],
   ['2.26', '9 Dec 2026', ['One invoice for many trailers: in an invoice, press "Many trailers". Each trailer has its own section with unit, VIN, year/make/model, spot, date and its own lines and total.',
