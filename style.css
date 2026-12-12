@@ -4104,3 +4104,99 @@ html[data-theme="dark"] .mt-row.is-empty .mt-work, body.dark .mt-row.is-empty .m
   .mt-two{ grid-template-columns:1fr 1fr; }
   .mt-line{ grid-template-columns:minmax(0, 1fr) 52px 76px 36px; gap:4px; }
 }
+
+/* ---------- v2.34: Email like Outlook (inbox.js) — computer: folders · list · email; phone: list, then the email full screen ---------- */
+.ib-ol{ grid-template-columns:200px minmax(280px, 380px) minmax(0, 1fr); gap:0; align-items:stretch; border:1px solid var(--line, #e3e7ea); border-radius:14px; overflow:hidden;
+  background:var(--card, #fff); min-height:calc(100vh - 230px); }
+.ib-ol svg{ width:18px; height:18px; flex:none; }
+.ib-ol .ib-folders{ display:flex; flex-direction:column; gap:10px; padding:12px; border-right:1px solid var(--line, #e3e7ea); background:var(--panel-2, #f6f8f9); }
+.ib-ol .ib-new{ display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:44px; }
+.ib-ol .ib-boxes{ flex-direction:column; gap:2px; margin:0; }
+.ib-ol .ib-box{ display:flex; align-items:center; gap:10px; width:100%; min-height:42px; padding:8px 10px; border:none; border-radius:9px; background:none; font-size:.92rem; font-weight:600; text-align:left; color:var(--ink, #14262b); }
+.ib-ol .ib-box span{ flex:1; }
+.ib-ol .ib-box:hover{ background:rgba(13,92,110,.07); }
+.ib-ol .ib-box.on{ background:rgba(13,92,110,.13); color:var(--teal, #0D5C6E); border:none; }
+.ib-count{ min-width:22px; padding:1px 7px; border-radius:999px; background:var(--teal, #0D5C6E); color:#fff; font-size:.75rem; text-align:center; }
+.ib-count.hidden{ display:none; }
+.ib-ol .ib-list-col{ display:flex; flex-direction:column; border-right:1px solid var(--line, #e3e7ea); min-height:0; }
+.ib-list-head{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:12px 14px 4px; }
+.ib-list-head h3{ margin:0; font-size:1.05rem; }
+.ib-ol .ib-tools{ padding:6px 12px 8px; margin:0; border-bottom:1px solid var(--line, #e3e7ea); }
+.ib-ol .ib-list{ gap:0; max-height:calc(100vh - 300px); flex:1; }
+.ib-row-wrap{ position:relative; overflow:hidden; border-bottom:1px solid var(--line, #eef1f3); }
+.ib-row-wrap.gone{ max-height:0; opacity:0; transition:max-height .25s ease, opacity .2s ease; }
+.ib-swipe-under{ position:absolute; inset:0; display:flex; align-items:center; justify-content:flex-end; padding-right:18px; background:#2f8f5b; color:#fff; font-weight:700; opacity:0; }
+.ib-row-wrap.swiping .ib-swipe-under{ opacity:1; }
+.ib-ol .ib-row{ position:relative; flex-direction:row; align-items:flex-start; gap:10px; border:none; border-radius:0; padding:11px 14px; background:var(--card, #fff); transition:transform .2s ease; }
+.ib-ol .ib-row:hover{ background:rgba(13,92,110,.04); }
+.ib-ol .ib-row.is-open{ background:rgba(13,92,110,.1); box-shadow:inset 3px 0 0 var(--teal, #0D5C6E); }
+.ib-ol .ib-row.is-unread{ box-shadow:inset 3px 0 0 var(--teal, #0D5C6E); }
+.ib-row-main{ display:flex; flex-direction:column; gap:2px; min-width:0; flex:1; }
+.ib-row-subj{ font-size:.86rem; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ib-row.is-unread .ib-row-subj{ color:var(--teal, #0D5C6E); }
+.ib-ol .ib-row-prev{ display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ib-row-time{ white-space:nowrap; font-size:.75rem; }
+.ib-av{ --h:190; flex:none; width:36px; height:36px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; font-weight:700; font-size:.8rem;
+  background:hsl(var(--h) 45% 88%); color:hsl(var(--h) 45% 26%); }
+.ib-av.big{ width:44px; height:44px; font-size:.95rem; }
+.ib-ol .ib-thread-col{ border-radius:0; padding:0; min-height:0; }
+.ib-ol .ib-empty{ display:flex; flex-direction:column; align-items:center; gap:6px; }
+.ib-ol .ib-empty svg{ width:44px; height:44px; color:var(--line-strong, #b8c3c7); }
+.ib-ol .ib-thread-head{ position:sticky; top:0; z-index:2; display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:10px 16px 12px; background:var(--card, #fff); }
+.ib-read-bar{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.ib-ol .ib-acts .ghost-btn, .ib-ol .ib-back{ display:inline-flex; align-items:center; gap:6px; min-height:38px; padding:6px 12px; }
+.ib-ol .ib-back{ display:none; }
+.ib-subject{ margin:2px 0 0; font-size:1.25rem; line-height:1.3; overflow-wrap:anywhere; }
+.ib-ol .ib-who{ flex-direction:row; align-items:center; gap:10px; flex:none; min-width:0; }
+.ib-ol .ib-row-prev > .meta{ display:inline; }
+.ib-ol .ib-who > span{ display:flex; flex-direction:column; min-width:0; }
+.ib-ol .ib-msgs{ padding:14px 16px; gap:10px; max-height:calc(100vh - 520px); }
+.ib-ol .ib-msg{ max-width:100%; align-self:stretch; background:var(--card, #fff); border:1px solid var(--line, #e3e7ea); border-left:3px solid var(--line-strong, #b8c3c7); border-radius:10px; padding:12px 14px; }
+.ib-ol .ib-msg.out{ border-left-color:var(--teal, #0D5C6E); background:rgba(13,92,110,.04); }
+.ib-ol .ib-msg.is-folded{ cursor:pointer; padding:8px 14px; }
+.ib-ol .ib-msg.is-folded .ib-text{ max-height:1.4em; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; color:var(--soft, #4a5c61); }
+.ib-ol .ib-msg.is-folded :is(.ib-files, .ib-warn, .ib-subj, [data-ibmore]){ display:none; }
+.ib-ol .ib-compose{ padding:10px 16px 14px; background:var(--card, #fff); }
+.ib-ol .ib-compose .btn-primary{ display:inline-flex; align-items:center; gap:6px; }
+.ib-ol .ib-noreply{ padding:10px 16px; }
+/* medium screens: the folders become a row above the list */
+@media (max-width:1180px) and (min-width:761px){
+  .ib-ol{ grid-template-columns:minmax(260px, 340px) minmax(0, 1fr); grid-template-rows:auto 1fr; }
+  .ib-ol .ib-folders{ grid-column:1; grid-row:1; border-bottom:1px solid var(--line, #e3e7ea); }
+  .ib-ol .ib-boxes{ flex-direction:row; flex-wrap:wrap; }
+  .ib-ol .ib-box{ width:auto; min-height:36px; padding:6px 10px; font-size:.84rem; }
+  .ib-ol .ib-box svg{ display:none; }
+  .ib-ol .ib-list-col{ grid-column:1; grid-row:2; }
+  .ib-ol .ib-thread-col{ grid-column:2; grid-row:1 / span 2; }
+}
+/* phones: the list fills the screen; an email opens full screen with a back arrow; "New email" on top */
+@media (max-width:760px){
+  .ib-ol{ display:block; border:none; border-radius:0; min-height:0; background:none; }
+  .ib-ol .ib-folders{ flex-direction:row; padding:0 0 8px; border:none; background:none; overflow-x:auto; }
+  .ib-ol .ib-folders{ flex-direction:column; align-items:stretch; }
+  .ib-ol .ib-new{ min-height:46px; }
+  .ib-ol .ib-boxes{ flex-direction:row; flex-wrap:nowrap; gap:6px; }
+  .ib-ol .ib-box{ width:auto; white-space:nowrap; min-height:38px; padding:6px 12px; border:1px solid var(--line, #d9dee2); border-radius:999px; font-size:.85rem; }
+  .ib-ol .ib-box svg{ display:none; }
+  .ib-ol .ib-box.on{ background:var(--teal, #0D5C6E); color:#fff; border-color:var(--teal, #0D5C6E); }
+  .ib-ol .ib-box.on .ib-count{ background:#fff; color:var(--teal, #0D5C6E); }
+  .ib-ol .ib-list-col{ border:1px solid var(--line, #e3e7ea); border-radius:12px; overflow:hidden; background:var(--card, #fff); }
+  .ib-ol .ib-list{ max-height:none; }
+  .ib-ol .ib-row{ padding:12px; min-height:72px; }
+  .ib-ol.has-open .ib-list-col{ display:block; }
+  .ib-ol .ib-thread-col{ display:none; }
+  .ib-ol.has-open .ib-thread-col{ display:flex; position:fixed; inset:0; z-index:900; background:var(--card, #fff); overflow:auto; padding-bottom:env(safe-area-inset-bottom); }
+  .ib-ol .ib-back{ display:inline-flex; }
+  .ib-ol .ib-read-bar{ flex-wrap:nowrap; }
+  .ib-ol .ib-acts{ flex-wrap:nowrap; overflow-x:auto; }
+  .ib-ol .ib-acts .ghost-btn span{ display:none; }
+  .ib-ol .ib-acts .ghost-btn[data-ibdoc]{ font-size:.8rem; }
+  .ib-ol .ib-acts .ghost-btn{ min-width:42px; min-height:42px; justify-content:center; padding:6px 10px; }
+  .ib-subject{ font-size:1.1rem; }
+  .ib-ol .ib-msgs{ max-height:none; flex:1; overflow:visible; }
+  .ib-ol .ib-compose{ position:sticky; bottom:0; border-top:1px solid var(--line, #e3e7ea); box-shadow:0 -6px 14px rgba(0,0,0,.05); }
+  .ib-ol .ib-compose-row > .meta{ display:none; }
+  .ib-ol .ib-compose textarea{ min-height:60px; }
+  .ib-ol .ib-compose-row{ flex-direction:row !important; justify-content:flex-end; }
+}
+html[data-theme="dark"] .ib-av, body.dark .ib-av{ background:hsl(var(--h) 30% 28%); color:hsl(var(--h) 60% 88%); }

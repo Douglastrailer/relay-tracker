@@ -111,7 +111,7 @@ async function renderMessages(panel){
   refreshMsgBadge();
   // v2 feature 11: customers' email replies are in Messages; the list below is work order messages
   const cust = typeof IB !== 'undefined' && typeof ibCan === 'function' && ibCan()
-    ? `<button type="button" class="hdr-row hdr-msg hdr-inbox${IB.unread ? ' is-new' : ''}" id="hdrOpenInbox"><span class="hdr-kind">Customers</span><b>${IB.unread ? relayFmt(IB.unread === 1 ? '{n} unread customer message' : '{n} unread customer messages', { n: IB.unread }) : 'Customer messages'}</b><span class="hdr-msg-body">Open Messages</span></button>` : '';
+    ? `<button type="button" class="hdr-row hdr-msg hdr-inbox${IB.unread ? ' is-new' : ''}" id="hdrOpenInbox"><span class="hdr-kind">Customers</span><b>${IB.unread ? relayFmt(IB.unread === 1 ? '{n} unread customer message' : '{n} unread customer messages', { n: IB.unread }) : 'Customer messages'}</b><span class="hdr-msg-body">${relayFmt('Open Email')}</span></button>` : '';
   const wire = () => { const o = document.getElementById('hdrOpenInbox'); if(o) o.onclick = () => { closeHdr(); if(typeof ibGoTo === 'function') ibGoTo(); }; };
   if(!list.length){ panel.innerHTML = '<div class="hdr-head">Messages</div>' + cust + '<div class="hdr-empty">No work order messages yet.</div>'; wire(); return; }
   const ago = ts => { const m = Math.round((Date.now() - new Date(ts).getTime()) / 60000); return m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' d'; };
