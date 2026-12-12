@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.34', date: '2026-12-11', note: 'Email like Outlook' };
+const RELAY_VERSION = { n: '2.35', date: '2026-12-11', note: 'Connect your own email' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.35', '11 Dec 2026', ['Connect your own email (Gmail, Yahoo, iCloud and others) in Settings → Company: its Inbox comes into Email, never spam.', 'Once connected, invoices, estimates and answers go out from your own address. Your Relay address stays as the backup.']],
   ['2.34', '11 Dec 2026', ['Messages is now called Email, and it works like Outlook: folders, your list and the email side by side on a computer.', 'On a phone: tap an email to read it full screen, swipe it left to archive, and "New email" is at the top.']],
   ['2.33', '11 Dec 2026', ['Behind the scenes for the Relay team only. Nothing changes on your screens.']],
   ['2.32', '11 Dec 2026', ['Behind the scenes for the Relay team only. Nothing changes on your screens.']],

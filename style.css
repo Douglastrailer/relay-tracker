@@ -4200,3 +4200,17 @@ html[data-theme="dark"] .mt-row.is-empty .mt-work, body.dark .mt-row.is-empty .m
   .ib-ol .ib-compose-row{ flex-direction:row !important; justify-content:flex-end; }
 }
 html[data-theme="dark"] .ib-av, body.dark .ib-av{ background:hsl(var(--h) 30% 28%); color:hsl(var(--h) 60% 88%); }
+
+/* ---------- v2.35: Settings → Company → Connect your email (mailconnect.js) ---------- */
+.mc-box{ margin:4px 0 12px; }
+.mc-card{ border:1px solid var(--line, #e3e7ea); border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; gap:4px; background:var(--card, #fff); }
+.mc-card.bad{ border-color:var(--danger, #B42318); box-shadow:inset 3px 0 0 var(--danger, #B42318); }
+.mc-line{ display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+.mc-acts{ display:flex; gap:12px; align-items:center; margin-top:6px; flex-wrap:wrap; }
+.mc-provs{ display:flex; flex-wrap:wrap; gap:6px; }
+.mc-prov{ min-height:40px; padding:6px 14px; border:1px solid var(--line, #d9dee2); border-radius:999px; background:var(--card, #fff); font:inherit; font-weight:600; cursor:pointer; color:inherit; }
+.mc-prov.on{ background:var(--teal, #0D5C6E); border-color:var(--teal, #0D5C6E); color:#fff; }
+.mc-steps{ margin:0; padding-left:20px; display:flex; flex-direction:column; gap:4px; }
+.mc-link{ align-self:flex-start; display:inline-flex; align-items:center; text-decoration:none; }
+.mc-form input[type=password], .mc-form input[type=email]{ font:inherit; min-height:42px; padding:8px 10px; border:1px solid var(--line, #d9dee2); border-radius:8px; }
+.mc-form .btn-primary, .mc-box .ghost-btn{ min-height:44px; padding:0 18px; }

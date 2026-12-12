@@ -73,7 +73,9 @@ async function ibLoadList(){
   if(error){ list.innerHTML = `<p class="form-error">${esc(friendlyError(error).message)}</p>`; return; }
   const d = data || {}; IB.rows = d.rows || []; IB.address = d.address || IB.address; ibSetUnread(Number(d.unread || 0));
   const a = document.getElementById('ibAddress');
-  if(a && IB.address) a.innerHTML = ibAdmin() ? `Email sent to <b>${esc(IB.address)}</b> comes here` : `Customers reply to <b>${esc(IB.address)}</b>`;
+  if(a && IB.address) a.innerHTML = ibAdmin() ? `Email sent to <b>${esc(IB.address)}</b> comes here`
+    : d.mailbox ? `${relayFmt('Your email')} <b>${esc(d.mailbox)}</b> · ${relayFmt('also')} <b>${esc(IB.address)}</b>`   // v2.35: a connected mailbox
+    : `Customers reply to <b>${esc(IB.address)}</b>`;
   const cnt = document.getElementById('ibListCount'); if(cnt) cnt.textContent = IB.rows.length ? relayFmt(IB.rows.length === 1 ? '{n} conversation' : '{n} conversations', { n: IB.rows.length }) : '';
   list.innerHTML = IB.rows.length ? IB.rows.map(r => `<div class="ib-row-wrap" data-ibswipe="${r.id}"><div class="ib-swipe-under" aria-hidden="true">${IB.box === 'archived' ? 'Move back' : 'Archive'}</div>
     <button type="button" class="ib-row${r.unread ? ' is-unread' : ''}${IB.open === r.id ? ' is-open' : ''}" data-ibconv="${r.id}" role="listitem">
