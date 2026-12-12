@@ -14,7 +14,7 @@ const SALES_STATUS = { new: 'To call', calling: 'Calling now', no_answer: 'No an
   call_back: 'Call back', not_interested: 'Not interested', wants_demo: 'Wants a demo', do_not_call: 'Do not call', wrong_number: 'Wrong number', failed: 'Call failed' };
 const SALES_TONE = { wants_demo: 'good', call_back: 'warn', calling: 'live', not_interested: 'muted', do_not_call: 'bad', wrong_number: 'muted', failed: 'bad' };
 // the board's tabs: a name and which statuses it shows
-const SALES_TABS = [['all', 'All', null], ['new', 'To call', ['new', 'failed']], ['call_back', 'Call back', ['call_back']], ['wants_demo', 'Want a demo', ['wants_demo']],
+const SALES_TABS = [['all', 'All', null], ['new', 'To call', ['new', 'failed']], ['call_back', 'Call back', ['call_back']],
   ['talked', 'Spoke', ['talked']], ['no_answer', 'No answer', ['no_answer', 'voicemail', 'calling']], ['not_interested', 'Not interested', ['not_interested', 'wrong_number']],
   ['do_not_call', 'Do not call', ['do_not_call']]];
 const salesState = { view: 'numbers', tab: 'all', q: '', st: '', sort: 'new', open: new Set(), data: null };
@@ -95,7 +95,7 @@ function salesCallCard(c, leadsById){
   const live = salesLiveCall(c);
   const hasRec = !live && (c.recording_path || c.recording_url) && Number(c.duration_seconds || 0) > 0;
   return `<article class="sales-call" id="salesCall${c.id}" data-salescallid="${c.id}">
-    <div class="sales-call-head"><b>${esc(who)}</b>${live ? salesTag('calling') : salesTag(c.outcome || 'talked')}
+    <div class="sales-call-head">${c.lead_id ? `<button type="button" class="text-btn sales-shoplink" data-salescrm="${c.lead_id}"><b>${esc(who)}</b></button>` : `<b>${esc(who)}</b>`}${live ? salesTag('calling') : salesTag(c.outcome || 'talked')}
       <span class="meta">${esc(salesWhen(c.created_at))}${c.duration_seconds != null ? ' · ' + esc(salesDur(c.duration_seconds)) : ''}${c.cost != null ? ' · $' + Number(c.cost).toFixed(2) : ''}${lead.business ? ' · ' + esc(salesPhone(c.phone)) : ''}</span></div>
     ${live && c.listen_url ? `<p>${SALES_LIVE.id === c.id ? `<button type="button" class="btn-primary" data-saleslisten="${c.id}">${esc('Stop listening')}</button> <span class="sales-live-dot">Listening…</span>`
       : `<button type="button" class="btn-primary" data-saleslisten="${c.id}">Listen live</button>`} <button type="button" class="ghost-btn" data-salestake="${c.id}">Take over</button></p>` : ''}
@@ -167,6 +167,7 @@ async function renderSalesAdmin(){
         <div class="sales-st">${salesTag(l.status)}<span class="meta">${l.attempts ? `${l.attempts} ${l.attempts === 1 ? 'try' : 'tries'} · ${esc(salesWhen(l.last_called_at))}` : 'Not called yet'}${l.status === 'call_back' && l.callback_at ? ' · back ' + esc(salesWhen(l.callback_at)) : ''}</span></div>
         <div class="sales-act">
           <button type="button" class="ghost-btn" data-salescall="${l.id}" ${l.status === 'do_not_call' || l.status === 'calling' || !ready ? 'disabled' : ''}>Call</button>
+          <button type="button" class="text-btn" data-salescrm="${l.id}">Shop</button>
           <button type="button" class="text-btn" data-salesopen="${l.id}" aria-expanded="${open}">${open ? 'Hide' : 'Details'}${lc.length ? ` (${lc.length})` : ''}</button>
           ${l.status !== 'do_not_call' ? `<button type="button" class="text-btn" data-salesdnc="${esc(l.phone)}">Don't call</button>` : ''}
           <button type="button" class="text-btn danger" data-salesdel="${l.id}" aria-label="Remove ${esc(l.business)}">Remove</button>
@@ -229,6 +230,8 @@ async function renderSalesAdmin(){
     if(!(await relayConfirm({ message: `Call the next ${n} ${n === 1 ? 'number' : 'numbers'} now? The AI agent calls them right away and each call uses Vapi and Twilio minutes.`, confirmText: 'Call now' }))) return;
     await salesPlace({ action: 'call', count: n });
   };
+  // v2.33: a shop's name or "Shop" opens the same CRM panel as the Pipeline and the Calendar
+  host.querySelectorAll('[data-salescrm]').forEach(b => b.onclick = () => { if(typeof crmOpen === 'function') crmOpen(Number(b.dataset.salescrm)); });
   host.querySelectorAll('[data-salescall]').forEach(b => b.onclick = async () => {
     const l = leadsById[b.dataset.salescall];
     if(!(await relayConfirm({ message: `Call ${l ? l.business : 'this number'} now?`, confirmText: 'Call now' }))) return;

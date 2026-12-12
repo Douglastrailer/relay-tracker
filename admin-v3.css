@@ -543,3 +543,30 @@ html[data-theme="dark"] .crm-flag.f-nostep, body.dark .crm-flag.f-nostep{ color:
 .demo-open .demo-card{ grid-template-columns:1fr; }
 .demo-open-when{ margin:0 0 8px; }
 @media (max-width:640px){ .demo-mday{ min-height:64px; } .demo-mev{ font-size:0; height:8px; padding:0; } }
+
+/* ---------- v2.33: one Sales page (sales-hub.js): the tabs and the Today bar on top of Pipeline / Calls / Calendar ---------- */
+.dash-tab.sales-sub{ display:none !important; }
+.sales-hubbar{ display:flex; flex-direction:column; gap:10px; margin:0 0 14px; }
+.sales-hubbar:empty{ display:none; }
+.hub-tabs{ display:inline-flex; align-self:flex-start; border:1px solid var(--line); border-radius:999px; overflow:hidden; background:var(--panel); }
+.hub-tab{ min-height:42px; padding:6px 20px; border:none; background:none; font:inherit; font-weight:700; color:var(--ink-soft); cursor:pointer; }
+.hub-tab.on{ background:var(--accent); color:#fff; }
+.hub-tab:focus-visible{ outline:3px solid var(--accent-soft, rgba(13,92,110,.35)); outline-offset:-3px; }
+.hub-today{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; }
+.hub-today-item{ display:flex; align-items:center; gap:10px; text-align:left; padding:10px 12px; min-height:56px; border:1px solid var(--line); border-radius:12px; background:var(--panel); font:inherit; color:var(--ink); cursor:pointer; }
+.hub-today-item:hover, .hub-today-item:focus-visible{ border-color:var(--accent); outline:none; }
+.hub-today-item b{ font-size:1.45rem; line-height:1; min-width:26px; color:var(--ink-soft); }
+.hub-today-item.has b{ color:var(--accent); }
+.hub-today-item.live.has b{ color:#0d6e7c; } .hub-today-item.live.has{ box-shadow:inset 3px 0 0 #14a0b4; }
+.hub-today-item.late.has b{ color:var(--danger, #B42318); } .hub-today-item.late.has{ box-shadow:inset 3px 0 0 var(--danger, #B42318); }
+.hub-today-item span{ display:flex; flex-direction:column; font-weight:600; font-size:.88rem; }
+.hub-today-item small{ font-weight:500; color:var(--ink-soft); font-size:.76rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:22ch; }
+@media (max-width:760px){ .hub-today{ grid-template-columns:repeat(2, minmax(0, 1fr)); } .hub-tabs{ align-self:stretch; } .hub-tab{ flex:1; padding:6px 8px; } }
+/* the shop panel's quick actions */
+.crm-p-acts{ display:flex; flex-wrap:wrap; gap:8px; }
+.crm-p-acts .btn-primary, .crm-p-acts .ghost-btn{ min-height:42px; padding:0 14px; }
+/* follow-ups on the calendar */
+.demo-task{ position:absolute; z-index:1; left:2px; right:2px; height:20px; display:flex; align-items:center; gap:4px; padding:0 6px; border:1px dashed var(--accent); border-radius:6px;
+  background:rgba(255,255,255,.85); color:var(--ink); font:inherit; font-size:.72rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+.demo-task.late{ border-color:var(--danger, #B42318); color:var(--danger, #B42318); }
+.demo-mtask{ display:block; width:100%; text-align:left; border:1px dashed var(--accent); border-radius:5px; background:none; color:var(--ink-soft); font:inherit; font-size:.72rem; padding:1px 5px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; cursor:pointer; }

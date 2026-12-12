@@ -255,6 +255,10 @@ async function crmOpen(id){
       <div class="crm-p-val"><span class="meta">Monthly value</span><b>${c.value != null ? crmMoney(c.value) : '—'}</b></div>
       <button type="button" class="ghost-btn" id="cpEdit">Edit details</button></div>
     ${c.stage === 'lost' && c.lost_reason ? `<p class="crm-lostnote">Lost: ${esc(c.lost_reason)}</p>` : ''}
+    <div class="crm-p-acts">${c.source === 'list' && c.phone && !['do_not_call', 'calling'].includes(c.status) && !['trial', 'customer'].includes(c.stage) && !c.org_id ? `<button type="button" class="btn-primary" id="cpCallAi">Call with AI now</button>` : ''}
+      <button type="button" class="ghost-btn" id="cpBook">Book a demo</button>
+      <button type="button" class="ghost-btn" id="cpFocusTask">Add follow-up</button>
+      <button type="button" class="ghost-btn" id="cpFocusLog">Log</button></div>
     <div class="crm-p-contact">
       ${c.contact ? `<span>${esc(c.contact)}</span>` : ''}
       ${c.phone ? `<a href="tel:${esc(c.phone)}">${esc(crmPhone(c.phone))}</a>` : ''}
@@ -290,6 +294,17 @@ async function crmOpen(id){
   const again = () => crmOpen(id);
   el.querySelector('#cpStage').onchange = e => { const s = e.target.value; e.target.value = c.stage; crmMove(id, s, again); };
   el.querySelector('#cpEdit').onclick = () => crmEdit(id);
+  // v2.33: the same panel from every Sales tab, with the next steps one tap away
+  const callAi = el.querySelector('#cpCallAi');
+  if(callAi) callAi.onclick = async () => {
+    if(!(await relayConfirm({ message: `Call ${c.business} with the AI now?`, confirmText: 'Call now' }))) return;
+    callAi.disabled = true;
+    if(typeof salesPlace === 'function') await salesPlace({ action: 'call', lead_ids: [id] });
+    again();
+  };
+  el.querySelector('#cpBook').onclick = () => crmBookDemo(c);
+  el.querySelector('#cpFocusTask').onclick = () => { const i = el.querySelector('#cpTaskTitle'); i.scrollIntoView({ block: 'center' }); i.focus(); };
+  el.querySelector('#cpFocusLog').onclick = () => { const i = el.querySelector('#cpLogBody'); i.scrollIntoView({ block: 'center' }); i.focus(); };
   el.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { el.querySelector('#cpTaskWhen').value = b.dataset.q === 'mon' ? crmQuick(0, true) : crmQuick(Number(b.dataset.q)); });
   el.querySelector('#cpTask').onsubmit = async e => {
     e.preventDefault();
@@ -344,6 +359,17 @@ async function crmOpen(id){
     closeFormSheet(); recordsToast('Deleted'); renderCrm();
   };
   openFormSheet(c.business, [el], () => { crm.open = null; });
+}
+
+// Book a demo from the shop panel: the calendar's booking form, filled in with this shop
+async function crmBookDemo(c){
+  if(typeof demoBookDialog !== 'function') return;
+  if(typeof demoCal !== 'undefined' && !demoCal.data && typeof demoLoad === 'function'){
+    const d = await demoLoad(); if(d.error){ relayFail(d.error, 'Could not open the calendar'); return; } demoCal.data = d;
+  }
+  const tz = (demoCal.data.settings && demoCal.data.settings.timezone) || crmTz();
+  const t = new Date(Date.now() + Math.max(1, Number(demoCal.data.settings.demo_notice_hours) || 0) * 3600000); t.setUTCMinutes(Math.ceil(t.getUTCMinutes() / 15) * 15, 0, 0);
+  demoBookDialog(demoUtcToLocalInput(t.toISOString(), tz), { business: c.business, name: c.contact, email: c.email, phone: c.phone ? crmPhone(c.phone) : '' });
 }
 
 // a call on the timeline: open it on Sales calls (recording, transcript)

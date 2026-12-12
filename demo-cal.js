@@ -9,7 +9,7 @@
 // yourself, click a demo for its details); settings and days off fold away.
 // ============================================================
 const DEMO_ST = { booked: 'Booked', done: 'Done', no_show: 'No-show', cancelled: 'Cancelled' };
-const demoCal = { past: false, data: null, view: null, anchor: null, settings: false };
+const demoCal = { past: false, data: null, view: null, anchor: null, settings: false, tasks: [] };
 
 // a date and time typed in a time zone ("2026-12-11T14:00") -> ISO in UTC
 function demoLocalToUtc(local, tz){
@@ -102,8 +102,10 @@ const DEMO_PX = 72;
 function demoGrid(days, data, tz){
   const s = data.settings, today = demoToday(tz), now = demoParts(new Date().toISOString(), tz);
   const shown = data.bookings.map(b => ({ b, p: demoParts(b.starts_at, tz) })).filter(x => days.includes(x.p.ymd));
+  const tasks = (demoCal.tasks || []).map(t => ({ t, p: demoParts(t.due_at, tz) })).filter(x => days.includes(x.p.ymd));   // v2.33: follow-ups too
   let sh = 8, eh = 18;
   shown.forEach(x => { sh = Math.min(sh, Math.floor(x.p.min / 60)); eh = Math.max(eh, Math.ceil((x.p.min + x.b.minutes) / 60)); });
+  tasks.forEach(x => { sh = Math.min(sh, Math.floor(x.p.min / 60)); eh = Math.max(eh, Math.ceil((x.p.min + 20) / 60)); });
   eh = Math.min(24, Math.max(eh, sh + 1));
   const total = (eh - sh) * DEMO_PX, blocked = new Set(data.blocks.map(x => x.day));
   const soon = demoParts(new Date(Date.now() + (Number(s.demo_notice_hours) || 0) * 3600000).toISOString(), tz);
@@ -114,7 +116,7 @@ function demoGrid(days, data, tz){
       return `<button type="button" class="sch-ev demo-ev st-${esc(b.status)}${it.e - it.s <= 20 ? ' short' : ''}" data-demoev="${b.id}" style="top:${top.toFixed(1)}px;height:${h.toFixed(1)}px;left:calc(${(100 / it.cols * it.col).toFixed(3)}% + 2px);width:calc(${(100 / it.cols).toFixed(3)}% - 4px)"
         aria-label="${esc(demoTime(b.starts_at, tz) + ', ' + (b.business || b.name) + ', ' + (DEMO_ST[b.status] || b.status))}">
         <span class="sch-ev-time">${esc(demoFmt(b.starts_at, tz, { hour: 'numeric', minute: '2-digit' }))}${b.status !== 'booked' ? ' · ' + esc(DEMO_ST[b.status] || b.status) : ''}</span><b>${esc(b.business || b.name)}</b>${b.business && b.name ? `<span class="sch-ev-reason">${esc(b.name)}</span>` : ''}</button>`;
-    }).join('');
+    }).join('') + tasks.filter(x => x.p.ymd === d).map(x => `<button type="button" class="demo-task${Date.parse(x.t.due_at) < Date.now() ? ' late' : ''}" data-demotask="${x.t.lead_id}" style="top:${((x.p.min - sh * 60) / 60 * DEMO_PX).toFixed(1)}px" title="${esc(x.t.title + ' · ' + (x.t.business || ''))}">✓ ${esc(x.t.title)} · ${esc(x.t.business || '')}</button>`).join('');
     // greyed: the past and anything sooner than the notice (the AI never books there; Douglas still can)
     const greyTo = d < today ? total : d === soon.ymd ? (soon.min - sh * 60) / 60 * DEMO_PX : d < soon.ymd ? total : 0;
     const nowTop = d === today ? (now.min - sh * 60) / 60 * DEMO_PX : -1;
@@ -133,12 +135,14 @@ function demoMonth(days, data, tz){
   const today = demoToday(tz), month = demoCal.anchor.slice(0, 7), blocked = new Set(data.blocks.map(x => x.day));
   const byDay = {};
   data.bookings.forEach(b => { const d = demoParts(b.starts_at, tz).ymd; (byDay[d] = byDay[d] || []).push(b); });
+  const tByDay = {}; (demoCal.tasks || []).forEach(t => { const d = demoParts(t.due_at, tz).ymd; (tByDay[d] = tByDay[d] || []).push(t); });
   return `<div class="demo-month"><div class="demo-mhead">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => `<div>${x}</div>`).join('')}</div>
     <div class="demo-mgrid">${days.map(d => { const list = (byDay[d] || []).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
       return `<div class="demo-mday${d.slice(0, 7) !== month ? ' other' : ''}${d === today ? ' is-today' : ''}${blocked.has(d) ? ' is-off' : ''}" data-demomday="${d}" role="button" tabindex="0" aria-label="${esc(demoFmtYmd(d, { weekday: 'long', month: 'long', day: 'numeric' }) + (list.length ? ', ' + list.length + ' demos' : ''))}">
         <span class="demo-mnum">${+d.slice(8)}</span>${blocked.has(d) ? '<span class="demo-offlabel">Day off</span>' : ''}
         ${list.slice(0, 3).map(b => `<button type="button" class="demo-mev st-${esc(b.status)}" data-demoev="${b.id}">${esc(demoFmt(b.starts_at, tz, { hour: 'numeric', minute: '2-digit' }))} ${esc(b.business || b.name)}</button>`).join('')}
-        ${list.length > 3 ? `<span class="meta">+ ${list.length - 3} more</span>` : ''}</div>`; }).join('')}</div></div>`;
+        ${list.length > 3 ? `<span class="meta">+ ${list.length - 3} more</span>` : ''}
+        ${(tByDay[d] || []).slice(0, 2).map(t => `<button type="button" class="demo-mtask" data-demotask="${t.lead_id}">✓ ${esc(t.title)} · ${esc(t.business || '')}</button>`).join('')}${(tByDay[d] || []).length > 2 ? `<span class="meta">+ ${(tByDay[d] || []).length - 2} follow-ups</span>` : ''}</div>`; }).join('')}</div></div>`;
 }
 
 async function renderDemoCal(){
@@ -156,6 +160,11 @@ async function renderDemoCal(){
   const byDay = upcoming.reduce((a, b) => { const d = demoDay(b.starts_at, tz); (a[d] = a[d] || []).push(b); return a; }, {});
   const todayKey = demoDay(new Date().toISOString(), tz);
   const days = demoRange();
+  // v2.33 (0102): open CRM follow-ups in this range show on the calendar too (before 0102: none)
+  try {
+    const r = await sb.rpc('crm_tasks_between', { p_from: demoLocalToUtc(days[0] + 'T00:00', tz), p_to: demoLocalToUtc(demoAddDays(days[days.length - 1], 1) + 'T00:00', tz) });
+    demoCal.tasks = r && !r.error && Array.isArray(r.data) ? r.data : [];
+  } catch(_){ demoCal.tasks = []; }
   host.innerHTML = `<div class="section-head"><h2>Demo calendar</h2><span class="meta">Times in ${esc(tz)}</span></div>
     ${!s.demo_meet_link ? `<p class="sales-warn">Add your Google Meet link in Settings below, so every booked demo gets it.</p>` : ''}
     <div class="stat-strip demo-stats">
@@ -205,16 +214,17 @@ async function renderDemoCal(){
   host.querySelector('#demoNew').onclick = () => { const t = new Date(Date.now() + Math.max(1, Number(s.demo_notice_hours) || 0) * 3600000); t.setUTCMinutes(Math.ceil(t.getUTCMinutes() / 15) * 15, 0, 0); demoBookDialog(demoUtcToLocalInput(t.toISOString(), tz)); };
   // a click on an empty time books there (the nearest 15 minutes above the click)
   host.querySelectorAll('[data-demoday]').forEach(col => col.addEventListener('click', e => {
-    if(e.target.closest('[data-demoev]')) return;
+    if(e.target.closest('[data-demoev], [data-demotask]')) return;
     const sh = Number(col.closest('[data-demosh]').dataset.demosh), r = col.getBoundingClientRect();
     const mins = Math.max(0, Math.min(1425, sh * 60 + Math.floor(((e.clientY - r.top) / DEMO_PX * 60) / 15) * 15));
     demoBookDialog(`${col.dataset.demoday}T${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`);
   }));
   host.querySelectorAll('[data-demomday]').forEach(c => {
-    const open = e => { if(e.target.closest('[data-demoev]')) return; demoCal.anchor = c.dataset.demomday; demoCal.view = 'day'; renderDemoCal(); };
+    const open = e => { if(e.target.closest('[data-demoev], [data-demotask]')) return; demoCal.anchor = c.dataset.demomday; demoCal.view = 'day'; renderDemoCal(); };
     c.addEventListener('click', open); c.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); open(e); } });
   });
   host.querySelectorAll('[data-demoev]').forEach(b => b.onclick = e => { e.stopPropagation(); demoOpen(Number(b.dataset.demoev)); });
+  host.querySelectorAll('[data-demotask]').forEach(b => b.onclick = e => { e.stopPropagation(); if(typeof crmOpen === 'function') crmOpen(Number(b.dataset.demotask)); });
   host.querySelector('.demo-past').addEventListener('toggle', e => { demoCal.past = e.target.open; });
   host.querySelector('.demo-settings-box').addEventListener('toggle', e => { demoCal.settings = e.target.open; });
   demoWire(host);
@@ -276,14 +286,15 @@ function demoOpen(id){
 
 // book a demo by hand (0101): the customer gets the same email and calendar invite as an AI booking
 const DEMO_TZS = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii']];
-function demoBookDialog(local){
+function demoBookDialog(local, pre){
+  pre = pre || {};
   const data = demoCal.data; if(!data) return;
   const s = data.settings, tz = s.timezone || 'America/Chicago';
   const f = document.createElement('form'); f.className = 'sales-form';
   f.innerHTML = `<div class="sales-two"><label>Day and time (${esc(tz)})<input type="datetime-local" id="dbkWhen" step="900" value="${esc(local)}" required></label>
       <label>Length<select id="dbkLen">${[15, 30, 45, 60].map(n => `<option value="${n}" ${Number(s.demo_minutes) === n ? 'selected' : ''}>${n} minutes</option>`).join('')}</select></label></div>
-    <div class="sales-two"><label>Shop<input type="text" id="dbkBiz" maxlength="160" placeholder="Business name"></label><label>Person<input type="text" id="dbkName" maxlength="120" placeholder="Who you meet"></label></div>
-    <div class="sales-two"><label>Email (for the Google Meet invite)<input type="email" id="dbkEmail" maxlength="200"></label><label>Phone<input type="tel" id="dbkPhone" maxlength="20"></label></div>
+    <div class="sales-two"><label>Shop<input type="text" id="dbkBiz" maxlength="160" placeholder="Business name" value="${esc(pre.business || '')}"></label><label>Person<input type="text" id="dbkName" maxlength="120" placeholder="Who you meet" value="${esc(pre.name || '')}"></label></div>
+    <div class="sales-two"><label>Email (for the Google Meet invite)<input type="email" id="dbkEmail" maxlength="200" value="${esc(pre.email || '')}"></label><label>Phone<input type="tel" id="dbkPhone" maxlength="20" value="${esc(pre.phone || '')}"></label></div>
     <label>Their time zone<select id="dbkTz">${DEMO_TZS.map(([z, n]) => `<option value="${z}" ${z === tz ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label>Note<textarea id="dbkNote" rows="2" maxlength="1000"></textarea></label>
     <p class="meta">With an email, they get the Google Meet link and a calendar invite within 5 minutes. The demo also goes on their CRM card.</p>
