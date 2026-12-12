@@ -14,8 +14,13 @@
 // files; answers have a subject too ("Re: ..." until you change it). Attach up to 5 files (10 MB) from the phone or computer, or
 // from Relay (an invoice or estimate PDF, work order photos). Pictures show inside the email (tap = big), other files as tiles.
 // The open email on a phone is a solid screen above everything (it was see-through and under the top bar).
+// v2.37 (Douglas, 12 Dec 2026: "so tiny place for reading the chats ... we still have enough space to stretch it out, and also cant
+// send email to multiple people"; migration 0105): the email and the answer scroll together (writing no longer squeezes the
+// email to a sliver), a "wide" button hides the folders and the list, the big page title is gone from Email; To takes several
+// people (chips, with suggestions from your customers and past emails) and there is Cc; answers can add people too.
 // ============================================================
-const IB = { box: 'open', q: '', rows: [], open: null, thread: null, tab: 'customers', address: '', unread: 0, seq: 0, sending: false, att: { files: [] }, org: null, picUrls: {} };
+const IB = { box: 'open', q: '', rows: [], open: null, thread: null, tab: 'customers', address: '', unread: 0, seq: 0, sending: false, att: { files: [] }, org: null, picUrls: {},
+  ppl: { to: [], cc: [] }, wide: false };
 const IB_BOXES = [['open', 'Inbox'], ['unread', 'Unread'], ['waiting', 'Waiting for an answer'], ['archived', 'Archived']];
 const IB_ICON = { open: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
   unread: '<circle cx="12" cy="12" r="4"/><rect x="3" y="3" width="18" height="18" rx="4"/>', waiting: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -51,7 +56,7 @@ async function ibInit(){
   if(IB.tab === 'workorders' && !ibAdmin()) return ibWorkOrders();
   const body = document.getElementById('ibBody');
   const newBtn = ibAccountant() ? '' : `<button type="button" class="btn-primary ib-new" id="ibNew">${ibSvg('<path d="M12 5v14M5 12h14"/>')} New email</button>`;
-  body.innerHTML = `<div class="ib-wrap ib-ol${IB.open ? ' has-open' : ''}">
+  body.innerHTML = `<div class="ib-wrap ib-ol${IB.open ? ' has-open' : ''}${IB.wide ? ' is-wide' : ''}">
     <nav class="ib-folders" aria-label="Folders">${newBtn}
       <div class="ib-boxes" role="list">${IB_BOXES.map(([k, l]) => `<button type="button" class="ib-box${IB.box === k ? ' on' : ''}" data-ibbox="${k}" aria-pressed="${IB.box === k}" role="listitem">${ibSvg(IB_ICON[k])}<span>${esc(ibT(l))}</span>${k === 'unread' ? `<b class="ib-count${IB.unread ? '' : ' hidden'}" id="ibFolderUnread">${IB.unread || ''}</b>` : ''}</button>`).join('')}</div></nav>
     <div class="ib-list-col">
@@ -112,7 +117,7 @@ function ibSetUnread(n){
 }
 
 async function ibOpen(id, quiet){
-  if(IB.open !== id || !quiet) IB.att = { files: [] };
+  if(IB.open !== id || !quiet){ IB.att = { files: [] }; IB.ppl = { to: [], cc: [] }; }
   IB.open = id;
   const col = document.getElementById('ibThread'); if(!col) return;
   const wrap = col.closest('.ib-wrap'); if(wrap) wrap.classList.add('has-open');
@@ -127,9 +132,9 @@ async function ibOpen(id, quiet){
 }
 function ibEmptyPane(){ return `<div class="ib-empty">${ibSvg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')}<b>Choose an email to read it</b><span class="meta">It opens here.</span></div>`; }
 function ibClose(){
-  IB.open = null; IB.thread = null; document.body.classList.remove('ib-reading');
+  IB.open = null; IB.thread = null; IB.wide = false; document.body.classList.remove('ib-reading');
   const col = document.getElementById('ibThread'); if(!col) return;
-  const w = col.closest('.ib-wrap'); if(w) w.classList.remove('has-open'); col.innerHTML = ibEmptyPane();
+  const w = col.closest('.ib-wrap'); if(w) w.classList.remove('has-open', 'is-wide'); col.innerHTML = ibEmptyPane();
   document.querySelectorAll('[data-ibconv].is-open').forEach(b => b.classList.remove('is-open'));
 }
 function ibDrawThread(){
@@ -146,23 +151,29 @@ function ibDrawThread(){
         <div class="ib-acts">${c.can_reply ? `<button type="button" class="ghost-btn" id="ibReplyBtn">${ibSvg('<path d="M9 17 4 12l5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>')}<span>Reply</span></button>` : ''}
           ${c.invoice_id ? `<button type="button" class="ghost-btn" data-ibdoc="${c.invoice_id}">${esc(c.doc_number || 'Invoice')}</button>` : ''}
           <button type="button" class="ghost-btn" id="ibUnreadBtn">${ibSvg(IB_ICON.unread)}<span>Mark unread</span></button>
-          <button type="button" class="ghost-btn" id="ibArchive">${ibSvg(IB_ICON.archived)}<span>${c.archived ? 'Move back to Inbox' : 'Archive'}</span></button></div></div>
+          <button type="button" class="ghost-btn" id="ibArchive">${ibSvg(IB_ICON.archived)}<span>${c.archived ? 'Move back to Inbox' : 'Archive'}</span></button>
+          ${ibWideBtn()}</div></div>
       <h2 class="ib-subject">${esc(subject)}</h2>
       <div class="ib-who">${ibAvatar(c.name || c.email, true)}<span><b>${esc(c.name || c.email)}</b><span class="meta">${esc(c.email)}${c.customer ? ' · customer: ' + esc(c.customer) : ''}</span></span></div></div>
-    <div class="ib-msgs" id="ibMsgs">${msgs.map((m, i) => ibMsgHtml(m, i < msgs.length - 2 && msgs.length > 3)).join('') || '<div class="ib-empty">No email yet. Write the first one below.</div>'}</div>
+    <div class="ib-scroll" id="ibScroll"><div class="ib-msgs" id="ibMsgs">${msgs.map((m, i) => ibMsgHtml(m, i < msgs.length - 2 && msgs.length > 3)).join('') || '<div class="ib-empty">No email yet. Write the first one below.</div>'}</div>
     ${c.can_reply ? `<div class="ib-compose" id="ibCompose">
-        <div class="ib-compose-more"><div class="ib-compose-to meta">To <b>${esc(c.name || c.email)}</b> · from ${esc(IB.thread.address || IB.address || 'your shop\'s address')}</div>
+        <div class="ib-compose-more"><div class="ib-compose-to meta">To <b>${esc(c.name || c.email)}</b> · from ${esc(IB.thread.address || IB.address || 'your shop\'s address')}
+            <button type="button" class="link ib-addppl" id="ibAddPpl">${esc(ibT('+ Add people'))}</button></div>
+          <div class="ib-more-ppl hidden" id="ibMorePpl">${ibPeopleRow('to', 'To')}${ibPeopleRow('cc', 'Cc')}</div>
           <div class="ib-subj-row"><label for="ibSubj" class="meta">Subject</label><input id="ibSubj" maxlength="300" value="${esc(replySubj)}"></div></div>
         <textarea id="ibText" rows="2" maxlength="10000" placeholder="Write your answer…" aria-label="Your answer"></textarea>
         <div class="ib-chips" id="ibChips"></div>
         <div class="ib-compose-row"><button type="button" class="btn-primary ib-send" id="ibSend">${IB_SEND}</button><div class="ib-att-row">${ibAttachBtns()}</div></div>
         <p class="form-error" id="ibErr" role="alert"></p></div>`
-      : `<p class="meta ib-noreply">As the accountant you answer customers about invoices. This conversation is not about one: the shop answers it.</p>`}`;
-  const msgsBox = document.getElementById('ibMsgs'); if(msgsBox) msgsBox.scrollTop = msgsBox.scrollHeight;
+      : `<p class="meta ib-noreply">As the accountant you answer customers about invoices. This conversation is not about one: the shop answers it.</p>`}</div>`;
+  const scr = document.getElementById('ibScroll'), msgsEnd = document.getElementById('ibMsgs');
+  if(scr && msgsEnd) scr.scrollTop = Math.max(0, msgsEnd.offsetTop + msgsEnd.offsetHeight - scr.clientHeight);   // the newest email, the answer box just below
   document.getElementById('ibBack').onclick = () => { ibClose(); ibLoadList(); };
   const cmp = document.getElementById('ibCompose'), openCompose = () => { if(cmp) cmp.classList.add('is-open'); };
   const rb = document.getElementById('ibReplyBtn'); if(rb) rb.onclick = () => { openCompose(); const ta = document.getElementById('ibText'); if(ta){ ta.scrollIntoView({ block: 'center' }); ta.focus(); } };
-  if(cmp){ cmp.addEventListener('focusin', openCompose); ibWireAttach(cmp); }
+  if(cmp){ cmp.addEventListener('focusin', openCompose); ibWireAttach(cmp); ibWirePeople(cmp); }
+  const ap = document.getElementById('ibAddPpl'); if(ap) ap.onclick = () => { const mp = document.getElementById('ibMorePpl'); if(mp) mp.classList.remove('hidden'); ap.remove(); const i = document.getElementById('ibPplIn-to'); if(i) i.focus(); };
+  ibWireWide(col);
   col.querySelectorAll('[data-ibdoc]').forEach(b => b.onclick = () => { if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(b.dataset.ibdoc)); });
   document.getElementById('ibUnreadBtn').onclick = async () => { const { error } = await sb.rpc(ibFn('inbox_set'), { p_conversation: c.id, p_archived: null, p_unread: true }); if(error){ relayFail(error, 'Could not mark it unread'); return; } ibClose(); ibInit(); };
   document.getElementById('ibArchive').onclick = async () => { const { error } = await sb.rpc(ibFn('inbox_set'), { p_conversation: c.id, p_archived: !c.archived, p_unread: null }); if(error){ relayFail(error, 'Could not do that'); return; }
@@ -205,9 +216,11 @@ function ibMsgHtml(m, folded){
     : `<span class="ib-file is-lost meta">📎 ${esc(a.name || 'file')} (${esc(a.skipped || 'not kept')})</span>`).join('');
   const picsHtml = pics.length ? `<div class="ib-pics${pics.length === 1 ? ' one' : ''}">${pics.map(a => `<button type="button" class="ib-pic" data-ibpic="${esc(a.path)}" data-ibname="${esc(a.name || 'picture')}" aria-label="${esc(ibT('Open the picture'))}: ${esc(a.name || '')}"><img alt="${esc(a.name || '')}" data-ibsrc="${esc(a.path)}" loading="lazy"></button>`).join('')}</div>` : '';
   const showSubj = m.subject && !label && ibBareSubj(m.subject) !== IB.headSubj;
+  const rc = m.recipients || {}, more = [].concat(rc.to || []), ccs = [].concat(rc.cc || []);
+  const whoTo = out && (more.length || ccs.length) ? `<div class="ib-rcpt meta">${esc(ibT('To'))}: ${esc([m.to_email || (IB.thread && IB.thread.conversation.email)].concat(more).filter(Boolean).join(', '))}${ccs.length ? ` · Cc: ${esc(ccs.join(', '))}` : ''}</div>` : '';
   return `<div class="ib-msg ${out ? 'out' : 'in'}${label ? ' is-doc' : ''}${long ? ' is-long' : ''}${folded ? ' is-folded' : ''}"${folded ? ' role="button" tabindex="0" aria-label="Show this email"' : ''}>
     <div class="ib-meta"><b>${esc(who)}</b> · ${esc(new Date(m.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}${m.doc_number ? ' · ' + esc(m.doc_number) : ''}${status}</div>
-    ${m.suspicious ? '<div class="ib-warn">Relay could not confirm this email really comes from this address. Be careful with links and payment details.</div>' : ''}
+    ${whoTo}${m.suspicious ? '<div class="ib-warn">Relay could not confirm this email really comes from this address. Be careful with links and payment details.</div>' : ''}
     ${label ? `<div class="ib-doc">${esc(label)}</div>` : ''}
     ${showSubj ? `<div class="ib-subj">${esc(m.subject)}</div>` : ''}
     ${m.body ? `<div class="ib-text">${esc(m.body)}</div>` : ''}${long ? '<button type="button" class="link" data-ibmore="1">Show all</button>' : ''}
@@ -229,11 +242,12 @@ async function ibSend(){
   if(!text && !files.length){ if(err) err.textContent = 'Write your answer first.'; return; }
   IB.sending = true; if(btn){ btn.disabled = true; btn.textContent = ibT('Sending…'); }
   const id = IB.thread.conversation.id;
-  const { data, error } = await sb.functions.invoke('inbox-send', { body: { conversationId: id, body: text, subject, files } });
+  const ppl = ibPeopleToSend(); if(ppl.bad){ IB.sending = false; if(btn){ btn.disabled = false; btn.innerHTML = IB_SEND; } if(err) err.textContent = relayFmt('Check this address: {a}', { a: ppl.bad }); return; }
+  const { data, error } = await sb.functions.invoke('inbox-send', { body: { conversationId: id, body: text, subject, files, to: ppl.to, cc: ppl.cc } });
   IB.sending = false; if(btn){ btn.disabled = false; btn.innerHTML = IB_SEND; }
   const msg = (error && (error.message || String(error))) || (data && data.error);
   if(msg && !(data && data.message)){ if(err) err.textContent = friendlyError({ message: msg }).message; return; }   // nothing was written: keep the text
-  if(ta) ta.value = ''; IB.att = { files: [] };
+  if(ta) ta.value = ''; IB.att = { files: [] }; IB.ppl = { to: [], cc: [] };
   if(msg && typeof relayNotice === 'function') relayNotice('Your answer is in the conversation but the email was not sent: ' + msg, { kind: 'error' });
   else if(typeof recordsToast === 'function') recordsToast('Sent');
   await ibOpen(id, true); ibLoadList();
@@ -241,18 +255,18 @@ async function ibSend(){
 // v2.36: a new email opens in the reading pane (full screen on a phone), like Outlook: To, name, Subject, the words, files
 function ibNewMessage(){
   const col = document.getElementById('ibThread'); if(!col) return;
-  IB.open = null; IB.thread = null; IB.att = { files: [] };
+  IB.open = null; IB.thread = null; IB.att = { files: [] }; IB.ppl = { to: [], cc: [] };
   const wrap = col.closest('.ib-wrap'); if(wrap) wrap.classList.add('has-open');
   document.body.classList.add('ib-reading');
   document.querySelectorAll('[data-ibconv].is-open').forEach(b => b.classList.remove('is-open'));
   col.innerHTML = `<div class="ib-thread-head">
       <div class="ib-read-bar">
         <button type="button" class="ghost-btn ib-back" id="ibBack" aria-label="Back to the list">${ibSvg('<path d="m15 18-6-6 6-6"/>')}<span>${esc(ibBoxName(IB.box))}</span></button>
-        <div class="ib-acts"><button type="button" class="ghost-btn" id="ibDiscard">${ibSvg('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>')}<span>Discard</span></button></div></div>
+        <div class="ib-acts"><button type="button" class="ghost-btn" id="ibDiscard">${ibSvg('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/>')}<span>Discard</span></button>${ibWideBtn()}</div></div>
       <h2 class="ib-subject">New email</h2></div>
     <div class="ib-new-form" id="ibCompose">
-      <div class="ib-nf-row"><label for="ibNewEmail">To</label><input type="email" id="ibNewEmail" maxlength="254" autocomplete="off" placeholder="name@company.com"></div>
-      <div class="ib-nf-row"><label for="ibNewName">Name</label><input id="ibNewName" maxlength="160" placeholder="${esc(ibT('optional'))}"></div>
+      ${ibPeopleRow('to', 'To', true)}
+      <div class="ib-cc-wrap hidden" id="ibCcWrap">${ibPeopleRow('cc', 'Cc')}</div>
       <div class="ib-nf-row"><label for="ibSubj">Subject</label><input id="ibSubj" maxlength="300"></div>
       <textarea id="ibText" rows="8" maxlength="10000" placeholder="Write your email…" aria-label="Your email"></textarea>
       <div class="ib-chips" id="ibChips"></div>
@@ -260,23 +274,31 @@ function ibNewMessage(){
       <p class="form-error" id="ibErr" role="alert"></p>
       ${IB.address ? `<p class="meta">${esc(ibT('From'))} ${esc(IB.address)}</p>` : ''}</div>`;
   const leave = async () => {
-    const dirty = ['ibNewEmail', 'ibSubj', 'ibText'].some(k => { const e = document.getElementById(k); return e && e.value.trim(); }) || IB.att.files.length;
+    const dirty = ['ibPplIn-to', 'ibSubj', 'ibText'].some(k => { const e = document.getElementById(k); return e && e.value.trim(); }) || IB.att.files.length || IB.ppl.to.length || IB.ppl.cc.length;
     if(dirty && typeof relayConfirm === 'function' && !(await relayConfirm({ message: ibT('Throw away this email?'), confirmText: ibT('Discard') }))) return;
-    IB.att = { files: [] }; ibClose();
+    IB.att = { files: [] }; IB.ppl = { to: [], cc: [] }; ibClose();
   };
   document.getElementById('ibBack').onclick = leave;
   document.getElementById('ibDiscard').onclick = leave;
   document.getElementById('ibSend').onclick = ibSendNew;
   ibWireAttach(document.getElementById('ibCompose'));
-  const to = document.getElementById('ibNewEmail'); if(to) to.focus();
+  ibWirePeople(document.getElementById('ibCompose'));
+  const ccb = document.getElementById('ibShowCc'); if(ccb) ccb.onclick = () => { document.getElementById('ibCcWrap').classList.remove('hidden'); ccb.remove(); const i = document.getElementById('ibPplIn-cc'); if(i) i.focus(); };
+  ibWireWide(col);
+  const to = document.getElementById('ibPplIn-to'); if(to) to.focus();
 }
 async function ibSendNew(){
   if(IB.sending) return;
   const v = id => (document.getElementById(id) || {}).value || '';
-  const email = v('ibNewEmail').trim(), name = v('ibNewName').trim(), subject = v('ibSubj').trim(), text = v('ibText').trim();
+  ['to', 'cc'].forEach(k => ibPeopleCommit(k));
+  const subject = v('ibSubj').trim(), text = v('ibText').trim();
   const err = document.getElementById('ibErr'), btn = document.getElementById('ibSend'), say = t => { if(err) err.textContent = ibT(t); };
   say('');
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return say('Write the email address first.');
+  const bad = IB.ppl.to.concat(IB.ppl.cc).find(p => !ibIsEmail(p.email));
+  if(bad){ if(err) err.textContent = relayFmt('Check this address: {a}', { a: bad.email }); return; }
+  if(!IB.ppl.to.length) return say('Write the email address first.');
+  if(IB.ppl.to.length + IB.ppl.cc.length > 10) return say('One email can go to 10 people at most.');
+  const first = IB.ppl.to[0], email = first.email, name = first.name || '';
   if(!subject) return say('Write a subject first.');
   if(IB.att.files.some(f => f.uploading)) return say('Wait until the files finish uploading.');
   const files = ibFilesToSend();
@@ -286,14 +308,95 @@ async function ibSendNew(){
   const { data: conv, error } = await sb.rpc(ibFn('inbox_start'), { p_email: email, p_name: name || null });
   if(error){ done(); if(err) err.textContent = friendlyError(error).message; return; }
   const id = Number(conv);
-  const { data, error: e2 } = await sb.functions.invoke('inbox-send', { body: { conversationId: id, body: text, subject, files } });
+  const { data, error: e2 } = await sb.functions.invoke('inbox-send', { body: { conversationId: id, body: text, subject, files,
+    to: IB.ppl.to.slice(1).map(p => p.email), cc: IB.ppl.cc.map(p => p.email) } });
   done();
   const msg = (e2 && (e2.message || String(e2))) || (data && data.error);
   if(msg && !(data && data.message)){ if(err) err.textContent = friendlyError({ message: msg }).message; return; }
-  IB.att = { files: [] };
+  IB.att = { files: [] }; IB.ppl = { to: [], cc: [] };
   if(msg && typeof relayNotice === 'function') relayNotice('Your email is in the conversation but it was not sent: ' + msg, { kind: 'error' });
   else if(typeof recordsToast === 'function') recordsToast('Sent');
   IB.box = 'open'; IB.open = id; await ibInit();
+}
+
+// ---------- v2.37: several people on one email (To and Cc, migration 0105) ----------
+function ibIsEmail(x){ return /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/.test(String(x || '').trim()); }
+// one row of people: chips, then a box to type more (Enter, comma or a space adds one), suggestions below
+function ibPeopleRow(kind, label, withCc){
+  return `<div class="ib-nf-row ib-ppl" data-ppl="${kind}"><label for="ibPplIn-${kind}">${esc(ibT(label))}</label>
+    <div class="ib-ppl-box"><span class="ib-ppl-chips" id="ibPplChips-${kind}"></span><input type="text" id="ibPplIn-${kind}" class="ib-ppl-in" autocomplete="off" inputmode="email" maxlength="400"
+      placeholder="${esc(ibT(kind === 'to' ? 'Name or email' : 'Add people'))}" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="ibSugg-${kind}"></div>
+    ${withCc ? `<button type="button" class="link ib-showcc" id="ibShowCc">Cc</button>` : ''}
+    <div class="ib-sugg hidden" id="ibSugg-${kind}" role="listbox"></div></div>`;
+}
+function ibPeopleDraw(kind){
+  const box = document.getElementById('ibPplChips-' + kind); if(!box) return;
+  box.innerHTML = IB.ppl[kind].map((p, i) => `<span class="ib-pchip${ibIsEmail(p.email) ? '' : ' bad'}" title="${esc(p.email)}">${esc(p.name || p.email)}<button type="button" class="ib-pchip-x" data-pplrm="${kind}:${i}" aria-label="${esc(ibT('Remove'))} ${esc(p.email)}">×</button></span>`).join('');
+  box.querySelectorAll('[data-pplrm]').forEach(b => b.onclick = (e) => { e.stopPropagation(); const [k, i] = b.dataset.pplrm.split(':'); IB.ppl[k].splice(Number(i), 1); ibPeopleDraw(k); });
+}
+// typed text becomes people (several at once when pasted with commas or semicolons)
+function ibPeopleAdd(kind, text, name){
+  const parts = String(text || '').split(/[,;\s]+/).map(x => x.trim().replace(/^<|>$/g, '')).filter(Boolean);
+  const all = () => IB.ppl.to.concat(IB.ppl.cc).map(p => p.email.toLowerCase());
+  parts.forEach(x => { if(!all().includes(x.toLowerCase())) IB.ppl[kind].push({ email: x.toLowerCase(), name: parts.length === 1 ? (name || '') : '' }); });
+  ibPeopleDraw(kind);
+}
+function ibPeopleCommit(kind){ const i = document.getElementById('ibPplIn-' + kind); if(i && i.value.trim()){ ibPeopleAdd(kind, i.value); i.value = ''; } ibSuggHide(kind); }
+function ibSuggHide(kind){ const s = document.getElementById('ibSugg-' + kind); if(s){ s.classList.add('hidden'); s.innerHTML = ''; } const i = document.getElementById('ibPplIn-' + kind); if(i) i.setAttribute('aria-expanded', 'false'); }
+// suggestions: the shop's customers with an email, and people it has emailed (Relay's admin: its own email)
+async function ibSuggest(q){
+  const s = String(q || '').replace(/[,()%*\\]/g, ' ').trim(); if(s.length < 2) return [];
+  const out = [], seen = new Set(IB.ppl.to.concat(IB.ppl.cc).map(p => p.email));
+  const add = (email, name) => { email = String(email || '').trim().toLowerCase(); if(ibIsEmail(email) && !seen.has(email)){ seen.add(email); out.push({ email, name: name || '' }); } };
+  const jobs = [sb.from('inbox_conversations').select('email, name').or(`email.ilike.%${s}%,name.ilike.%${s}%`).order('last_at', { ascending: false }).limit(8)];
+  if(!ibAdmin() && session && session.orgId) jobs.push(sb.from('customers').select('company_name, contact_name, email, billing_email').eq('org_id', session.orgId).or(`email.ilike.%${s}%,billing_email.ilike.%${s}%,company_name.ilike.%${s}%,contact_name.ilike.%${s}%`).limit(8));
+  const [conv, cust] = await Promise.all(jobs.map(j => j.then(r => (r && r.data) || [], () => [])));
+  (cust || []).forEach(c => { add(c.email, c.contact_name ? c.contact_name + ' · ' + c.company_name : c.company_name); if(c.billing_email && c.billing_email !== c.email) add(c.billing_email, c.company_name + ' (billing)'); });
+  (conv || []).forEach(c => add(c.email, c.name));
+  return out.slice(0, 8);
+}
+function ibWirePeople(root){
+  if(!root) return;
+  root.querySelectorAll('.ib-ppl').forEach(row => {
+    const kind = row.dataset.ppl, inp = row.querySelector('.ib-ppl-in'), sug = row.querySelector('.ib-sugg'); if(!inp) return;
+    let t = null, seq = 0, list = [], pick = -1;
+    const show = () => { sug.innerHTML = list.map((p, i) => `<button type="button" role="option" class="ib-sugg-row${i === pick ? ' on' : ''}" data-sugg="${i}" aria-selected="${i === pick}">${ibAvatar(p.name || p.email)}<span><b>${esc(p.name || p.email)}</b>${p.name ? `<span class="meta">${esc(p.email)}</span>` : ''}</span></button>`).join('');
+      sug.classList.toggle('hidden', !list.length); inp.setAttribute('aria-expanded', String(!!list.length));
+      sug.querySelectorAll('[data-sugg]').forEach(b => b.onmousedown = (e) => { e.preventDefault(); choose(Number(b.dataset.sugg)); }); };
+    const choose = (i) => { const p = list[i]; if(!p) return; inp.value = ''; ibPeopleAdd(kind, p.email, p.name); list = []; pick = -1; show(); inp.focus(); };
+    row.querySelector('.ib-ppl-box').onclick = () => inp.focus();
+    inp.oninput = () => {
+      if(/[,;]\s*$/.test(inp.value) || (/\s$/.test(inp.value) && ibIsEmail(inp.value))){ ibPeopleCommit(kind); return; }
+      clearTimeout(t); const q = inp.value, mine = ++seq;
+      t = setTimeout(async () => { const r = await ibSuggest(q); if(mine !== seq) return; list = r; pick = r.length ? 0 : -1; show(); }, 200);
+    };
+    inp.onkeydown = (e) => {
+      if(e.key === 'ArrowDown' && list.length){ e.preventDefault(); pick = (pick + 1) % list.length; show(); }
+      else if(e.key === 'ArrowUp' && list.length){ e.preventDefault(); pick = (pick - 1 + list.length) % list.length; show(); }
+      else if(e.key === 'Enter' || (e.key === 'Tab' && inp.value.trim())){
+        const typed = inp.value.trim().toLowerCase();
+        if(ibIsEmail(typed) && !list.some(p => p.email === typed)){ e.preventDefault(); ibPeopleCommit(kind); return; }   // a whole address typed: that one, not a suggestion
+        if(pick >= 0 && list.length){ e.preventDefault(); choose(pick); } else if(inp.value.trim()){ e.preventDefault(); ibPeopleCommit(kind); } }
+      else if(e.key === ' ' && ibIsEmail(inp.value)){ e.preventDefault(); ibPeopleCommit(kind); }
+      else if(e.key === 'Escape'){ list = []; show(); }
+      else if(e.key === 'Backspace' && !inp.value && IB.ppl[kind].length){ IB.ppl[kind].pop(); ibPeopleDraw(kind); }
+    };
+    inp.onblur = () => setTimeout(() => { if(document.activeElement !== inp) ibPeopleCommit(kind); }, 150);
+    inp.onpaste = () => setTimeout(() => { if(/[,;\s]/.test(inp.value.trim())) ibPeopleCommit(kind); }, 0);
+    ibPeopleDraw(kind);
+  });
+}
+// the extra people on an answer (the conversation's own person is always on it)
+function ibPeopleToSend(){
+  ['to', 'cc'].forEach(k => ibPeopleCommit(k));
+  const bad = IB.ppl.to.concat(IB.ppl.cc).find(p => !ibIsEmail(p.email));
+  return { to: IB.ppl.to.map(p => p.email), cc: IB.ppl.cc.map(p => p.email), bad: bad ? bad.email : null };
+}
+// computer: "wide" hides the folders and the list, so the email gets the whole box
+function ibWideBtn(){ return `<button type="button" class="ghost-btn ib-widebtn" id="ibWide" aria-pressed="${IB.wide}" title="${esc(ibT(IB.wide ? 'Show the list' : 'Make the email wider'))}">${ibSvg(IB.wide ? '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>' : '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>')}<span>${esc(ibT(IB.wide ? 'Show the list' : 'Wider'))}</span></button>`; }
+function ibWireWide(col){
+  const b = col && col.querySelector('#ibWide'); if(!b) return;
+  b.onclick = () => { IB.wide = !IB.wide; const w = col.closest('.ib-ol'); if(w) w.classList.toggle('is-wide', IB.wide); b.outerHTML = ibWideBtn(); ibWireWide(col); };
 }
 
 // ---------- v2.36: files on an email (migration 0104) ----------

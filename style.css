@@ -4219,7 +4219,7 @@ html[data-theme="dark"] .ib-av, body.dark .ib-av{ background:hsl(var(--h) 30% 28
 .ib-head{ margin-bottom:8px; }
 .ib-head.hidden{ display:none; }
 .ib-head .fleet-tab{ min-height:36px; padding:6px 14px; font-size:.9rem; }
-.ib-ol{ height:calc(100vh - var(--ib-top, 200px) - 16px); height:calc(100dvh - var(--ib-top, 200px) - 16px); min-height:460px; grid-template-columns:184px minmax(260px, 360px) minmax(0, 1fr); }
+.ib-ol{ height:calc(100vh - var(--ib-top, 200px) - 16px); height:calc(100dvh - var(--ib-top, 200px) - 16px); min-height:380px; grid-template-columns:184px minmax(260px, 360px) minmax(0, 1fr); }
 .ib-ol .ib-folders{ min-height:0; }
 .ib-ol .ib-address{ margin:0; padding:0 14px 6px; font-size:.78rem; line-height:1.35; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .ib-ol .ib-list-col{ min-height:0; overflow:hidden; }
@@ -4306,7 +4306,7 @@ html[data-theme="dark"] .ib-av, body.dark .ib-av{ background:hsl(var(--h) 30% 28
   .ib-ol .ib-msgs{ flex:1 1 auto; min-height:0; overflow:auto; padding:10px 12px; -webkit-overflow-scrolling:touch; }
   .ib-ol .ib-who{ flex:1 1 auto; min-width:0; }
   .ib-ol .ib-who > span{ min-width:0; overflow:hidden; }
-  .ib-ol .ib-who .meta{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ib-ol .ib-who .meta{ display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .ib-ol .ib-av.big{ width:36px; height:36px; font-size:.8rem; }
   .ib-ol .ib-subject{ font-size:1.05rem; margin:2px 0; }
   .ib-ol .ib-compose{ position:static; flex:none; padding:8px 12px calc(8px + env(safe-area-inset-bottom)); background:transparent; box-shadow:0 -6px 14px rgba(0,0,0,.05); }
@@ -4321,4 +4321,47 @@ html[data-theme="dark"] .ib-av, body.dark .ib-av{ background:hsl(var(--h) 30% 28
 }
 @media (max-width:640px){
   .assist-panel{ left:0 !important; right:0 !important; width:100% !important; }   /* a later rule pushed it 20px in: cut off on the left */
+}
+
+/* ---------- v2.37: the email gets the room (Douglas: "so tiny place for reading ... enough space to stretch it out"); several people ---------- */
+body:has(#shop-messages:not(.hidden)) .page-header, body:has(#admin-messages:not(.hidden)) .page-header{ display:none; }
+.ib-ol .ib-thread-head{ padding:8px 16px 10px; gap:6px; }
+.ib-ol .ib-subject{ font-size:1.25rem; line-height:1.25; margin:0; }
+.ib-ol .ib-av.big{ width:38px; height:38px; font-size:.85rem; }
+/* the emails and the answer scroll together: writing never squeezes the email; scroll up to read while you write */
+.ib-scroll{ flex:1 1 auto; min-height:0; overflow:auto; display:flex; flex-direction:column; }
+.ib-ol .ib-scroll > .ib-msgs{ flex:1 0 auto; min-height:0; max-height:none; overflow:visible; }
+.ib-ol .ib-compose{ position:sticky; bottom:0; z-index:2; background:var(--g2-pop, var(--panel, #fff)); box-shadow:0 -6px 14px rgba(0,0,0,.05); }
+.ib-ol .ib-compose.is-open{ position:static; box-shadow:none; }
+.ib-ol .ib-compose.is-open textarea{ min-height:160px; }
+/* Wider: the email takes the whole box */
+.ib-ol.is-wide{ grid-template-columns:minmax(0, 1fr) !important; }
+.ib-ol.is-wide .ib-folders, .ib-ol.is-wide .ib-list-col{ display:none !important; }
+.ib-ol.is-wide .ib-thread-col{ grid-column:1 !important; grid-row:1 / -1 !important; }
+.ib-ol .ib-acts .ib-widebtn{ margin-left:auto; }
+/* who else an email went to */
+.ib-rcpt{ font-size:.78rem; margin:-2px 0 6px; overflow-wrap:anywhere; }
+/* To and Cc: people as chips, suggestions under the box */
+.ib-ppl{ position:relative; }
+.ib-ppl-box{ flex:1; min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:4px; min-height:40px; padding:3px 0; cursor:text; }
+.ib-nf-row .ib-ppl-in{ flex:1 1 140px; min-width:120px; padding:6px 0; }
+.ib-pchip{ display:inline-flex; align-items:center; max-width:100%; padding:2px 2px 2px 10px; border-radius:999px; background:rgba(13,92,110,.1); font-size:.86rem; font-weight:600; }
+.ib-root .ib-pchip .ib-pchip-x{ flex:none; width:26px; height:26px; min-height:0; padding:0; border:0; background:none; font-size:1.05rem; line-height:1; cursor:pointer; color:inherit; }
+.ib-pchip.bad{ background:#FDE8E6; color:#B42318; }
+.ib-showcc, .ib-addppl{ flex:none; font-size:.85rem; font-weight:700; }
+.ib-addppl{ margin-left:8px; }
+.ib-more-ppl{ display:flex; flex-direction:column; }
+.ib-more-ppl.hidden, .ib-cc-wrap.hidden, .ib-sugg.hidden{ display:none; }
+.ib-sugg{ position:absolute; left:74px; right:0; top:100%; z-index:30; max-height:300px; overflow:auto; padding:4px; background:var(--g2-pop, var(--panel, #fff)); border:1px solid var(--line, #e3e7ea); border-radius:12px; box-shadow:0 14px 30px -10px rgba(0,0,0,.25); }
+.ib-sugg-row{ display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:6px 8px; border:0; border-radius:8px; background:none; text-align:left; font:inherit; color:inherit; cursor:pointer; }
+.ib-sugg-row:hover, .ib-sugg-row.on{ background:rgba(13,92,110,.09); }
+.ib-sugg-row > span:last-child{ display:flex; flex-direction:column; min-width:0; }
+.ib-sugg-row b, .ib-sugg-row .meta{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+html[data-theme="dark"] .ib-pchip.bad{ background:rgba(180,35,24,.25); color:#ffb4ab; }
+@media (max-width:1180px){ .ib-ol .ib-acts .ib-widebtn{ display:none; } }
+@media (max-width:760px){
+  .ib-ol .ib-subject{ font-size:1.05rem; }
+  .ib-ol .ib-compose{ padding-bottom:calc(8px + env(safe-area-inset-bottom)); }
+  .ib-ol .ib-compose.is-open textarea{ min-height:110px; }
+  .ib-sugg{ left:0; }
 }
