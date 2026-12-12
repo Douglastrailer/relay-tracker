@@ -5,6 +5,8 @@
 // Sales calls, Demo calendar) stay as they are underneath and become the tabs Pipeline / Calls / Calendar, with a shared
 // "Today" bar on top: live calls, today's demos, follow-ups due, AI call-backs due. Every shop opens the same CRM panel.
 // Old links still work (?open=crm, ?open=salescall, the phone alerts): they open the right tab.
+// v2.36 (Douglas, 12 Dec 2026: "everything is disorganized and a waste of space"): the Today numbers are one slim line next to
+// the tabs (it scrolls sideways on a phone), not four big boxes; the board and the calendar start right under it.
 // ============================================================
 const SALES_HUB_TABS = [['admin-crm', 'Pipeline'], ['admin-sales', 'Calls'], ['admin-demos', 'Calendar']];
 const SALESHUB = { today: null, timer: null, loading: false };
@@ -17,7 +19,7 @@ function salesHubTodayHtml(){
   const tz = t.timezone || 'America/Chicago';
   const time = iso => { try { return new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(iso)); } catch(_){ return ''; } };
   const demos = (t.demos || []), next = demos.find(d => d.status === 'booked' && Date.parse(d.starts_at) + (d.minutes || 15) * 60000 > Date.now());
-  const item = (go, n, label, extra, tone) => `<button type="button" class="hub-today-item${n ? ' has' : ''}${tone ? ' ' + tone : ''}" data-hubgo="${go}"><b>${n}</b><span>${esc(label)}${extra ? `<small>${esc(extra)}</small>` : ''}</span></button>`;
+  const item = (go, n, label, extra, tone) => `<button type="button" class="hub-today-item${n ? ' has' : ''}${tone ? ' ' + tone : ''}" data-hubgo="${go}"><b>${n}</b><span>${esc(label)}</span>${extra ? `<small>${esc(extra)}</small>` : ''}</button>`;
   return `<div class="hub-today" role="group" aria-label="Today">
     ${item('calls', Number(t.live_calls) || 0, Number(t.live_calls) === 1 ? 'live call' : 'live calls', '', Number(t.live_calls) ? 'live' : '')}
     ${item('calendar', demos.length, demos.length === 1 ? 'demo today' : 'demos today', next ? `next ${time(next.starts_at)} · ${next.business || ''}` : '')}

@@ -570,3 +570,45 @@ html[data-theme="dark"] .crm-flag.f-nostep, body.dark .crm-flag.f-nostep{ color:
   background:rgba(255,255,255,.85); color:var(--ink); font:inherit; font-size:.72rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
 .demo-task.late{ border-color:var(--danger, #B42318); color:var(--danger, #B42318); }
 .demo-mtask{ display:block; width:100%; text-align:left; border:1px dashed var(--accent); border-radius:5px; background:none; color:var(--ink-soft); font:inherit; font-size:.72rem; padding:1px 5px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; cursor:pointer; }
+
+/* ---------- v2.36: Sales takes less room (Douglas: "disorganized and a waste of space"): the Today numbers are one slim line
+   beside the tabs, the CRM and calendar numbers sit in their header line, main buttons are normal size ---------- */
+.sales-hubbar{ flex-direction:row; flex-wrap:wrap; align-items:center; gap:10px 14px; margin:0 0 10px; }
+.sales-hubbar .hub-tab{ min-height:40px; }
+.hub-today{ display:flex; flex-wrap:nowrap; gap:6px; overflow-x:auto; scrollbar-width:none; min-width:0; flex:1; }
+.hub-today::-webkit-scrollbar{ display:none; }
+.hub-today-item{ flex:none; flex-direction:row; align-items:baseline; gap:6px; min-height:36px; padding:6px 12px; border-radius:999px; font-size:.86rem; }
+.hub-today-item b{ font-size:1rem; min-width:0; }
+.hub-today-item span{ display:inline; font-size:.86rem; font-weight:600; }
+.hub-today-item small{ max-width:26ch; font-size:.76rem; }
+.hub-today-item:not(.has){ opacity:.6; }
+.hub-today-item.live.has, .hub-today-item.late.has{ box-shadow:none; border-color:currentColor; }
+.hub-today-item.late.has{ color:var(--danger, #B42318); }
+.crm-head{ gap:8px 14px; margin-bottom:10px; }
+.crm-head h2{ margin:0; }
+.crm-stats{ display:flex; flex-wrap:wrap; gap:4px 16px; flex:1; min-width:0; margin:0; font-size:.88rem; }
+.crm-stat b{ font-size:1rem; }
+.crm-stat .meta{ font-size:.8rem; }
+.crm-due{ margin-bottom:10px; }
+.demo-head{ display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 16px; margin-bottom:6px; }
+.demo-head h2{ margin:0; }
+.demo-nums{ display:flex; flex-wrap:wrap; gap:4px 14px; font-size:.88rem; }
+.demo-nums b{ font-size:1rem; }
+.demo-bar{ margin:4px 0 10px; }
+:is(#adminSalesBox, #adminDemoBox, #adminCrmBox) .btn-primary, #crmAdd, #demoNew{ display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:0 18px; font-size:.95rem !important; font-weight:700; letter-spacing:0; white-space:nowrap; }
+@media (max-width:760px){
+  .sales-hubbar{ flex-direction:column; align-items:stretch; gap:8px; }
+  .hub-today{ flex:none; margin:0 -14px; padding:0 14px; -webkit-mask-image:linear-gradient(90deg, #000 88%, transparent); mask-image:linear-gradient(90deg, #000 88%, transparent); }
+  .crm-stats{ order:3; flex-basis:100%; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; gap:14px; }
+  .crm-stats::-webkit-scrollbar{ display:none; }
+  .crm-stat{ flex:none; }
+  .crm-head-acts{ margin-left:auto; }
+  .demo-bar{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .demo-bar h3{ order:1; flex-basis:100%; }
+  .demo-bar .sch-nav{ order:2; flex:none; }
+  .demo-bar .sch-views{ order:3; flex:none; margin-left:auto; }
+  .demo-bar .sch-views button{ padding:6px 10px; }
+  .demo-bar .sch-nav{ gap:4px; }
+  .demo-bar .sch-nav .ghost-btn{ min-width:40px; padding:6px 10px; }
+  .demo-bar #demoNew{ order:4; flex-basis:100%; }
+}

@@ -165,19 +165,15 @@ async function renderDemoCal(){
     const r = await sb.rpc('crm_tasks_between', { p_from: demoLocalToUtc(days[0] + 'T00:00', tz), p_to: demoLocalToUtc(demoAddDays(days[days.length - 1], 1) + 'T00:00', tz) });
     demoCal.tasks = r && !r.error && Array.isArray(r.data) ? r.data : [];
   } catch(_){ demoCal.tasks = []; }
-  host.innerHTML = `<div class="section-head"><h2>Demo calendar</h2><span class="meta">Times in ${esc(tz)}</span></div>
+  // v2.36: no row of 4 big boxes (today's demos are already in the Sales line on top): a slim line beside the title
+  host.innerHTML = `<div class="section-head demo-head"><h2>Demo calendar</h2>
+      <span class="demo-nums"><span><b>${upcoming.filter(b => Date.parse(b.starts_at) < now + 7 * 864e5).length}</b> next 7 days</span><span><b>${past.filter(b => b.status === 'done').length}</b> done</span><span><b>${past.filter(b => b.status === 'no_show').length}</b> no-shows</span><span class="meta">${esc(tz.replace('America/', '').replace('_', ' '))} time</span></span></div>
     ${!s.demo_meet_link ? `<p class="sales-warn">Add your Google Meet link in Settings below, so every booked demo gets it.</p>` : ''}
-    <div class="stat-strip demo-stats">
-      <div class="stat-box"><b>${(byDay[todayKey] || []).length}</b><span>Today</span></div>
-      <div class="stat-box"><b>${upcoming.filter(b => Date.parse(b.starts_at) < now + 7 * 864e5).length}</b><span>Next 7 days</span></div>
-      <div class="stat-box"><b>${past.filter(b => b.status === 'done').length}</b><span>Done</span></div>
-      <div class="stat-box"><b>${past.filter(b => b.status === 'no_show').length}</b><span>No-shows</span></div>
-    </div>
     <div class="sch-bar demo-bar">
       <div class="sch-nav"><button type="button" class="ghost-btn" id="demoToday">Today</button><button type="button" class="ghost-btn" id="demoPrev" aria-label="Back">‹</button><button type="button" class="ghost-btn" id="demoNext" aria-label="Forward">›</button></div>
       <h3 id="demoTitle">${esc(demoTitle(days))}</h3>
       <div class="sch-views" role="radiogroup" aria-label="View">${[['day', 'Day'], ['week', 'Week'], ['month', 'Month']].map(([k, n]) => `<button type="button" role="radio" data-demoview="${k}" class="${demoCal.view === k ? 'is-on' : ''}" aria-checked="${demoCal.view === k}">${n}</button>`).join('')}</div>
-      <button type="button" class="btn-primary" id="demoNew">+ Book a demo</button>
+      <button type="button" class="btn-primary demo-new" id="demoNew">+ Book a demo</button>
     </div>
     <div id="demoGrid">${demoCal.view === 'month' ? demoMonth(days, data, tz) : demoGrid(days, data, tz)}</div>
     <p class="meta demo-hint">${demoCal.view === 'month' ? 'Click a day to open it, or a demo for its details.' : 'Click an empty time to book a demo yourself. Grey times are in the past or sooner than your notice (the AI won\'t book there; you still can).'}</p>

@@ -112,21 +112,17 @@ async function renderCrm(){
   const tags = [...new Set(cards.flatMap(c => c.tags || []))].sort();
   if(crm.tag && !tags.includes(crm.tag)) crm.tag = '';
   const hour = st && st.data ? st.data.crm_alert_hour : 8;
+  // v2.36: the numbers are one slim line in the header (they were 4 big cards); "Due today" shows only when something is due
+  const stat = (n, label, extra) => `<span class="crm-stat"><b>${n}</b> ${esc(label)}${extra ? ` <span class="meta">${esc(extra)}</span>` : ''}</span>`;
   host.innerHTML = `<div class="section-head crm-head"><h2>CRM</h2>
+      <div class="crm-stats" role="group" aria-label="Numbers">${stat(open.length, 'open', crmMoney(weighted) + '/mo weighted')}${stat(cust.length, cust.length === 1 ? 'customer' : 'customers', crmMoney(mrr) + '/mo')}${stat(Number(crm.data.won_month) || 0, 'won this month')}${stat(Number(crm.data.lost_month) || 0, 'lost this month')}</div>
       <div class="crm-head-acts"><div class="crm-seg" role="group" aria-label="View"><button type="button" class="${crm.view === 'board' ? 'on' : ''}" data-crmview="board" aria-pressed="${crm.view === 'board'}">Board</button><button type="button" class="${crm.view === 'list' ? 'on' : ''}" data-crmview="list" aria-pressed="${crm.view === 'list'}">List</button></div>
-      <button type="button" class="btn-primary" id="crmAdd">+ Add a shop</button></div></div>
-    <div class="stat-strip crm-stats">
-      <div class="stat-box"><b>${open.length}</b><span>Open shops · ${crmMoney(weighted)}/mo weighted</span></div>
-      <div class="stat-box"><b>${cust.length}</b><span>Customers · ${crmMoney(mrr)}/mo</span></div>
-      <div class="stat-box"><b>${Number(crm.data.won_month) || 0}</b><span>Won this month</span></div>
-      <div class="stat-box"><b>${Number(crm.data.lost_month) || 0}</b><span>Lost this month</span></div>
-    </div>
-    <section class="crm-due"><h3>Due today${due.length ? ` <span class="crm-count">${due.length}</span>` : ''}</h3>
-      ${due.length ? due.map(c => { const late = Date.parse(c.next_task.due_at) < Date.now() - 60000;
+      <button type="button" class="btn-primary crm-add" id="crmAdd">+ Add a shop</button></div></div>
+    ${due.length ? `<section class="crm-due"><h3>Due today <span class="crm-count">${due.length}</span></h3>
+      ${due.map(c => { const late = Date.parse(c.next_task.due_at) < Date.now() - 60000;
         return `<div class="crm-due-row${late ? ' late' : ''}"><button type="button" class="text-btn crm-due-open" data-crmopen="${c.id}">${esc(c.business)}</button>
           <span>${esc(c.next_task.title)}</span><span class="meta">${late ? 'late · ' : ''}${esc(crmWhen(c.next_task.due_at))}</span>
-          <button type="button" class="ghost-btn" data-crmdone="${c.next_task.id}">Done</button></div>`; }).join('')
-        : '<p class="meta">Nothing due today.</p>'}</section>
+          <button type="button" class="ghost-btn" data-crmdone="${c.next_task.id}">Done</button></div>`; }).join('')}</section>` : ''}
     <div class="sales-tools crm-tools"><input type="search" id="crmQ" placeholder="Search shop, person, phone, city or tag" value="${esc(crm.q)}" aria-label="Search">
       ${tags.length ? `<select id="crmTag" aria-label="Tag"><option value="">All tags</option>${tags.map(t => `<option value="${esc(t)}" ${t === crm.tag ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}</div>
     <div id="crmMain">${crm.view === 'list' ? crmListHtml(list) : crmBoardHtml(list)}</div>
