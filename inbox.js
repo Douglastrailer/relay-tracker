@@ -1,6 +1,6 @@
 // ============================================================
 // RelayFleet — v2 feature 11 (migration 0079): Email (called Messages until v2.34).
-// Every shop has its own Relay address (summit@relayfleet.us). Invoices, estimates, receipts, reminders and updates go out
+// Every shop has its own Relay address (summit@mail.relayfleet.us since v2.38; summit@relayfleet.us before, still received). Invoices, estimates, receipts, reminders and updates go out
 // from it in the shop's name; when a customer answers, the answer comes HERE: one conversation per customer, with what the
 // shop sent and what the customer wrote, oldest first. Answer from here (it goes from the shop's address, in the same
 // email thread), archive, mark unread, search, start a new message. Work order messages (shop, mechanics, fleets) are the
@@ -105,7 +105,7 @@ async function ibLoadList(){
         <span class="ib-row-prev">${r.last_dir === 'out' ? '<span class="meta">You: </span>' : ''}${esc(r.preview || '')}</span>
         <span class="ib-row-tags">${r.unread ? '<span class="ib-dot" aria-label="Unread"></span>' : ''}${r.doc_number ? `<span class="doc-kind-tag">${esc(r.doc_number)}</span>` : ''}${r.last_dir === 'in' && !r.unread ? '<span class="ib-wait">Waiting for an answer</span>' : ''}</span>
       </span></button></div>`).join('')
-    : `<div class="empty-note">${IB.q ? 'Nothing matches.' : IB.box === 'archived' ? 'Nothing archived.' : IB.box === 'open' && ibAdmin() ? 'No email yet. Email sent to ' + esc(IB.address || 'douglas@relayfleet.us') + ' shows here, and you answer from here.' : IB.box === 'open' ? 'No email yet. When customers answer your invoices, estimates and updates, their emails show here.' : 'Nothing here.'}</div>`;
+    : `<div class="empty-note">${IB.q ? 'Nothing matches.' : IB.box === 'archived' ? 'Nothing archived.' : IB.box === 'open' && ibAdmin() ? 'No email yet. Email sent to ' + esc(IB.address || 'douglas@mail.relayfleet.us') + ' shows here, and you answer from here.' : IB.box === 'open' ? 'No email yet. When customers answer your invoices, estimates and updates, their emails show here.' : 'Nothing here.'}</div>`;
   ibSwipe(list);
   list.querySelectorAll('[data-ibconv]').forEach(b => b.onclick = () => ibOpen(Number(b.dataset.ibconv)));
 }
@@ -587,7 +587,8 @@ async function ibAddressBox(){
   const owner = (session.staffRole || 'owner') === 'owner', domain = String(addr).split('@')[1];
   box.innerHTML = `<div class="field"><label>Your shop's email address</label><div class="ib-addr"><b>${esc(addr)}</b>
       ${owner && !data.mail_slug_chosen ? '<button type="button" class="text-btn" id="mailAddrChange">Change (once)</button>' : ''}</div>
-    <p class="meta">Invoices, estimates and updates go out in your shop's name from this address. Customers' answers come into Email.</p></div>`;
+    <p class="meta">Invoices, estimates and updates go out in your shop's name from this address. Customers' answers come into Email.</p>
+    ${domain === 'mail.relayfleet.us' ? `<p class="meta ib-oldaddr">${esc(relayFmt('Answers to your old address ({a}) still arrive here.', { a: data.mail_slug + '@relayfleet.us' }))}</p>` : ''}</div>`;
   const ch = document.getElementById('mailAddrChange'); if(!ch) return;
   ch.onclick = () => {
     box.querySelector('.ib-addr').innerHTML = `<input type="text" id="mailAddrNew" maxlength="40" value="${esc(data.mail_slug)}" aria-label="New address"> <span>@${esc(domain)}</span>
