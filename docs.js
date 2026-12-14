@@ -24,6 +24,7 @@ function docRowHtml(d){
   docState.byId[d.id] = d;
   const billing = typeof can !== 'function' || can('billing');
   const menu = (d.kind === 'invoice' && ['unpaid', 'sent'].includes(d.status) ? `<button type="button" class="text-btn doc-pay" data-id="${d.id}">Record payment</button><button type="button" class="text-btn doc-paid" data-id="${d.id}">Mark paid</button>` : '')
+    + (d.kind === 'invoice' && d.status === 'draft' && billing ? `<button type="button" class="text-btn doc-pay" data-id="${d.id}" data-draft="1">Record payment</button>` : '')   // v2.39: a draft can take a payment (it is finalized, not emailed)
     + `<button type="button" class="text-btn doc-print" data-id="${d.id}">Print</button>`
     + (billing && (typeof canDeleteDocs !== 'function' || canDeleteDocs()) && !(Number(d.credited_amount) > 0) ? `<button type="button" class="text-btn danger doc-del" data-id="${d.id}">${d.status === 'draft' ? 'Delete draft' : 'Delete…'}</button>` : '');
   const d2 = !!(window.relayDesign && window.relayDesign.on);
@@ -130,7 +131,9 @@ function initDocsTable(){
       if(e.target.closest('[data-docdate]')){ docState.from = null; docState.to = null; docState.fromSearch = false; if(fdParseRange(search.value.trim())) search.value = ''; docMark(); refreshDocsTable(true); return; }
       const pdf = e.target.closest('.doc-pdf'); if(pdf){ e.stopPropagation(); if(typeof viewInvoicePdf === 'function') viewInvoicePdf(Number(pdf.dataset.id)); return; }
       const pay = e.target.closest('.doc-pay'); if(pay){ e.stopPropagation(); const m = pay.closest('details'); if(m) m.open = false;
-        if(typeof openEstimateEditor === 'function'){ await openEstimateEditor(Number(pay.dataset.id)); setTimeout(() => { if(typeof focusPaymentForm === 'function') focusPaymentForm(); }, 400); } return; }
+        if(typeof openEstimateEditor === 'function'){ await openEstimateEditor(Number(pay.dataset.id));
+          if(pay.dataset.draft && typeof finalizeDraftInvoice === 'function' && !(await finalizeDraftInvoice())) return;
+          setTimeout(() => { if(typeof focusPaymentForm === 'function') focusPaymentForm(); }, 400); } return; }
       const paid = e.target.closest('.doc-paid'); if(paid){ e.stopPropagation(); if(typeof markInvoicePaid === 'function') await markInvoicePaid(Number(paid.dataset.id)); refreshDocsTable(true); return; }
       const prn = e.target.closest('.doc-print'); if(prn){ e.stopPropagation(); const m = prn.closest('details'); if(m) m.open = false; if(typeof printDocument === 'function') printDocument(Number(prn.dataset.id)); return; }
       const del = e.target.closest('.doc-del'); if(del){ e.stopPropagation(); const m = del.closest('details'); if(m) m.open = false; const id = Number(del.dataset.id);

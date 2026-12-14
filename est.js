@@ -452,6 +452,9 @@ function actionsHtml(doc, editable){
   } else {
     const billing = typeof can !== 'function' || can('billing');
     if(doc.status === 'draft') b.push('<button type="button" id="estEmailInv">Email invoice</button>');
+    // v2.39 (GK, 13 Dec 2026: "they cannot get the paid invoice even though they record the payment"): a customer paying at the
+    // counter needs no email first. Recording a payment on a draft finalizes it (draft -> unpaid, nothing is emailed).
+    if(doc.status === 'draft' && billing) b.push('<button type="button" class="ghost-btn" id="estPayDraft">Record payment</button><button type="button" class="ghost-btn" id="estPaidDraft">Mark paid in full</button>');
     if(docCanUnlock(doc) && billing) b.push('<button type="button" class="ghost-btn" id="estEdit">Edit</button>');
     if(['unpaid','sent'].includes(doc.status)) b.push(`<button type="button" ${doc.edited_after_send_at || editable ? '' : 'class="ghost-btn" '}id="estEmailInv">Resend invoice</button>`);
     if(['unpaid','sent'].includes(doc.status) && !editable) b.push('<button type="button" id="estRecordPay">Record payment</button><button type="button" class="ghost-btn" id="estPaid">Mark paid in full</button>');
@@ -475,7 +478,7 @@ function actionsHtml(doc, editable){
   const idOf = h => (h.match(/id="(\w+)"/) || [])[1];
   const stateKind = doc.kind === 'estimate' ? 'estimate' : doc.status;
   const show = doc.kind === 'estimate' ? ['estSave', 'estSend', 'estConvert', 'estOpenInvoice']
-    : stateKind === 'draft' ? ['estSave', 'estEmailInv']
+    : stateKind === 'draft' ? ['estSave', 'estEmailInv', 'estPayDraft']
     : ['unpaid', 'sent'].includes(stateKind) ? (editable ? ['estSave', 'estEmailInv'] : ['estRecordPay', 'estEmailInv'])
     : stateKind === 'paid' ? ['estEmailPaid'] : ['estSave'];
   const items = b.flatMap(h => h.split(/(?=<button )/).filter(Boolean));
@@ -633,6 +636,14 @@ function wireEditor(editable){
   });
   on('estCredit', () => { if(typeof openCreditNoteForm === 'function') openCreditNoteForm(estCurrent); });
   on('estRecordPay', () => { if(typeof focusPaymentForm === 'function') focusPaymentForm(); });
+  on('estPayDraft', async () => { if(await finalizeDraftInvoice()) setTimeout(() => { if(typeof focusPaymentForm === 'function') focusPaymentForm(); }, 400); });
+  on('estPaidDraft', async () => {
+    if(!(await finalizeDraftInvoice()) || !estCurrent) return;
+    const id = estCurrent.doc.id;
+    const { error } = await sb.from('invoices').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('id', id);
+    if(error){ showEstError(error.message); return; }
+    recordsToast('Marked paid'); afterChange(id);
+  });
   on('estCardFee', async (e) => {   // v2.8: the shop's card fee, a line the customer sees, worked out from the invoice total
     const btn = e.currentTarget, want = btn.dataset.on === '1', id = estCurrent.doc.id;
     const m = btn.closest('details'); if(m) m.open = false;
@@ -706,6 +717,23 @@ function addRecommendedLines(){
   });
 }
 function showEstError(msg){ const e = document.getElementById('estError'); if(e) e.textContent = msg; else relayNotice(msg, { kind: 'error' }); }
+
+// v2.39: a draft invoice is finalized without emailing anyone (the same step "Email invoice" takes: draft -> unpaid), so a
+// payment can be recorded at once. The same checks as before sending (customer, mechanic, a $0 total) still apply.
+async function finalizeDraftInvoice(){
+  const cur = estCurrent;
+  if(!cur || cur.doc.kind !== 'invoice') return false;
+  if(cur.doc.status !== 'draft') return true;
+  collectEditor();
+  if(!(await sendCheckOk(false)) || !estCurrent) return false;
+  if(!(await saveEstimate()) || !estCurrent) return false;
+  if(!(await relayConfirm({ title: relayFmt('Finalize the invoice?'), message: relayFmt('To take a payment the invoice is finalized. Nothing is emailed. You can still change it later with Edit.'), confirmText: relayFmt('Finalize') }))) return false;
+  const id = estCurrent.doc.id;
+  const { error } = await sb.from('invoices').update({ status: 'unpaid' }).eq('id', id).eq('status', 'draft');
+  if(error){ showEstError(error.message); return false; }
+  await afterChange(id);
+  return !!estCurrent && estCurrent.doc.status !== 'draft';
+}
 
 async function saveEstimate(){
   if(!estCurrent) return false;
