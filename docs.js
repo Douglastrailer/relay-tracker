@@ -133,7 +133,7 @@ function initDocsTable(){
       const pay = e.target.closest('.doc-pay'); if(pay){ e.stopPropagation(); const m = pay.closest('details'); if(m) m.open = false;
         if(typeof openEstimateEditor === 'function'){ await openEstimateEditor(Number(pay.dataset.id));
           if(pay.dataset.draft && typeof finalizeDraftInvoice === 'function' && !(await finalizeDraftInvoice())) return;
-          setTimeout(() => { if(typeof focusPaymentForm === 'function') focusPaymentForm(); }, 400); } return; }
+          if(typeof focusPaymentForm === 'function') await focusPaymentForm(true); } return; }   // v2.40: unfolds Payments, waits for it
       const paid = e.target.closest('.doc-paid'); if(paid){ e.stopPropagation(); if(typeof markInvoicePaid === 'function') await markInvoicePaid(Number(paid.dataset.id)); refreshDocsTable(true); return; }
       const prn = e.target.closest('.doc-print'); if(prn){ e.stopPropagation(); const m = prn.closest('details'); if(m) m.open = false; if(typeof printDocument === 'function') printDocument(Number(prn.dataset.id)); return; }
       const del = e.target.closest('.doc-del'); if(del){ e.stopPropagation(); const m = del.closest('details'); if(m) m.open = false; const id = Number(del.dataset.id);

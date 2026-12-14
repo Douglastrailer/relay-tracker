@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.39', date: '2026-12-13', note: 'Record a payment on a draft invoice' };
+const RELAY_VERSION = { n: '2.40', date: '2026-12-14', note: 'Record payment opens the Payments section' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.40', '14 Dec 2026', ['Record payment now opens the Payments section and puts the cursor in the amount (it did nothing when the section was folded).']],
   ['2.39', '13 Dec 2026', ['A customer paying at the counter: open the draft invoice and press Record payment (or Mark paid in full). No need to email it first.']],
   ['2.38', '13 Dec 2026', ['Your shop\'s Relay email address is now yourname@mail.relayfleet.us (see Settings → Company). New invoices and answers go out from it.', 'Customers answering an older email at your old @relayfleet.us address still reach you in Email: nothing is lost.']],
   ['2.37', '12 Dec 2026', ['Email: send one email to several people (To and Cc). Start typing a name or email and pick from your customers and past emails.', 'More room to read: the email and your answer scroll together, and \"Wider\" gives the email the whole box.']],

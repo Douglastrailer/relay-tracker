@@ -294,10 +294,30 @@ async function uploadProof(doc, paymentId, files){
   return bad.length ? `The payment is saved, but ${bad.length === 1 ? 'this proof file' : 'these proof files'} could not be added: ${bad.join(', ')}. Use "Add proof" to try again.` : '';
 }
 
-// "Record payment" from the action bar or the invoice list: the form, ready to type in
-function focusPaymentForm(){
-  const pf = document.getElementById('payForm'); if(pf) pf.classList.remove('pay-collapsed');   // the new design keeps the form folded until someone asks to record a payment
-  const a = document.getElementById('payAmt');
-  if(a){ if(a.scrollIntoView) a.scrollIntoView({ block: 'center' }); a.focus(); if(a.select) a.select(); return true; }
+// "Record payment" from the action bar or the invoice list: the form, ready to type in.
+// v2.40 (GK, 14 Dec 2026: "when they hit record payment button it is not doing anything, dead button"): the Payments box sits in
+// the folded "Office only" section (it opens by itself only when the invoice is overdue), and a field inside a folded section
+// cannot be shown or focused. Now the section is unfolded first, a box that is still loading (just opened, or right after a
+// draft was finalized) is waited for, up to 4 seconds, and when there is still no form the person is told why.
+async function focusPaymentForm(wait){
+  const tries = wait === false ? 1 : 40;
+  for(let i = 0; i < tries; i++){
+    const a = document.getElementById('payAmt');
+    if(a){
+      const sec = a.closest('.est-office-sec'); if(sec) sec.classList.remove('hidden');
+      const fold = a.closest('details');
+      if(fold && !fold.open){ fold.open = true; if(typeof estUi === 'function' && fold.dataset.box) estUi().open[fold.dataset.box] = true; }   // stays open while this invoice is open
+      const pf = document.getElementById('payForm'); if(pf) pf.classList.remove('pay-collapsed');   // the new design keeps the form folded until someone asks to record a payment
+      if(a.scrollIntoView) a.scrollIntoView({ block: 'center' }); a.focus(); if(a.select) a.select();
+      return true;
+    }
+    if(i < tries - 1) await new Promise(r => setTimeout(r, 100));
+  }
+  const doc = typeof estCurrent !== 'undefined' && estCurrent ? estCurrent.doc : null;
+  const msg = doc && doc.status === 'paid' ? 'This invoice is already paid in full.'
+    : doc && doc.status === 'draft' ? 'Finalize the invoice first: press Record payment on it again.'
+    : typeof canBill === 'function' && !canBill() ? 'Only people who handle billing can record payments.'
+    : 'The payment form could not open. Refresh the page and try again.';
+  if(typeof relayNotice === 'function') relayNotice(relayFmt(msg), { kind: 'info' });
   return false;
 }

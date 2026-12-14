@@ -635,8 +635,8 @@ function wireEditor(editable){
     afterChange(d.id);
   });
   on('estCredit', () => { if(typeof openCreditNoteForm === 'function') openCreditNoteForm(estCurrent); });
-  on('estRecordPay', () => { if(typeof focusPaymentForm === 'function') focusPaymentForm(); });
-  on('estPayDraft', async () => { if(await finalizeDraftInvoice()) setTimeout(() => { if(typeof focusPaymentForm === 'function') focusPaymentForm(); }, 400); });
+  on('estRecordPay', () => { if(typeof focusPaymentForm === 'function') focusPaymentForm(true); });   // v2.40: unfolds Payments, waits for it
+  on('estPayDraft', async () => { if(await finalizeDraftInvoice() && typeof focusPaymentForm === 'function') await focusPaymentForm(true); });
   on('estPaidDraft', async () => {
     if(!(await finalizeDraftInvoice()) || !estCurrent) return;
     const id = estCurrent.doc.id;
