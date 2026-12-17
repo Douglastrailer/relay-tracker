@@ -26,7 +26,6 @@ async function loadInventoryData(){
   invState.vendors = vendors.data || [];
   invState.pos = pos.data || [];
 }
-const partsState = { q:'', filter:'all', vendor:'', category:'', offset:0, rows:[], count:0, totals:{}, seq:0, loading:false };
 const vendorName = id => (invState.vendors.find(v => v.id === id) || {}).name || '';
 const locName = id => (invState.locations.find(l => l.id === id) || {}).name || '';
 const itemName = id => { const i = invState.items.find(x => x.id === id); return i ? i.name + (i.part_number ? ' (' + i.part_number + ')' : '') : 'Part'; };
@@ -64,107 +63,8 @@ function invErr(msg){
 }
 
 // ---------------- Parts & prices ----------------
-function renderParts(){
-  const panel = document.getElementById('invPanel');
-  // v2.41: Parts & prices opens as a catalog with photos (partcat.js); "List view" brings back these rows.
-  if(typeof partsView === 'function' && partsView() === 'catalog' && typeof renderPartsCatalog === 'function'){ renderPartsCatalog(panel); return; }
-  const cats = [...new Set(invState.items.map(i => i.category).filter(Boolean))].sort();
-  panel.innerHTML = `<div class="rec-toolbar">
-      <input type="search" id="invSearch" placeholder="Search name, part #, brand, cross-reference, vendor" aria-label="Search parts" value="${esc(partsState.q)}">
-      <select id="invVendorFilter" aria-label="Filter by vendor"><option value="">All vendors</option>${invState.vendors.filter(v => v.active).map(v => `<option value="${v.id}" ${String(partsState.vendor) === String(v.id) ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
-      <select id="invCatFilter" aria-label="Filter by category"><option value="">All categories</option>${cats.map(c => `<option value="${esc(c)}" ${partsState.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-      <button type="button" class="ghost-btn" id="invScanCode">Scan part</button><button type="button" class="ghost-btn" id="invScanMany">Scan many</button><button type="button" class="ghost-btn" id="invLabels">Labels</button>
-      <button type="button" class="ghost-btn" id="invScan">Scan vendor invoice</button><button type="button" class="ghost-btn" id="invBills">Received invoices</button>
-      <button type="button" class="ghost-btn" id="invPrices">Change prices</button>
-      <button type="button" id="invAdd">Add part or service</button>
-    </div>
-    ${typeof renderPartsCatalog === 'function' ? '<p class="pc-back"><button type="button" class="link" id="invCatalogView">Catalog view</button></p>' : ''}
-    <div id="invNegWarn"></div>
-    <div class="fd-dates" id="invFilters"></div>
-    <div class="meta" id="invSummary"></div>
-    <div id="invList" class="rec-list"></div>
-    <button id="invLoadMore" class="btn-ghost hidden" style="margin-top:14px;">Load more</button>`;
-  const chips = () => {
-    if(!document.getElementById('invFilters')) return;
-    const t = partsState.totals || {};
-    const set = [['all', 'All', t.all], ['part', 'Parts', t.part], ['service', 'Services', t.service], ['low', 'Low stock', t.low], ['negative', 'Below zero', t.negative], ['nostock', 'None on hand', t.nostock]];
-    document.getElementById('invFilters').innerHTML = set.filter(([k, , n]) => k === 'all' || k === partsState.filter || Number(n) > 0)
-      .map(([k, l, n]) => `<button type="button" class="fd-chip${partsState.filter === k ? ' active' : ''}" data-pfilter="${k}">${l}${n != null ? ' (' + n + ')' : ''}</button>`).join('');
-  };
-  const draw = () => {
-    if(!document.getElementById('invList')) return;
-    document.getElementById('invList').innerHTML = partsState.rows.length ? partsState.rows.map(i => {
-      const low = i.low, lv = (i.levels || []).filter(l => Number(l.qty) !== 0);
-      return `<div class="inv-row${low ? ' is-low' : ''}${Number(i.on_hand) < 0 ? ' is-neg' : ''}">
-        <div class="rec-main"><b>${esc(i.name)}</b> <span class="kind-tag kind-${itemKind(i)}">${itemKind(i) === 'service' ? 'Service' : 'Part'}</span>
-          <div class="meta">${[i.part_number ? '#' + i.part_number : '', i.brand, i.category, vendorName(i.vendor_id), Number(i.core_charge) > 0 ? 'Core ' + invMoney(i.core_charge) : ''].filter(Boolean).map(esc).join(' · ')}</div>
-          ${i.track_stock && lv.length ? `<div class="meta">${lv.map(l => `${esc(locName(l.location_id))}: <b class="${Number(l.qty) < 0 ? 'neg' : ''}">${qtyFmt(l.qty)}</b>${l.bin ? ' (' + esc(l.bin) + ')' : ''}`).join(' · ')}</div>` : ''}</div>
-        <div class="inv-nums"><span class="n-price"><em>Price</em>${invMoney(i.unit_price)}</span>${i.cost != null ? `<span class="n-cost"><em>Cost</em>${invMoney(i.cost)}</span>` : ''}
-          ${i.track_stock ? `<span class="n-onhand"><em>On hand</em><b class="${Number(i.on_hand) < 0 ? 'neg' : ''}">${qtyFmt(i.on_hand)}</b></span><span class="n-min"><em>Min</em>${qtyFmt(i.min_qty)}</span>` : itemKind(i) === 'service' ? '' : '<span class="n-onhand"><em>Stock</em>Not counted</span>'}</div>
-        <div class="inv-actions"><button type="button" class="text-btn" data-edit="${i.id}">Edit</button>
-          <details class="row-more"><summary aria-label="More actions for ${esc(i.name)}">More</summary><div class="row-menu">
-          ${i.track_stock ? `<button type="button" class="text-btn" data-count="${i.id}">Count</button><button type="button" class="text-btn" data-move="${i.id}">Move</button><button type="button" class="text-btn" data-hist="${i.id}">History</button>` : ''}
-          <button type="button" class="text-btn" data-usage="${i.id}">Usage</button>
-          <button type="button" class="text-btn danger" data-del="${i.id}">Remove</button></div></details></div></div>`;
-    }).join('') : `<div class="empty-note">${partsState.q || partsState.filter !== 'all' || partsState.vendor || partsState.category ? 'Nothing matches. <button type="button" class="link" data-pclear>Clear the filters</button>' : '<b>No parts or services yet.</b> <span class="empty-acts"><button type="button" class="ghost-btn" data-click="invAdd">Add a part or service</button><button type="button" class="ghost-btn" data-click="openMigrate">Import a list</button></span>'}</div>`;
-    const left = Math.max(0, partsState.count - partsState.rows.length), more = document.getElementById('invLoadMore');
-    more.classList.toggle('hidden', left === 0); more.textContent = `Load more (${left} left)`;
-    const t = partsState.totals || {};
-    const warn = document.getElementById('invNegWarn');
-    if(warn) warn.innerHTML = Number(t.negative) > 0 && partsState.filter !== 'negative'
-      ? `<div class="inv-warn">⚠ ${t.negative} part${Number(t.negative) === 1 ? ' is' : 's are'} below zero. That usually means parts were used without being received first. <button type="button" class="link" data-pfilter="negative">Show them</button></div>` : '';
-    document.getElementById('invSummary').textContent = partsState.count
-      ? `${relayFmt(partsState.count === 1 ? '{n} item' : '{n} items', { n: partsState.count })}${t.stock_value != null ? ' · stock on hand is worth ' + invMoney(t.stock_value) : ''}` : '';
-    chips();
-  };
-  const load = async (append) => {
-    const list = document.getElementById('invList'); if(!list) return;   // the user has moved to another tab
-    const mySeq = ++partsState.seq; partsState.loading = true;
-    if(!append){ partsState.offset = 0; list.innerHTML = skelRows(6, { wide: true }); }
-    const { data, error } = await sb.rpc('parts_page', { p_search: partsState.q || null, p_filter: partsState.filter, p_vendor: partsState.vendor ? Number(partsState.vendor) : null, p_category: partsState.category || null, p_offset: partsState.offset, p_limit: 50 });
-    if(!panel.isConnected) return;   // a newer drawing of this screen replaced it while waiting; let that one finish
-    if(mySeq !== partsState.seq || !document.getElementById('invList')) return;
-    partsState.loading = false;
-    if(error || !data){ document.getElementById('invList').innerHTML = `<div class="form-error">Parts couldn't be loaded${error ? ': ' + esc(error.message) : '.'}</div>`; document.getElementById('invLoadMore').classList.add('hidden'); return; }
-    partsState.rows = append ? partsState.rows.concat(data.rows || []) : (data.rows || []);
-    partsState.count = Number(data.count || 0); partsState.totals = data.totals || {};
-    partsState.offset = partsState.rows.length;
-    invState.items = partsState.rows;            // the forms and pickers read this
-    updateLowStockBadge(Number((data.totals || {}).low || 0));
-    draw();
-  };
-  let t = null;
-  document.getElementById('invSearch').oninput = (e) => { clearTimeout(t); partsState.q = e.target.value.trim(); t = setTimeout(() => load(false), 300); };
-  document.getElementById('invVendorFilter').onchange = (e) => { partsState.vendor = e.target.value; load(false); };
-  document.getElementById('invCatFilter').onchange = (e) => { partsState.category = e.target.value; load(false); };
-  document.getElementById('invAdd').onclick = () => openItemForm(null);
-  { const cv = document.getElementById('invCatalogView'); if(cv) cv.onclick = () => { setPartsView('catalog'); refreshInventoryV2(); }; }
-  document.getElementById('invLoadMore').onclick = () => load(true);
-  document.getElementById('invPrices').onclick = () => openPriceChange();
-  const scanBtn = document.getElementById('invScan'); if(scanBtn) scanBtn.onclick = () => startInvoiceScan();
-  const billsBtn = document.getElementById('invBills'); if(billsBtn) billsBtn.onclick = () => { if(typeof fcReceivedInvoices === 'function') fcReceivedInvoices(); };   // v2 feature 7
-  const codeBtn = document.getElementById('invScanCode'); if(codeBtn){ if(typeof inventoryScan === 'function') codeBtn.onclick = () => inventoryScan(); else codeBtn.remove(); }
-  { const m = document.getElementById('invScanMany'), l = document.getElementById('invLabels');   // v2.22
-    if(m){ if(typeof openScanMany === 'function') m.onclick = () => openScanMany('receive'); else m.remove(); }
-    if(l){ if(typeof openLabels === 'function') l.onclick = () => openLabels([]); else l.remove(); } }
-  panel.addEventListener('click', async (e) => {
-    const f = e.target.closest('[data-pfilter]'); if(f){ partsState.filter = f.dataset.pfilter; load(false); return; }
-    if(e.target.closest('[data-pclear]')){ Object.assign(partsState, { q:'', filter:'all', vendor:'', category:'' }); document.getElementById('invSearch').value = ''; document.getElementById('invVendorFilter').value = ''; document.getElementById('invCatFilter').value = ''; load(false); return; }
-    const b = e.target.closest('[data-edit],[data-count],[data-move],[data-hist],[data-usage],[data-del]'); if(!b) return;
-    if(b.dataset.edit) openItemForm(Number(b.dataset.edit));
-    else if(b.dataset.count) openCountForm(Number(b.dataset.count));
-    else if(b.dataset.move) openMoveForm(Number(b.dataset.move));
-    else if(b.dataset.hist) openHistory(Number(b.dataset.hist));
-    else if(b.dataset.usage) openUsage(Number(b.dataset.usage));
-    else if(b.dataset.del){
-      if(!(await relayConfirm({ message: 'Remove this from your parts and price list? Its history is kept.' }))) return;
-      const { error } = await sb.from('inventory_items').update({ active:false }).eq('id', Number(b.dataset.del));
-      if(error){ relayFail(error.message); return; }
-      load(false); if(typeof populateInventoryPicker === 'function') populateInventoryPicker();
-    }
-  });
-  load(false);
-}
+// v2.42: Parts & prices is the catalog (partcat.js) — the old list of rows is gone; every tool it had lives there now.
+function renderParts(){ renderPartsCatalog(document.getElementById('invPanel')); }
 
 // v2.17 (0088): every item is a Part (bought and sold, can be counted) or a Service (work you charge for: never stock).
 // Rows from before 0088 have no item_kind: the same rule the migration used.

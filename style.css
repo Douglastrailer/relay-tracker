@@ -4369,9 +4369,10 @@ html[data-theme="dark"] .ib-pchip.bad{ background:rgba(180,35,24,.25); color:#ff
 /* ===== v2.41: Parts & prices as a catalog (partcat.js) ===== */
 .pc-top{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:2px 0 16px; }
 .pc-search{ flex:1 1 360px; position:relative; }
-.pc-search input{ width:100%; min-height:48px; padding-left:44px; border-radius:12px; font-size:1rem; }
+.pc-search input{ width:100%; min-height:48px; padding-left:44px !important; border-radius:12px; font-size:1rem; }
 .pc-search svg{ position:absolute; left:14px; top:50%; transform:translateY(-50%); width:20px; height:20px; color:var(--ink-soft); pointer-events:none; }
-.pc-top .ghost-btn, .pc-top #pcAdd{ min-height:48px; border-radius:12px; font-weight:700; }
+.pc-top .ghost-btn, .pc-top #invAdd{ min-height:48px; border-radius:12px; font-weight:700; }
+.pc-top #invAdd{ padding:0 18px; color:#fff; border:0; }
 .pc-back{ margin:-4px 0 10px; }
 .pc-h{ font-family:Bricolage, -apple-system, system-ui, sans-serif; font-weight:800; font-size:1.25rem; margin:0 0 12px; display:flex; align-items:baseline; gap:10px; }
 .pc-h small{ font-family:inherit; font-size:.85rem; font-weight:600; color:var(--ink-soft); }
@@ -4433,3 +4434,13 @@ html body .pc-pickrow:hover{ border-color:var(--accent); }
 @media (max-width:600px){ .pc-cats{ grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; } .pc-cat b{ font-size:1.1rem; }
   .pc-grid{ grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; } .pc-body{ padding:10px; } .pc-price{ font-size:1.15rem; } .pc-card .pc-go{ font-size:.8rem; }
   .pc-bar-r select{ display:none; } .pc-top .ghost-btn{ flex:1; } }
+/* v2.42: the catalog is the only Parts & prices view: Services / Other tiles, office line on cards, filters row */
+.pc-more-cats{ display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+html body .pc-mini{ display:inline-flex; align-items:center; gap:10px; min-height:52px; padding:0 18px; border-radius:14px; border:1px solid var(--line); background:var(--d-surface, #fff) !important; color:var(--ink) !important; cursor:pointer; box-shadow:none !important; animation:none !important; font:inherit; }
+.pc-mini svg{ width:22px; height:22px; color:var(--accent); } .pc-mini b{ font-weight:800; } .pc-mini em{ font-style:normal; color:var(--ink-soft); font-weight:700; }
+html body .pc-mini:hover{ border-color:var(--accent); }
+.pc-chip svg{ width:22px; height:22px; color:var(--accent); margin-left:3px; }
+.pc-office{ font-size:.75rem; color:var(--ink-soft); margin-top:2px; }
+.pc-nophoto.pc-svc{ background:var(--accent-soft); color:var(--accent); }
+.pc-top select{ min-height:48px; border-radius:12px; }
+.pc-card.is-neg .pc-stock{ color:#B42318; }
