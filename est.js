@@ -224,6 +224,19 @@ function estWireSections(){
 }
 // opts.keep: same document, only the lines changed (keep the loaded boxes and the scroll position)
 // opts.added: index of the first new line (it is highlighted and scrolled into view)
+// Add one item from the price list to the open document as a new line (v2.41: also used by the parts catalog's "Add to estimate").
+// The line is saved when the person saves the document. Returns true when it was added.
+function estAddPriceItem(itemId){
+  if(!estCurrent || !document.getElementById('estBody')) return false;   // the editor is not open
+  const p = (estCurrent.priceList || []).find(x => x.id === Number(itemId));
+  if(!p) return false;
+  collectEditor();
+  const from = estCurrent.lines.length;
+  estCurrent.lines.push({ item_id: p.id, item_type: estKind(p) === 'service' ? 'labor' : 'part', description: p.name + (p.part_number ? ' (' + p.part_number + ')' : '') + (p.description ? ' — ' + p.description : ''), quantity: 1, unit_price: Number(p.unit_price), taxable: !!(p.track_stock || p.part_number) });
+  estCoreLine(p.name, 1, p.core_charge).forEach(l => estCurrent.lines.push(l));
+  estRedrawLines(from);
+  return true;
+}
 function renderEstimateEditor(opts){
   opts = opts || {};
   const body = document.getElementById('estBody');
@@ -542,15 +555,7 @@ function wireEditor(editable){
     });
     const pl = document.getElementById('estPriceList');
     if(pl && typeof relaySearchableSelect === 'function') relaySearchableSelect(pl, { label: 'Add a part or service from the price list', placeholder: 'Search parts and services: name, part number' });
-    if(pl) pl.onchange = () => {
-      const p = estCurrent.priceList.find(x => x.id === Number(pl.value));
-      if(!p) return;
-      collectEditor();
-      const from = estCurrent.lines.length;
-      estCurrent.lines.push({ item_id: p.id, item_type: estKind(p) === 'service' ? 'labor' : 'part', description: p.name + (p.part_number ? ' (' + p.part_number + ')' : '') + (p.description ? ' — ' + p.description : ''), quantity: 1, unit_price: Number(p.unit_price), taxable: !!(p.track_stock || p.part_number) });
-      estCoreLine(p.name, 1, p.core_charge).forEach(l => estCurrent.lines.push(l));
-      estRedrawLines(from);
-    };
+    if(pl) pl.onchange = () => estAddPriceItem(Number(pl.value));
     const ap = document.getElementById('estAddParts');
     if(ap) ap.onclick = () => {
       collectEditor();

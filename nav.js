@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.40', date: '2026-12-14', note: 'Record payment opens the Payments section' };
+const RELAY_VERSION = { n: '2.41', date: '2026-12-17', note: 'Parts & prices as a catalog with photos' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.41', '17 Dec 2026', ['Parts & prices opens as a catalog: Brakes, Suspension, Tires & wheels, Engine and Body, each part with a photo. Tap a part for its details or Add to estimate. List view still shows the old rows.']],
   ['2.40', '14 Dec 2026', ['Record payment now opens the Payments section and puts the cursor in the amount (it did nothing when the section was folded).']],
   ['2.39', '13 Dec 2026', ['A customer paying at the counter: open the draft invoice and press Record payment (or Mark paid in full). No need to email it first.']],
   ['2.38', '13 Dec 2026', ['Your shop\'s Relay email address is now yourname@mail.relayfleet.us (see Settings → Company). New invoices and answers go out from it.', 'Customers answering an older email at your old @relayfleet.us address still reach you in Email: nothing is lost.']],

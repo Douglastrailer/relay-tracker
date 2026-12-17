@@ -66,6 +66,8 @@ function invErr(msg){
 // ---------------- Parts & prices ----------------
 function renderParts(){
   const panel = document.getElementById('invPanel');
+  // v2.41: Parts & prices opens as a catalog with photos (partcat.js); "List view" brings back these rows.
+  if(typeof partsView === 'function' && partsView() === 'catalog' && typeof renderPartsCatalog === 'function'){ renderPartsCatalog(panel); return; }
   const cats = [...new Set(invState.items.map(i => i.category).filter(Boolean))].sort();
   panel.innerHTML = `<div class="rec-toolbar">
       <input type="search" id="invSearch" placeholder="Search name, part #, brand, cross-reference, vendor" aria-label="Search parts" value="${esc(partsState.q)}">
@@ -76,6 +78,7 @@ function renderParts(){
       <button type="button" class="ghost-btn" id="invPrices">Change prices</button>
       <button type="button" id="invAdd">Add part or service</button>
     </div>
+    ${typeof renderPartsCatalog === 'function' ? '<p class="pc-back"><button type="button" class="link" id="invCatalogView">Catalog view</button></p>' : ''}
     <div id="invNegWarn"></div>
     <div class="fd-dates" id="invFilters"></div>
     <div class="meta" id="invSummary"></div>
@@ -135,6 +138,7 @@ function renderParts(){
   document.getElementById('invVendorFilter').onchange = (e) => { partsState.vendor = e.target.value; load(false); };
   document.getElementById('invCatFilter').onchange = (e) => { partsState.category = e.target.value; load(false); };
   document.getElementById('invAdd').onclick = () => openItemForm(null);
+  { const cv = document.getElementById('invCatalogView'); if(cv) cv.onclick = () => { setPartsView('catalog'); refreshInventoryV2(); }; }
   document.getElementById('invLoadMore').onclick = () => load(true);
   document.getElementById('invPrices').onclick = () => openPriceChange();
   const scanBtn = document.getElementById('invScan'); if(scanBtn) scanBtn.onclick = () => startInvoiceScan();
