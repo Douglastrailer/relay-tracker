@@ -4444,3 +4444,9 @@ html body .pc-mini:hover{ border-color:var(--accent); }
 .pc-nophoto.pc-svc{ background:var(--accent-soft); color:var(--accent); }
 .pc-top select{ min-height:48px; border-radius:12px; }
 .pc-card.is-neg .pc-stock{ color:#B42318; }
+/* QuickBooks step 2 (qbo.js): the live connection card on Integrations */
+.qbo-live{ margin-bottom:14px; display:flex; flex-direction:column; gap:8px; }
+.qbo-connect{ min-height:44px; padding:0 20px; border:0; border-radius:8px; background:#2CA01C; color:#fff; font-weight:600; cursor:pointer; }
+.qbo-connect:hover{ background:#108000; }
+.qbo-connect:disabled{ opacity:.6; cursor:default; }
+.qbo-tag{ display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; background:#FFF4E5; color:#8A4B00; border:1px solid #F5C77E; }

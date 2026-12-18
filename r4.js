@@ -149,8 +149,8 @@ function initQboUI(){
   if(!box) return;
   const t = document.querySelector('.dash-tab[data-target="shop-integrations"]');
   if(t && typeof can === 'function' && !can('billing')) t.classList.add('hidden');
-  box.innerHTML = `<div class="card qbo-card">
-    <div class="qbo-head"><div><h3>QuickBooks Online</h3><p class="meta">Download files QuickBooks Online can import. A live connection that syncs by itself is planned; until then this is the reliable way to get Relay's numbers into your books.</p></div></div>
+  box.innerHTML = `<div id="qboLiveBox"></div><div class="card qbo-card">
+    <div class="qbo-head"><div><h3>QuickBooks Online files</h3><p class="meta">Download files QuickBooks Online can import by hand. This works with or without the connection above.</p></div></div>
     <div class="rec-toolbar"><select id="qboRange" aria-label="Period"><option value="this">This month</option><option value="last">Last month</option><option value="year">This year</option><option value="custom">Custom…</option></select>
       <span id="qboCustom" class="hidden"><input type="date" id="qboFrom" aria-label="From"> – <input type="date" id="qboTo" aria-label="To"></span></div>
     <ol class="qbo-steps">
@@ -164,4 +164,5 @@ function initQboUI(){
     <p class="form-error" id="qboErr"></p><div id="qboWarn"></div></div>`;
   document.getElementById('qboRange').onchange = () => document.getElementById('qboCustom').classList.toggle('hidden', document.getElementById('qboRange').value !== 'custom');
   box.querySelectorAll('[data-qbo]').forEach(b => b.onclick = () => qboExport(b.dataset.qbo));
+  if(typeof qboLiveBox === 'function') qboLiveBox();   // QuickBooks step 2 (qbo.js): the live connection, above the files
 }

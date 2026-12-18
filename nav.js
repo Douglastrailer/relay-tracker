@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.42', date: '2026-12-17', note: 'Parts catalog has every tool; Count/History fixed' };
+const RELAY_VERSION = { n: '2.43', date: '2026-12-18', note: 'QuickBooks Online connection (test shops)' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.43', '18 Dec 2026', ['Settings → Integrations: the QuickBooks download files now have their own heading, under the place where a live QuickBooks connection is being tested.']],
   ['2.42', '17 Dec 2026', ['Parts & prices: the list view is gone and everything it had is in the catalog: vendor and category filters, Low stock / Below zero / None on hand, Services, and in each part\'s window Edit, Count, Move, History, Usage and Remove. Fixed: Count and History did nothing from the catalog.']],
   ['2.41', '17 Dec 2026', ['Parts & prices opens as a catalog: Brakes, Suspension, Tires & wheels, Engine and Body, each part with a photo. Tap a part for its details or Add to estimate. List view still shows the old rows.']],
   ['2.40', '14 Dec 2026', ['Record payment now opens the Payments section and puts the cursor in the amount (it did nothing when the section was folded).']],
