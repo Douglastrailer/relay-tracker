@@ -4462,3 +4462,9 @@ html body .pc-mini:hover{ border-color:var(--accent); }
 .qbo-tax{ border:1px solid var(--line, #e3e7ea); border-radius:10px; padding:8px 12px; display:flex; flex-direction:column; gap:6px; }
 .qbo-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; }
 .qbo-list li{ display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--line, #e3e7ea); align-items:center; flex-wrap:wrap; }
+/* QuickBooks step 4 (qbo.js): invoices and estimates */
+.qbo-counts{ display:flex; gap:12px; flex-wrap:wrap; }
+.qbo-count.needs_attention b, .qbo-count.failed b{ color:var(--danger, #B42318); }
+.qbo-probs{ list-style:none; margin:4px 0 0; padding:0; width:100%; display:flex; flex-direction:column; }
+.qbo-probs li{ display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--line, #e3e7ea); align-items:center; }
+.qbo-tag2{ font-size:12px; padding:1px 8px; border-radius:999px; background:#FDECEA; color:#B42318; margin-left:6px; }

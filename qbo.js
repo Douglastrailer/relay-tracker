@@ -71,7 +71,6 @@ async function qboLiveBox(force){
       <div class="meta">${esc(relayFmt('Connected {d}', { d: qboWhen(c.connected_at) }))}${c.connected_by_name ? ' · ' + esc(relayFmt('by {n}', { n: c.connected_by_name })) : ''}</div>
       ${bad ? `<p class="form-error">${esc(relayFmt('QuickBooks needs to be reconnected: {e}', { e: c.last_error || relayFmt('the connection ended.') }))}</p>`
         : c.last_error ? `<p class="form-error">${esc(c.last_error)}</p>` : ''}
-      <div class="meta">${esc(relayFmt('Invoices and estimates are not sent to QuickBooks yet; that comes in the next update.'))}</div>
       <div class="mc-acts">
         ${bad && data.can_manage ? `<button type="button" class="qbo-connect" id="qboConnect">${esc(relayFmt('Reconnect QuickBooks'))}</button>` : ''}
         ${bad ? '' : `<button type="button" class="ghost-btn" id="qboCheck">${esc(relayFmt('Check connection'))}</button>`}
@@ -133,9 +132,10 @@ const qboStamp = ts => { try { return new Date(ts).toLocaleString(undefined, { m
 
 async function qboMore(){
   const box = document.getElementById('qboMore'); if(!box) return;
-  const { data: ov, error } = await sb.rpc('qbo_overview');
+  const [{ data: ov, error }, qr] = await Promise.all([sb.rpc('qbo_overview'), sb.rpc('qbo_queue')]);
   if(error || !ov || !ov.connected){ box.innerHTML = ''; return; }        // before migration 0108
   QBO.overview = ov;
+  const qu = (qr && !qr.error && qr.data) || null;                       // null before migration 0109
   const m = ov.mapping || {}, cu = ov.customers || { relay: 0, linked: 0 };
   const mapLine = ov.mapping_complete
     ? `<span class="qbo-ok">✓ ${esc(relayFmt('Accounts matched'))}</span> <span class="meta">${esc(QBO_KINDS.map(([k, l]) => relayFmt(l) + ' → ' + ((m[k] && m[k].name) || '?')).join(' · '))}</span>`
@@ -146,9 +146,94 @@ async function qboMore(){
     <div class="qbo-sec"><h4>${esc(relayFmt('2. Customers'))}</h4>
       <div class="meta">${esc(relayFmt('{n} of {m} Relay customers are linked to QuickBooks.', { n: cu.linked, m: cu.relay }))}</div>
       ${ov.can_manage ? `<button type="button" class="ghost-btn" id="qboCustBtn">${esc(relayFmt('Match customers'))}</button>` : ''}</div>
+    ${qu ? qboDocsHtml(ov, qu) : ''}
     ${log.length ? `<details class="qbo-sec qbo-hist"><summary>${esc(relayFmt('History'))}</summary><ul>${log.map(l => `<li class="${l.status === 'ok' ? '' : 'bad'}"><span class="meta">${esc(qboStamp(l.at))}</span> ${esc(l.message || l.action)}${l.by ? ` <span class="meta">· ${esc(l.by)}</span>` : ''}</li>`).join('')}</ul></details>` : ''}`;
   const mb = document.getElementById('qboMapBtn'); if(mb) mb.onclick = () => qboMapDialog();
   const cb = document.getElementById('qboCustBtn'); if(cb) cb.onclick = () => qboCustDialog();
+  if(qu) qboDocsWire(ov, qu);
+}
+
+// ---------- step 4 (migration 0109): invoices and estimates ----------
+function qboDocsHtml(ov, qu){
+  const c = qu.counts || {}, n = k => Number(c[k] || 0);
+  const canAct = typeof session !== 'undefined' && session && session.role === 'shop';      // owner and office staff (not the accountant)
+  const state = qu.auto
+    ? `<span class="qbo-ok">✓ ${esc(relayFmt('Sending automatically'))}</span> <span class="meta">${esc(relayFmt('invoices and estimates from {d} on, when they are no longer drafts', { d: qboWhen(qu.start_date) }))}</span>`
+    : `<span class="meta">${esc(relayFmt('Not sending yet.'))}</span>`;
+  const counts = [['synced', 'In QuickBooks'], ['pending', 'Waiting'], ['processing', 'Sending'], ['needs_attention', 'Needs attention'], ['failed', 'Failed']]
+    .filter(([k]) => n(k) || k === 'synced').map(([k, l]) => `<span class="qbo-count ${k}">${esc(relayFmt(l))}: <b>${n(k)}</b></span>`).join(' ');
+  const probs = (qu.problems || []).slice(0, 20);
+  return `<div class="qbo-sec"><h4>${esc(relayFmt('3. Invoices and estimates'))}</h4><div>${state}</div>
+    ${qu.auto || n('synced') ? `<div class="qbo-counts">${counts}</div>` : ''}
+    ${qu.last_synced_at ? `<div class="meta">${esc(relayFmt('Last sent {t}', { t: qboStamp(qu.last_synced_at) }))}</div>` : ''}
+    <div class="mc-acts">
+      ${ov.can_manage ? (qu.auto ? `<button type="button" class="text-btn danger" id="qboAutoOff">${esc(relayFmt('Stop sending'))}</button>`
+        : `<button type="button" class="ghost-btn" id="qboAutoOn"${ov.mapping_complete ? '' : ' disabled'}>${esc(relayFmt('Start sending'))}</button>`) : ''}
+      ${canAct && (qu.auto || n('pending') || n('failed')) ? `<button type="button" class="ghost-btn" id="qboSyncNow">${esc(relayFmt('Sync now'))}</button>` : ''}
+    </div>
+    ${ov.can_manage && !qu.auto && !ov.mapping_complete ? `<p class="meta">${esc(relayFmt('Match your accounts first.'))}</p>` : ''}
+    ${qu.auto ? `<p class="meta">${esc(relayFmt('Payments are not sent yet: an invoice paid in Relay still shows as unpaid in QuickBooks until the payments step.'))}</p>` : ''}
+    ${probs.length ? `<ul class="qbo-probs">${probs.map(p => `<li class="${p.status}"><div><b>${esc(p.doc_number || ('#' + p.relay_id))}</b> ${esc(p.customer || '')}
+        <span class="qbo-tag2">${esc(relayFmt(p.status === 'failed' ? 'Failed' : 'Needs attention'))}</span><div class="meta">${esc(p.error || '')}</div></div>
+        ${canAct ? `<button type="button" class="ghost-btn" data-qboretry="${esc(p.entity)}:${p.relay_id}">${esc(relayFmt('Retry'))}</button>` : ''}</li>`).join('')}</ul>` : ''}
+  </div>`;
+}
+function qboDocsWire(ov, qu){
+  const err = m => { const e = document.getElementById('qboLiveErr'); if(e) e.textContent = m || ''; };
+  const on = document.getElementById('qboAutoOn'); if(on) on.onclick = () => qboAutoDialog();
+  const off = document.getElementById('qboAutoOff'); if(off) off.onclick = async () => {
+    if(!(await relayConfirm({ message: relayFmt('Stop sending invoices and estimates to QuickBooks? What is already there stays there.'), confirmText: relayFmt('Stop sending') }))) return;
+    const { error } = await sb.rpc('qbo_settings_save', { p_auto: false, p_start: null });
+    if(error){ err(error.message); return; }
+    recordsToast(relayFmt('Sending to QuickBooks stopped')); qboMore();
+  };
+  const sn = document.getElementById('qboSyncNow'); if(sn) sn.onclick = async () => {
+    sn.disabled = true; err('');
+    const { data, error } = await qboSync({ action: 'sync_now' });
+    sn.disabled = false;
+    if(error){ err(error.message); return; }
+    recordsToast(data.done ? relayFmt('{a} sent, {b} need attention, {c} will be tried again', { a: data.synced, b: data.attention, c: data.failed }) : relayFmt('Nothing waiting'));
+    qboMore();
+  };
+  document.querySelectorAll('[data-qboretry]').forEach(b => b.onclick = async () => {
+    const [ent, id] = b.dataset.qboretry.split(':');
+    b.disabled = true;
+    const { error } = await sb.rpc('qbo_job_retry', { p_entity: ent, p_relay: Number(id) });
+    if(error){ err(error.message); b.disabled = false; return; }
+    const { error: e2 } = await qboSync({ action: 'sync_now' });
+    if(e2) err(e2.message);
+    qboMore();
+  });
+}
+async function qboAutoDialog(){
+  const f = document.createElement('form'); f.className = 'sales-form qbo-form'; f.autocomplete = 'off';
+  const today = new Date(); const ymd = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  f.innerHTML = `<p class="meta">${esc(relayFmt('From now on, each invoice is sent to QuickBooks when it is no longer a draft, and each estimate once it is sent. Changes are sent too, but never over an invoice that is paid, voided or changed in QuickBooks: those show as "Needs attention".'))}</p>
+    <label>${esc(relayFmt('Send documents dated from'))}<input type="date" id="qboStart" value="${ymd(today)}" max="${ymd(today)}"></label>
+    <p class="meta" id="qboStartCount"></p>
+    <p class="form-error" id="qboAutoErr" role="alert"></p>
+    <div class="form-actions"><button type="submit" class="btn-primary" id="qboAutoGo">${esc(relayFmt('Start sending'))}</button></div>`;
+  openFormSheet(relayFmt('Send invoices and estimates to QuickBooks'), [f]);
+  const inp = f.querySelector('#qboStart'), cnt = f.querySelector('#qboStartCount');
+  const count = async () => {
+    const { data } = await sb.rpc('qbo_auto_preview', { p_start: inp.value || null });
+    cnt.textContent = data ? relayFmt('{a} invoices and {b} estimates from that date will be sent.', { a: data.invoices, b: data.estimates }) : '';
+  };
+  inp.onchange = count; count();
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const go = f.querySelector('#qboAutoGo'), er = f.querySelector('#qboAutoErr'); er.textContent = '';
+    const older = inp.value && inp.value < ymd(today);
+    if(older && !(await relayConfirm({ message: relayFmt('Send the older documents too? Check that they are not already in QuickBooks (Relay skips any with the same number and shows it as "Needs attention").'), confirmText: relayFmt('Start sending') }))) return;
+    go.disabled = true;
+    const { data, error } = await sb.rpc('qbo_settings_save', { p_auto: true, p_start: inp.value || null });
+    go.disabled = false;
+    if(error){ er.textContent = error.message; return; }
+    closeFormSheet(true);
+    recordsToast(relayFmt('Sending to QuickBooks: {n} waiting', { n: data.queued }));
+    if(data.queued) await qboSync({ action: 'sync_now' });
+    qboMore();
+  };
 }
 
 async function qboMapDialog(){
