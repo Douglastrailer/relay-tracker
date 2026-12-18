@@ -4450,3 +4450,15 @@ html body .pc-mini:hover{ border-color:var(--accent); }
 .qbo-connect:hover{ background:#108000; }
 .qbo-connect:disabled{ opacity:.6; cursor:default; }
 .qbo-tag{ display:inline-block; font-size:12px; padding:2px 8px; border-radius:999px; background:#FFF4E5; color:#8A4B00; border:1px solid #F5C77E; }
+/* QuickBooks step 3 (qbo.js): accounts, customers, history */
+.qbo-more{ display:flex; flex-direction:column; gap:12px; margin-top:6px; }
+.qbo-sec{ border-top:1px solid var(--line, #e3e7ea); padding-top:10px; display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
+.qbo-sec h4{ margin:0; }
+.qbo-ok{ color:#1E7B34; font-weight:600; }
+.qbo-warn{ color:#8A4B00; }
+.qbo-hist ul, .qbo-errs{ margin:6px 0 0; padding-left:18px; }
+.qbo-hist li.bad{ color:var(--danger, #B42318); }
+.qbo-form select{ width:100%; }
+.qbo-tax{ border:1px solid var(--line, #e3e7ea); border-radius:10px; padding:8px 12px; display:flex; flex-direction:column; gap:6px; }
+.qbo-list{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; }
+.qbo-list li{ display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--line, #e3e7ea); align-items:center; flex-wrap:wrap; }

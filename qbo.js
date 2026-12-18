@@ -71,16 +71,17 @@ async function qboLiveBox(force){
       <div class="meta">${esc(relayFmt('Connected {d}', { d: qboWhen(c.connected_at) }))}${c.connected_by_name ? ' · ' + esc(relayFmt('by {n}', { n: c.connected_by_name })) : ''}</div>
       ${bad ? `<p class="form-error">${esc(relayFmt('QuickBooks needs to be reconnected: {e}', { e: c.last_error || relayFmt('the connection ended.') }))}</p>`
         : c.last_error ? `<p class="form-error">${esc(c.last_error)}</p>` : ''}
-      <div class="meta">${esc(relayFmt('Nothing is sent to QuickBooks yet. Customers, estimates and invoices come in the next update.'))}</div>
+      <div class="meta">${esc(relayFmt('Invoices and estimates are not sent to QuickBooks yet; that comes in the next update.'))}</div>
       <div class="mc-acts">
         ${bad && data.can_manage ? `<button type="button" class="qbo-connect" id="qboConnect">${esc(relayFmt('Reconnect QuickBooks'))}</button>` : ''}
         ${bad ? '' : `<button type="button" class="ghost-btn" id="qboCheck">${esc(relayFmt('Check connection'))}</button>`}
         ${data.can_manage ? `<button type="button" class="text-btn danger" id="qboDisconnect">${esc(relayFmt('Disconnect'))}</button>` : ''}
-      </div></div>`;
+      </div></div>${bad ? '' : '<div id="qboMore" class="qbo-more"></div>'}`;
   }
   box.innerHTML = `<div class="card qbo-card qbo-live"><div class="qbo-head"><div><h3>${esc(relayFmt('QuickBooks Online'))}</h3></div></div>${body}<p class="form-error" id="qboLiveErr" role="alert"></p></div>`;
 
   const err = m => { const e = document.getElementById('qboLiveErr'); if(e) e.textContent = m || ''; };
+  if(document.getElementById('qboMore')) qboMore();   // step 3: accounts, customers, history
   const go = document.getElementById('qboConnect'); if(go) go.onclick = async () => {
     if(QBO.busy) return; QBO.busy = true; go.disabled = true; err('');
     const { data: d2, error: e2 } = await qboInvoke({ action: 'start' });
@@ -110,3 +111,126 @@ async function qboLiveBox(force){
 document.addEventListener('click', e => {
   if(e.target.closest && e.target.closest('.dash-tab[data-target="shop-integrations"], [data-navfly="tab:shop-integrations"]')) setTimeout(() => qboLiveBox(true), 80);
 });
+
+// ============================================================
+// QuickBooks step 3 (migration 0108, Edge Function "qbo-sync"; Douglas 18 Dec 2026 "Go step 3"):
+// "Match your accounts" (the owner picks from the shop's own QuickBooks lists; never guessed), "Customers" (a preview of
+// both lists side by side; only what the owner ticks is linked, brought into Relay or added to QuickBooks), and the history.
+// Office staff and the accountant see the summary and the history only.
+// ============================================================
+const QBO_KINDS = [['labor', 'Labor'], ['part', 'Parts'], ['fee', 'Fees'], ['mileage', 'Mileage / travel'], ['other', 'Other charges'], ['card_fee', 'Card fee']];
+async function qboSync(body){
+  const { data, error } = await sb.functions.invoke('qbo-sync', { body });
+  if(error){
+    let msg = null;
+    try { const r = error.context; if(r && typeof r.json === 'function'){ const j = await r.clone().json(); msg = j && (j.error || j.message); } } catch(_){}
+    return { data: null, error: { message: msg || error.message || relayFmt('No answer from the server') } };
+  }
+  if(!data || data.ok === false) return { data, error: { message: (data && data.error) || relayFmt('No answer from the server') } };
+  return { data, error: null };
+}
+const qboStamp = ts => { try { return new Date(ts).toLocaleString(undefined, { month:'short', day:'numeric', hour:'numeric', minute:'2-digit' }); } catch(_){ return ''; } };
+
+async function qboMore(){
+  const box = document.getElementById('qboMore'); if(!box) return;
+  const { data: ov, error } = await sb.rpc('qbo_overview');
+  if(error || !ov || !ov.connected){ box.innerHTML = ''; return; }        // before migration 0108
+  QBO.overview = ov;
+  const m = ov.mapping || {}, cu = ov.customers || { relay: 0, linked: 0 };
+  const mapLine = ov.mapping_complete
+    ? `<span class="qbo-ok">✓ ${esc(relayFmt('Accounts matched'))}</span> <span class="meta">${esc(QBO_KINDS.map(([k, l]) => relayFmt(l) + ' → ' + ((m[k] && m[k].name) || '?')).join(' · '))}</span>`
+    : `<span class="qbo-warn">${esc(relayFmt('Accounts not matched yet. Nothing will be sent to QuickBooks until they are.'))}</span>`;
+  const log = (ov.log || []).slice(0, 8);
+  box.innerHTML = `<div class="qbo-sec"><h4>${esc(relayFmt('1. Match your accounts'))}</h4><div>${mapLine}</div>
+      ${ov.can_manage ? `<button type="button" class="ghost-btn" id="qboMapBtn">${esc(relayFmt(ov.mapping_complete ? 'Change' : 'Match accounts'))}</button>` : ''}</div>
+    <div class="qbo-sec"><h4>${esc(relayFmt('2. Customers'))}</h4>
+      <div class="meta">${esc(relayFmt('{n} of {m} Relay customers are linked to QuickBooks.', { n: cu.linked, m: cu.relay }))}</div>
+      ${ov.can_manage ? `<button type="button" class="ghost-btn" id="qboCustBtn">${esc(relayFmt('Match customers'))}</button>` : ''}</div>
+    ${log.length ? `<details class="qbo-sec qbo-hist"><summary>${esc(relayFmt('History'))}</summary><ul>${log.map(l => `<li class="${l.status === 'ok' ? '' : 'bad'}"><span class="meta">${esc(qboStamp(l.at))}</span> ${esc(l.message || l.action)}${l.by ? ` <span class="meta">· ${esc(l.by)}</span>` : ''}</li>`).join('')}</ul></details>` : ''}`;
+  const mb = document.getElementById('qboMapBtn'); if(mb) mb.onclick = () => qboMapDialog();
+  const cb = document.getElementById('qboCustBtn'); if(cb) cb.onclick = () => qboCustDialog();
+}
+
+async function qboMapDialog(){
+  const f = document.createElement('form'); f.className = 'sales-form qbo-form'; f.autocomplete = 'off';
+  f.innerHTML = `<p class="meta">${esc(relayFmt('Reading your QuickBooks lists…'))}</p>`;
+  openFormSheet(relayFmt('Match your accounts'), [f]);
+  const { data: L, error } = await qboSync({ action: 'lists' });
+  if(error){ f.innerHTML = `<p class="form-error">${esc(error.message)}</p>`; return; }
+  const cur = (QBO.overview && QBO.overview.mapping) || {};
+  const pick = k => (cur[k] && cur[k].id) || (L.suggest && L.suggest[k]) || '';
+  const opts = (list, sel) => `<option value="">${esc(relayFmt('— choose —'))}</option>` + list.map(i => `<option value="${esc(i.id)}"${i.id === sel ? ' selected' : ''}>${esc(i.name)}</option>`).join('');
+  const mode = cur.tax_mode || (L.prefs.automated_tax ? 'automatic' : L.prefs.using_sales_tax ? 'code' : 'none');
+  const warn = [];
+  if(!L.prefs.custom_numbers) warn.push(relayFmt('In QuickBooks, turn on "Custom transaction numbers" (Settings ⚙ → Account and settings → Sales) so your invoices keep Relay\'s numbers.'));
+  if(!L.items.length) warn.push(relayFmt('Your QuickBooks has no products or services yet. Add Labor, Parts, Fees, Mileage, Other and Card fee in QuickBooks (Sales → Products and services), then come back.'));
+  f.innerHTML = `<p class="meta">${esc(relayFmt('For each kind of line on a Relay invoice, pick the product or service in your QuickBooks. Each one already carries its income account in QuickBooks. Relay never guesses: until all are picked, nothing is sent.'))}</p>
+    ${warn.map(w => `<p class="qbo-warn">${esc(w)}</p>`).join('')}
+    ${QBO_KINDS.map(([k, l]) => `<label>${esc(relayFmt(l))}<select data-qbomap="${k}">${opts(L.items, pick(k))}</select></label>`).join('')}
+    <fieldset class="qbo-tax"><legend>${esc(relayFmt('Sales tax'))}</legend>
+      <label class="rec-check"><input type="radio" name="qboTax" value="automatic"${mode === 'automatic' ? ' checked' : ''}> ${esc(relayFmt('QuickBooks works out sales tax (Automated Sales Tax)'))}</label>
+      <label class="rec-check"><input type="radio" name="qboTax" value="code"${mode === 'code' ? ' checked' : ''}> ${esc(relayFmt('Use this sales tax code:'))}</label>
+      <select id="qboTaxCode">${opts(L.tax_codes, (cur.tax_code && cur.tax_code.id) || '')}</select>
+      <label class="rec-check"><input type="radio" name="qboTax" value="none"${mode === 'none' ? ' checked' : ''}> ${esc(relayFmt('No sales tax in QuickBooks'))}</label>
+      <p class="meta">${esc(relayFmt('Your QuickBooks says: sales tax {a}, automated {b}.', { a: relayFmt(L.prefs.using_sales_tax ? 'on' : 'off'), b: relayFmt(L.prefs.automated_tax ? 'yes' : 'no') }))}</p></fieldset>
+    <label>${esc(relayFmt('Discount account (optional)'))}<select id="qboDisc">${opts(L.accounts, (cur.discount_account && cur.discount_account.id) || '')}</select></label>
+    <p class="form-error" id="qboMapErr" role="alert"></p>
+    <div class="form-actions"><button type="submit" class="btn-primary" id="qboMapGo">${esc(relayFmt('Save'))}</button></div>`;
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const err = f.querySelector('#qboMapErr'), go = f.querySelector('#qboMapGo'); err.textContent = '';
+    const map = {}; f.querySelectorAll('[data-qbomap]').forEach(s => { if(s.value) map[s.dataset.qbomap] = s.value; });
+    const t = f.querySelector('input[name="qboTax"]:checked'); map.tax_mode = t ? t.value : '';
+    if(map.tax_mode === 'code') map.tax_code = f.querySelector('#qboTaxCode').value;
+    if(f.querySelector('#qboDisc').value) map.discount_account = f.querySelector('#qboDisc').value;
+    if(map.tax_mode === 'code' && !map.tax_code){ err.textContent = relayFmt('Pick the sales tax code.'); return; }
+    go.disabled = true;
+    const { data, error: e2 } = await qboSync({ action: 'save_mapping', map });
+    go.disabled = false;
+    if(e2){ err.textContent = e2.message; return; }
+    closeFormSheet(true);
+    recordsToast(relayFmt(data.complete ? 'Accounts matched' : 'Saved — some are still missing'));
+    qboMore();
+  };
+}
+
+async function qboCustDialog(){
+  const f = document.createElement('form'); f.className = 'sales-form qbo-form qbo-cust'; f.autocomplete = 'off';
+  f.innerHTML = `<p class="meta">${esc(relayFmt('Reading your QuickBooks customers…'))}</p>`;
+  openFormSheet(relayFmt('Match customers'), [f]);
+  const { data: P, error } = await qboSync({ action: 'customers_preview' });
+  if(error){ f.innerHTML = `<p class="form-error">${esc(error.message)}</p>`; return; }
+  const rowHtml = x => {
+    const r = x.relay, sub = [r.email || r.billing_email, r.phone].filter(Boolean).join(' · ');
+    const right = x.linked ? `<span class="qbo-ok">✓ ${esc(relayFmt('Linked to {n}', { n: x.linked.name }))}</span>`
+      : x.suggest ? `<label class="rec-check"><input type="checkbox" data-qbop="link" data-relay="${r.id}" data-qbo="${esc(x.suggest.qbo_id)}"> ${esc(relayFmt('Link to {n}', { n: x.suggest.name }))} <span class="meta">(${esc(relayFmt(x.why))})</span></label>`
+      : `<label class="rec-check"><input type="checkbox" data-qbop="create" data-relay="${r.id}"> ${esc(relayFmt('Add to QuickBooks'))}</label>`;
+    return `<li><div><b>${esc(r.name)}</b>${sub ? `<div class="meta">${esc(sub)}</div>` : ''}</div><div>${right}</div></li>`;
+  };
+  const sugg = P.rows.filter(x => x.suggest).length;
+  f.innerHTML = `<p class="meta">${esc(relayFmt('Your Relay customers next to your QuickBooks customers ({n} in QuickBooks). Nothing changes until you tick it and press the button below.', { n: P.qbo_total }))}</p>
+    ${sugg ? `<button type="button" class="ghost-btn" id="qboTickSugg">${esc(relayFmt('Tick all {n} suggested links', { n: sugg }))}</button>` : ''}
+    <h4>${esc(relayFmt('Relay customers'))}</h4><ul class="qbo-list">${P.rows.map(rowHtml).join('') || `<li class="meta">${esc(relayFmt('No customers in Relay yet.'))}</li>`}</ul>
+    <h4>${esc(relayFmt('Only in QuickBooks'))}</h4><ul class="qbo-list">${P.qbo_only.map(q => `<li><div><b>${esc(q.name)}</b>${q.email ? `<div class="meta">${esc(q.email)}</div>` : ''}</div>
+      <div><label class="rec-check"><input type="checkbox" data-qbop="import" data-qbo="${esc(q.qbo_id)}"> ${esc(relayFmt('Bring into Relay'))}</label></div></li>`).join('') || `<li class="meta">${esc(relayFmt('None.'))}</li>`}</ul>
+    <p class="form-error" id="qboCustErr" role="alert"></p><div id="qboCustDone"></div>
+    <div class="form-actions"><button type="submit" class="btn-primary" id="qboCustGo" disabled>${esc(relayFmt('Do the ticked ones ({n})', { n: 0 }))}</button></div>`;
+  const go = f.querySelector('#qboCustGo');
+  const count = () => { const n = f.querySelectorAll('[data-qbop]:checked').length; go.disabled = !n || n > 100; go.textContent = relayFmt(n > 100 ? 'At most 100 at a time' : 'Do the ticked ones ({n})', { n }); };
+  f.addEventListener('change', count);
+  const ts = f.querySelector('#qboTickSugg'); if(ts) ts.onclick = () => { f.querySelectorAll('[data-qbop="link"]').forEach(c => { c.checked = true; }); count(); };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const ops = [...f.querySelectorAll('[data-qbop]:checked')].map(c => ({ op: c.dataset.qbop, relay_id: c.dataset.relay ? Number(c.dataset.relay) : undefined, qbo_id: c.dataset.qbo }));
+    if(!ops.length) return;
+    go.disabled = true; f.querySelector('#qboCustErr').textContent = '';
+    const { data, error: e2 } = await qboSync({ action: 'customers_apply', ops });
+    if(e2){ f.querySelector('#qboCustErr').textContent = e2.message; count(); return; }
+    const bad = (data.results || []).filter(x => !x.ok);
+    f.querySelector('#qboCustDone').innerHTML = `<p class="qbo-ok">${esc(relayFmt('{n} done.', { n: data.done }))}${bad.length ? ' ' + esc(relayFmt('{n} could not be done:', { n: bad.length })) : ''}</p>
+      ${bad.length ? `<ul class="qbo-errs">${bad.map(b => `<li>${esc(b.error)}</li>`).join('')}</ul>` : ''}`;
+    recordsToast(relayFmt('{n} done.', { n: data.done }));
+    qboMore();
+    if(!bad.length) setTimeout(() => closeFormSheet(true), 900); else count();
+  };
+}
