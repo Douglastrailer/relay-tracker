@@ -414,3 +414,12 @@ html[data-design="2"] body.in-app :is(#shopView,#fleetView,#mechanicView) table 
 }
 /* dark mode: work-order numbers were dark teal on dark (unreadable) — light teal there */
 html[data-design="2"][data-theme="dark"] body.in-app .ro-num{ color:var(--d-accent-text, #6CC6D8); }
+/* v2.49 status bar: the current stage is a water button in the new design */
+html[data-design="2"] body.in-app .wo-stage.is-now{ background:linear-gradient(180deg,#187A8D 0%,#0D5C6E 100%); box-shadow:0 6px 14px -8px rgba(13,92,110,.6); }
+/* v2.49 work order (wo3.js): Relay glass cards, water main button */
+html[data-design="2"] body.in-app :is(.wo3-head,.wo3-card,.wo3-kind){ background:var(--g2-card, rgba(255,255,255,.72)); border-color:var(--g2-edge, rgba(255,255,255,.92)); box-shadow:var(--g2-shadow); backdrop-filter:blur(12px); }
+html[data-design="2"] body.in-app .wo3-kind{ box-shadow:none; background:rgba(255,255,255,.85); }
+html[data-design="2"][data-theme="dark"] body.in-app .wo3-kind{ background:rgba(255,255,255,.04); }
+html[data-design="2"] body.in-app .wo3-box{ background:rgba(255,255,255,.7); }
+html[data-design="2"][data-theme="dark"] body.in-app .wo3-box{ background:rgba(255,255,255,.05); }
+html[data-design="2"] body.in-app .wo3-main-btn{ background:linear-gradient(180deg,#187A8D 0%,#0D5C6E 100%); box-shadow:0 8px 18px -10px rgba(13,92,110,.7); }

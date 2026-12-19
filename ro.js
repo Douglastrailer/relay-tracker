@@ -333,6 +333,7 @@ async function openRepairOrder(jobId){
         <h2>${esc(c ? c.company_name : job.customer)}</h2>
         <div class="wo-head-unit"><b>${esc(unitLine)}</b>${u && u.vin ? ` <span class="meta">VIN ${esc(u.vin)}</span>` : ''}</div>
         <div class="wo-head-facts"><span>${esc(service)}</span><span>Technician: <b>${esc(techName)}</b>${typeof acceptChip === 'function' && job.job_type ? ' ' + acceptChip(job) : ''}</span><span>${job.job_type === 'inshop' ? 'In shop' : 'Roadside'}</span><span class="meta">Opened ${fmtDateTime(job.created_at)}${job.completed_at ? ' · completed ' + fmtDateTime(job.completed_at) : ''}</span></div>
+        ${isShop ? roStageBarHtml(job) : ''}
       </div>
       <div class="wo-actions">
         ${isAssignedMech && !closed ? `<button type="button" class="work-open wo-act-primary" data-job="${job.id}">Open work screen</button>` : ''}
@@ -343,7 +344,7 @@ async function openRepairOrder(jobId){
         ${billing && !closed && !['complete'].includes(job.status) ? `<button type="button" class="ghost-btn nat-draft" id="woActDraft" title="Natasha drafts it from the complaint and diagnosis, using your parts and labor rate">Draft with Natasha</button>` : ''}
         ${billing && ['complete','invoiced','paid'].includes(job.status) ? `<button type="button" class="wo-act-primary" id="woActInvoice">${job.status === 'complete' ? 'Create invoice' : 'Open invoice'}</button>` : ''}
         <button type="button" class="ghost-btn" id="woActPrint">Print</button>
-        ${isShop ? `<details class="row-more wo-more"><summary aria-label="More work order actions">More</summary><div class="row-menu"><button type="button" class="text-btn danger" id="woActDelete">Delete work order</button></div></details>` : ''}
+        ${isShop ? `<details class="row-more wo-more"><summary aria-label="More work order actions">More</summary><div class="row-menu">${!['invoiced', 'paid', 'cancelled'].includes(job.status) ? '<button type="button" class="text-btn" id="woActCancel">Cancel work order</button>' : job.status === 'cancelled' ? '<button type="button" class="text-btn" id="woActReopen">Open it again</button>' : ''}<button type="button" class="text-btn danger" id="woActDelete">Delete work order</button></div></details>` : ''}
       </div>
     </div>
     <div class="wo-summary" id="woSummary"></div>
@@ -363,7 +364,7 @@ async function openRepairOrder(jobId){
           <p class="meta">${esc(unitDetail) || (u ? 'No details on file yet' : 'No unit record linked.')}</p>
         </section>
       </div>
-      <section class="ro-sec">
+      <section class="ro-sec${isShop ? ' hidden' : ''}">
         <h4>Status</h4>
         <div class="ro-status-row">
           ${statusOptions.length > 1 ? `<select id="roStatus">${statusOptions.map(s => `<option value="${s}" ${s === job.status ? 'selected' : ''}>${esc(statusLabel(s))}</option>`).join('')}</select>
@@ -424,13 +425,16 @@ async function openRepairOrder(jobId){
       </section>
     </div></div>${isShop ? '<aside class="wo-side" id="woSide" aria-label="Order, customer and vehicle"></aside>' : ''}</div>`;
 
+  // v2.49 new look (wo3.js): the shop sees the work order laid out like the approved mock-up
+  const wo3On = isShop && typeof wo3Arrange === 'function' && wo3Arrange(job, { billing, names, hist: hist.data || [], cust: c, unit: u });
   document.querySelectorAll('#roBody .wo-tab').forEach(t => t.onclick = () => showWoTab(t.dataset.tab));
   if(typeof showWoTab === 'function') showWoTab(roLastJobId === job.id ? woLastTab : 'overview');
   roLastJobId = job.id;
   if(typeof loadWoSummary === 'function') loadWoSummary(job, { billing });
   if(isShop && typeof renderWoSide === 'function') renderWoSide(job);
   wireWoActions(job, { isShop, billing });
-  if(typeof wo2DecorateOrder === 'function') wo2DecorateOrder(job, { isShop, billing });   // Work orders 2.0 (wo2.js)
+  if(isShop) wireRoStages(job);
+  if(!wo3On && typeof wo2DecorateOrder === 'function') wo2DecorateOrder(job, { isShop, billing });   // Work orders 2.0 (wo2.js)
   if(typeof loadWoBay === 'function') loadWoBay(job);
   if(isShop && typeof rrWarn === 'function') rrWarn(job);   // the same unit back within 90 days, or under warranty (v2 feature 6, shopkit.js)
   if(typeof loadWoTechs === 'function') loadWoTechs(job);
@@ -469,15 +473,62 @@ function roTimelineHtml(hist, audit, names){
   return items.length ? items.map(i => `<li><span class="ro-tl-time">${fmtDateTime(i.at)}</span><span>${i.text}</span><span class="meta">${esc(i.by)}</span></li>`).join('') : '<li class="meta">No history yet.</li>';
 }
 
+// ---------------- v2.48 new look, phase 2 step 1 (Douglas, 18 Dec 2026: "Go phase 2"): the status bar on top ----------------
+// Six stages, like Work orders 2.0: click one to move the job there; under the current stage a small choice keeps Relay's
+// detail (On the way, On site, Repairing … / Waiting for approval or parts). Invoiced and Paid follow the invoice and its
+// payments, so they are shown but never clicked. Cancel is in More. Mechanics keep their own status list.
+const RO_STAGES = [['new', 'New'], ['progress', 'In progress'], ['waiting', 'Waiting'], ['done', 'Done'], ['invoiced', 'Invoiced'], ['paid', 'Paid']];
+const RO_STAGE_DETAIL = { progress: ['assigned', 'en_route', 'on_site', 'diagnosing', 'repairing', 'quality_control'], waiting: ['waiting_approval', 'waiting_parts'] };
+function roStageOf(status){
+  return typeof wo2StageOf === 'function' ? wo2StageOf(status) : (status === 'new' ? 'new' : ['waiting_approval', 'waiting_parts'].includes(status) ? 'waiting'
+    : status === 'complete' ? 'done' : status === 'invoiced' ? 'invoiced' : status === 'paid' ? 'paid' : status === 'cancelled' ? null : 'progress');
+}
+function roStageBarHtml(job){
+  const T = s => (typeof relayFmt === 'function' ? relayFmt(s) : s);
+  const cur = roStageOf(job.status), idx = RO_STAGES.findIndex(s => s[0] === cur);
+  const locked = ['invoiced', 'paid', 'cancelled'].includes(job.status);
+  const steps = RO_STAGES.map(([k, l], i) => {
+    const state = job.status === 'cancelled' ? 'is-off' : i < idx ? 'is-past' : i === idx ? 'is-now' : 'is-next';
+    const click = !locked && i !== idx && !['invoiced', 'paid'].includes(k);
+    const why = ['invoiced', 'paid'].includes(k) ? T('Follows the invoice and its payments') : locked ? T('This work order is {s}', { s: T(statusLabel(job.status)).toLowerCase() }) : '';
+    return `<li><button type="button" class="wo-stage ${state}" data-stage="${k}" ${click ? '' : 'disabled'} ${i === idx ? 'aria-current="step"' : ''} ${why ? `title="${esc(why)}"` : ''}>${i < idx && job.status !== 'cancelled' ? '✓ ' : ''}${esc(T(l))}</button></li>`;
+  }).join('');
+  const detail = !locked && RO_STAGE_DETAIL[cur] ? RO_STAGE_DETAIL[cur].filter(s => !(job.job_type === 'inshop' && ['en_route', 'on_site'].includes(s))) : null;
+  return `<div class="wo-stagebar" id="woStages"><ol class="wo-stages" aria-label="${esc(T('Status — click to change'))}">${steps}</ol>
+    ${job.status === 'cancelled' ? `<span class="wo-stage-cancel">${esc(T('Cancelled'))}</span>` : ''}
+    ${detail ? `<label class="wo-stage-detail"><span class="sr-only">${esc(T('Exactly where'))}</span><select id="woStageDetail">${detail.map(s => `<option value="${s}" ${s === job.status ? 'selected' : ''}>${esc(T(statusLabel(s)))}</option>`).join('')}</select></label>` : ''}</div>`;
+}
+// the status a stage click sets (the most likely detail; it can be changed right away in the small choice)
+function roStageTarget(job, stage){
+  if(stage === 'new') return 'new';
+  if(stage === 'progress') return job.job_type === 'inshop' ? 'repairing' : 'en_route';
+  if(stage === 'waiting') return 'waiting_approval';
+  if(stage === 'done') return 'complete';
+  return null;
+}
+function wireRoStages(job){
+  document.querySelectorAll('#woStages .wo-stage[data-stage]').forEach(b => b.onclick = async () => {
+    const st = roStageTarget(job, b.dataset.stage); if(!st) return;
+    if(st === 'complete' && !(await relayConfirm({ message: 'Mark this work order complete?' }))) return;
+    await roSetStatus(job, st);
+  });
+  const d = document.getElementById('woStageDetail');
+  if(d) d.onchange = () => roSetStatus(job, d.value);
+  const can = document.getElementById('woActCancel'); if(can) can.onclick = () => { const m = document.querySelector('.wo-more'); if(m) m.open = false; roSetStatus(job, 'cancelled'); };
+  const re = document.getElementById('woActReopen'); if(re) re.onclick = () => { const m = document.querySelector('.wo-more'); if(m) m.open = false; roSetStatus(job, job.mechanic_id ? 'assigned' : 'new'); };
+}
+
 async function roUpdateStatus(job){
   const sel = document.getElementById('roStatus');
-  const status = sel.value;
-  if(status === job.status) return;
+  return roSetStatus(job, sel.value);
+}
+async function roSetStatus(job, status){
+  if(!status || status === job.status) return;
   if(status === 'en_route' && job.job_type === 'inshop'){ relayNotice('In-shop jobs don\'t travel, so they can\'t be "Heading there".', { kind: 'info' }); return; }
   if(status === 'cancelled' && !(await relayConfirm({ message: 'Cancel this work order? It will leave the board.', confirmText: 'Cancel work order', cancelText: 'Keep it', danger: true }))) return;
-  const btn = document.getElementById('roStatusSave'); btn.disabled = true;
+  const btns = [...document.querySelectorAll('#roStatusSave, #woStages button, #woStageDetail')]; btns.forEach(x => x.disabled = true);
   const { error } = await sb.from('jobs').update({ status, updated_at: new Date().toISOString() }).eq('id', job.id);
-  btn.disabled = false;
+  btns.forEach(x => x.disabled = false);
   if(error){ relayFail(error, 'Could not update the status'); return; }
   { const prev = job.status, id = job.id;
     undoToast('Status updated to ' + statusLabel(status), async () => {

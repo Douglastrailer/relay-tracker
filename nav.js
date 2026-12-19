@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.48', date: '2026-12-18', note: 'New look step 1: smaller sidebar, even buttons' };
+const RELAY_VERSION = { n: '2.49', date: '2026-12-18', note: 'Work order, new look' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.49', '18 Dec 2026', ['Work order, new look: the status bar runs along the top (click New, In progress, Waiting or Done; Invoiced and Paid follow the invoice). Left: the job, the inspection and The work — labor, parts and fees in one card with + Labor, + Part, + Fee. Right: Balance due with one main button, then assignment and the timeline. Cancel is under More.']],
   ['2.48', '18 Dec 2026', ['New look, step 1: the sidebar is a little smaller and roomier (smaller icons and text, nothing crowded), every button and field in page headers and toolbars is the same height, table headings look the same everywhere, and work-order numbers are readable in dark mode.']],
   ['2.47', '18 Dec 2026', ['QuickBooks (test shops): payments now go both ways. A payment recorded in Relay goes to QuickBooks; a payment made in QuickBooks comes into Relay (checked every 15 minutes). Nothing is ever paid twice.']],
   ['2.46', '18 Dec 2026', ['QuickBooks (test shops): Stop sending now also stops what is waiting; Retry all; sales tax can go as its own line so QuickBooks shows exactly Relay\'s total.']],

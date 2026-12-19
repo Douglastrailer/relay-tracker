@@ -4470,3 +4470,117 @@ html body .pc-mini:hover{ border-color:var(--accent); }
 .qbo-tag2{ font-size:12px; padding:1px 8px; border-radius:999px; background:#FDECEA; color:#B42318; margin-left:6px; }
 /* QuickBooks phase 5 (qbo.js): payments */
 .qbo-tag2.pay{ background:#E8F1FB; color:#0B4F8A; margin-left:0; }
+
+/* v2.49 — the status bar on top of the work order (new look, phase 2 step 1): click a stage to move the job there */
+.wo-stagebar{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:12px; }
+.wo-stages{ list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:6px; }
+.wo-stage{ min-height:36px; padding:0 14px; border-radius:10px; font:inherit; font-size:13px; font-weight:600; white-space:nowrap; cursor:pointer;
+  border:1px solid var(--line, #E1E5EA); background:var(--panel, #fff); color:var(--ink-soft, #4E5864); }
+.wo-stage.is-past{ background:#E6F6EE; border-color:#BFE6D2; color:#0A6B47; }
+.wo-stage.is-now{ background:var(--accent, #0D5C6E); border-color:transparent; color:#fff; cursor:default; }
+.wo-stage.is-now, .wo-stage.is-now:disabled, .wo-stage.is-past:disabled{ opacity:1; }
+.wo-stage.is-off{ opacity:.55; }
+.wo-stage:disabled{ cursor:default; }
+.wo-stage.is-next:disabled{ opacity:.6; }
+.wo-stage:not(:disabled):hover{ border-color:var(--accent, #0D5C6E); color:var(--accent, #0D5C6E); }
+.wo-stage.is-past:not(:disabled):hover{ color:#0A6B47; }
+.wo-stage-detail select{ min-height:36px; border-radius:10px; font-size:13px; }
+.wo-stage-cancel{ font-size:12px; font-weight:700; padding:4px 10px; border-radius:999px; background:#FDE2DD; color:#9C2A14; }
+#roBody:has(.wo-stagebar) .wo2-steps{ display:none; }   /* Work orders 2.0 shops: one bar, not two */
+html[data-theme="dark"] .wo-stage.is-past{ background:#123D2E; border-color:#1F5A45; color:#6FDDAF; }
+html[data-theme="dark"] .wo-stage-cancel{ background:#45201A; color:#F7A08B; }
+
+/* v2.49 — the work order in the new look (wo3.js), laid out like the approved mock-up */
+.wo3{ display:flex; flex-direction:column; gap:14px; }
+.wo3-head{ background:var(--panel, #fff); border:1px solid var(--line, #E1E5EA); border-radius:16px; padding:16px 18px; }
+.wo3-head .wo-head{ margin:0; padding:0; border:none; background:none; box-shadow:none; }
+.wo3-cols{ display:flex; flex-wrap:wrap; gap:14px; align-items:flex-start; }
+.wo3-main{ flex:999 1 520px; min-width:0; display:flex; flex-direction:column; gap:14px; }
+.wo3-side{ flex:1 1 280px; max-width:340px; min-width:0; display:flex; flex-direction:column; gap:14px; }
+.wo3-card{ background:var(--panel, #fff); border:1px solid var(--line, #E1E5EA); border-radius:16px; padding:16px; min-width:0; }
+.wo3-lbl{ font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--ink-soft, #4E5864); }
+.wo3-lbl2{ font-size:11px; font-weight:700; color:var(--ink-soft, #4E5864); margin-bottom:4px; }
+.wo3-val{ margin-top:6px; font-size:14px; }
+.wo3-sub{ display:block; font-size:12.5px; color:var(--ink-soft, #4E5864); margin-top:2px; }
+.wo3-mono{ font-family:var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); }
+.wo3-grid2{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:14px; }
+.wo3-grid3{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; margin-top:8px; }
+.wo3-story{ margin-top:14px; padding-top:14px; border-top:1px solid var(--line, #E1E5EA); }
+.wo3-story-head{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.wo3-nat{ margin-left:auto; min-height:32px; padding:0 12px; border-radius:9px; border:1px solid rgba(124,58,237,.25); background:#F5F0FF; color:#5B21B6; font:inherit; font-size:12.5px; font-weight:600; cursor:pointer; white-space:nowrap; }
+.wo3-box{ background:var(--panel-2, #F7F8FA); border-radius:12px; padding:10px 12px; min-width:0; }
+.wo3-box p{ margin:0; font-size:13.5px; line-height:1.5; overflow-wrap:anywhere; }
+.wo3-links{ display:flex; flex-wrap:wrap; gap:14px; margin-top:8px; }
+.wo3-insp{ display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:12px 16px; border-radius:16px; border:1px solid var(--line, #E1E5EA); }
+.wo3-insp.is-bad{ background:#FDECE8; border-color:#F5C6BC; color:#7A1F10; }
+.wo3-insp.is-watch{ background:#FFF4E0; border-color:#F6D9A2; color:#7A4A00; }
+.wo3-insp.is-ok{ background:#E6F6EE; border-color:#BFE6D2; color:#0A6B47; }
+.wo3-insp-main{ flex:1 1 220px; display:flex; flex-direction:column; gap:2px; font-size:14px; }
+.wo3-insp-main span{ font-size:12.5px; }
+.wo3-work{ padding:0; overflow:hidden; }
+.wo3-work-head{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line, #E1E5EA); }
+.wo3-work-head h3{ margin:0; font-size:15px; }
+.wo3-pill{ font-size:12px; font-weight:600; padding:3px 10px; border-radius:999px; background:var(--accent-soft, #E4F0F2); color:var(--accent, #0D5C6E); white-space:nowrap; }
+.wo3-total{ margin-left:auto; font-size:15px; font-weight:600; }
+.wo3-kind{ margin:12px 16px 0; border-radius:12px; border:1px solid var(--line, #E1E5EA); overflow:auto; background:var(--panel, #fff); }
+.wo3-kind.k-labor{ border-color:rgba(20,184,200,.45); } .wo3-kind.k-part{ border-color:rgba(249,115,22,.45); }
+.wo3-kind.k-fee{ border-color:rgba(34,197,94,.45); }
+.wo3-t{ width:100%; border-collapse:separate; border-spacing:0; overflow:clip; font-size:13.5px; }
+.wo3-t th{ font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--ink-soft, #4E5864); text-align:left; padding:8px 12px; white-space:nowrap; }
+.wo3-kind.k-labor th:first-child{ color:#0B7C8A; } .wo3-kind.k-part th:first-child{ color:#B4500C; } .wo3-kind.k-fee th:first-child{ color:#15803D; }
+.wo3-t td{ padding:9px 12px; border-top:1px solid var(--line, #E1E5EA); vertical-align:top; }
+.wo3-t .wo3-num{ text-align:right; white-space:nowrap; font-family:var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); }
+.wo3-t tr.is-declined td{ color:var(--ink-faint, #697380); text-decoration:line-through; }
+.wo3-tag{ font-size:11px; font-weight:700; padding:1px 6px; border-radius:6px; background:#FDE2DD; color:#9C2A14; text-decoration:none; display:inline-block; }
+.wo3-adds{ display:flex; flex-wrap:wrap; gap:8px; padding:12px 16px 16px; }
+.wo3-add{ min-height:34px; padding:0 12px; border-radius:10px; font:inherit; font-size:13px; font-weight:600; background:var(--panel, #fff); cursor:pointer; white-space:nowrap; border:1px solid var(--line, #E1E5EA); color:var(--ink-soft, #4E5864); }
+.wo3-add.k-labor{ border-color:rgba(20,184,200,.55); color:#0B7C8A; } .wo3-add.k-part{ border-color:rgba(249,115,22,.55); color:#B4500C; } .wo3-add.k-fee{ border-color:rgba(34,197,94,.55); color:#15803D; }
+.wo3-empty{ margin:14px 16px 0; font-size:13.5px; color:var(--ink-soft, #4E5864); }
+.wo3-work .wo3-empty:last-child{ margin-bottom:16px; }
+.wo3-big{ font-size:30px; font-weight:600; margin:4px 0 12px; letter-spacing:-.01em; }
+.wo3-main-btn{ width:100%; min-height:44px; border-radius:12px; border:none; background:var(--accent, #0D5C6E); color:#fff; font:inherit; font-size:14.5px; font-weight:700; cursor:pointer; }
+.wo3-break{ margin-top:12px; padding-top:6px; border-top:1px solid var(--line, #E1E5EA); }
+.wo3-row{ display:flex; justify-content:space-between; gap:12px; font-size:13.5px; padding:5px 0; }
+.wo3-row > span:first-child{ color:var(--ink-soft, #4E5864); }
+.wo3-row.is-total{ border-top:1px solid var(--line, #E1E5EA); margin-top:4px; padding-top:8px; font-weight:700; }
+.wo3-row.is-total > span:first-child{ color:inherit; }
+.wo3-warn{ color:#9A3412; font-weight:600; } .wo3-bad{ color:#9C2A14; font-weight:600; }
+.wo3-tl{ list-style:none; margin:10px 0 0; padding:0; display:flex; flex-direction:column; gap:10px; font-size:13.5px; }
+.wo3-tl li{ display:flex; gap:10px; }
+.wo3-dot{ width:9px; height:9px; border-radius:99px; background:#22C55E; margin-top:5px; flex:none; }
+.wo3-tl li.is-last .wo3-dot{ background:#14B8C8; }
+.wo3-sidepanel{ position:static !important; max-height:none !important; width:auto !important; }
+@media (max-width:700px){ .wo3-grid2, .wo3-grid3{ grid-template-columns:minmax(0, 1fr); } .wo3-side{ max-width:none; } }
+html[data-theme="dark"] .wo3-insp.is-bad{ background:#45201A; border-color:#6B2A30; color:#F7B7AE; }
+html[data-theme="dark"] .wo3-insp.is-watch{ background:#3A2A0A; border-color:#5A4416; color:#F7C977; }
+html[data-theme="dark"] .wo3-insp.is-ok{ background:#123D2E; border-color:#1F5A45; color:#6FDDAF; }
+html[data-theme="dark"] .wo3-nat{ background:#2A2142; border-color:#4C3B7A; color:#D7C8FF; }
+html[data-theme="dark"] .wo3-tag{ background:#45201A; color:#F7A08B; }
+#roModal .modal-card.ro-card:has(.wo3){ max-width:1360px; }
+.wo3-side{ max-width:360px; }
+.wo3-head .wo-head{ display:flex; flex-wrap:wrap; align-items:flex-start; gap:12px 20px; }
+.wo3-head .wo-head-main{ flex:1 1 320px; min-width:0; }
+.wo3-head .wo-actions{ flex:0 1 auto; justify-content:flex-end; margin:0; }
+.wo3-head > .wo-stagebar{ margin-top:14px; padding-top:14px; border-top:1px solid var(--line, #E1E5EA); }
+.wo3 .wo-pane[data-pane="overview"] > .ro-grid:first-child{ display:none; }   /* customer + unit are in the job card above */
+html[data-theme="dark"] .wo3-pill{ background:rgba(108,198,216,.16); color:#9EDCE8; }
+html[data-theme="dark"] .wo3-kind.k-labor th:first-child, html[data-theme="dark"] .wo3-add.k-labor{ color:#6CD6E2; }
+html[data-theme="dark"] .wo3-kind.k-part th:first-child, html[data-theme="dark"] .wo3-add.k-part{ color:#FDA766; }
+html[data-theme="dark"] .wo3-kind.k-fee th:first-child, html[data-theme="dark"] .wo3-add.k-fee{ color:#6EE7A0; }
+html[data-theme="dark"] .wo3-add{ background:transparent; }
+@media (max-width:900px){
+  .wo3-cols{ flex-direction:column; flex-wrap:nowrap; align-items:stretch; }
+  .wo3-main, .wo3-side{ display:contents; }
+  .wo3-main > *, .wo3-side > *{ order:10; }
+  .wo3-job{ order:1 !important; } #wo3Insp{ order:2 !important; } #wo3Work{ order:3 !important; }
+  #wo3Money{ order:4 !important; } #wo3Assign{ order:5 !important; } #wo3Time{ order:6 !important; }
+  #woSide{ order:11 !important; }
+}
+@media (max-width:600px){
+  .wo3-pn{ display:none; }
+  .wo3-t th, .wo3-t td{ padding:8px 6px; }
+  .wo3-t th{ font-size:10px; letter-spacing:.03em; }
+  .wo3-kind{ margin:10px 10px 0; }
+  .wo3-work-head, .wo3-adds{ padding-left:12px; padding-right:12px; }
+}
+.wo3 #woSummary.hidden{ display:none !important; }
