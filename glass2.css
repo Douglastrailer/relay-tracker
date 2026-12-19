@@ -388,3 +388,29 @@ html[data-design="2"] .wo-actions{ position:relative; z-index:7; overflow:visibl
 html[data-design="2"] body.in-app .dash-tabs:has(.nav-account),
 html[data-design="2"] body.in-app #adminView .dash-tabs:has(.nav-account),
 html[data-design="2"] body.has-sidebar.nav-collapsed .dash-tabs:has(.nav-account){ padding-bottom:0 !important; }
+
+/* ===== v2.48 — the new look, phase 1: the foundation for every screen (Douglas, 18 Dec 2026: "Go phase 1";
+   plan docs/WORK-ORDER-REDESIGN-PLAN-2026-12-18.md). Relay's own sidebar, a little smaller and roomier; one height for
+   buttons and fields in page headers and toolbars; one style for table headings. Nothing moves or disappears. ===== */
+/* sidebar: 24 px icon tiles, 13.5 px text, the same height for every item, more air between groups */
+html[data-design="2"] body.in-app.has-sidebar .dash-tabs .dash-tab{
+  font-size:13.5px; font-weight:500; min-height:36px; padding:5px 10px; gap:10px; line-height:1.2;
+  display:flex; align-items:center; white-space:nowrap; overflow:hidden;
+}
+html[data-design="2"] body.in-app.has-sidebar .dash-tabs .dash-tab.active{ font-weight:600; }
+html[data-design="2"] body.in-app .dash-tabs .dash-tab .nav-ico{ width:24px !important; height:24px !important; padding:4px; border-radius:8px; }
+html[data-design="2"] body.in-app.has-sidebar .dash-tabs .dash-tab > span:not(.nav-ico):not(.req-badge):not(.new-badge){ min-width:0; overflow:hidden; text-overflow:ellipsis; }
+html[data-design="2"] body.in-app.has-sidebar .dash-tabs .dash-tab :is(.req-badge,.new-badge){ margin-left:auto; flex:none; }
+html[data-design="2"] body.in-app.has-sidebar .dash-tabs .nav-heading{ font-size:10.5px; padding:16px 12px 4px; letter-spacing:.07em; }
+html[data-design="2"] body.in-app.has-sidebar .dash-tabs .nav-heading:first-child{ padding-top:6px; }
+html[data-design="2"] body.in-app.has-sidebar .nav-fly-item{ font-size:13px; min-height:32px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* page headers and toolbars: every button and field the same height (40 px), never squeezed */
+html[data-design="2"] body.in-app .page-header .ph-actions :is(button,a.ph-main,select){ min-height:40px; }
+html[data-design="2"] body.in-app .rec-toolbar :is(button,select,input:not([type="checkbox"]):not([type="radio"])){ min-height:40px; height:40px; box-sizing:border-box; }
+html[data-design="2"] body.in-app .rec-toolbar{ gap:10px; }
+/* table headings: one style everywhere (small, uppercase, muted), like the work orders list */
+html[data-design="2"] body.in-app :is(#shopView,#fleetView,#mechanicView) table thead th{
+  font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--d-soft, #53666E);
+}
+/* dark mode: work-order numbers were dark teal on dark (unreadable) — light teal there */
+html[data-design="2"][data-theme="dark"] body.in-app .ro-num{ color:var(--d-accent-text, #6CC6D8); }
