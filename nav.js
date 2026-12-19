@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.45', date: '2026-12-18', note: 'QuickBooks: invoices and estimates (test shops)' };
+const RELAY_VERSION = { n: '2.46', date: '2026-12-18', note: 'QuickBooks fixes: Stop, Retry all, sales tax as a line' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.46', '18 Dec 2026', ['QuickBooks (test shops): Stop sending now also stops what is waiting; Retry all; sales tax can go as its own line so QuickBooks shows exactly Relay\'s total.']],
   ['2.45', '18 Dec 2026', ['QuickBooks (test shops): invoices and estimates can now go to your QuickBooks by themselves. Never over one that is paid, voided or changed there.']],
   ['2.44', '18 Dec 2026', ['QuickBooks (test shops): match your accounts and customers to your own QuickBooks. Nothing is linked, imported or added until you tick it.']],
   ['2.43', '18 Dec 2026', ['Settings → Integrations: the QuickBooks download files now have their own heading, under the place where a live QuickBooks connection is being tested.']],

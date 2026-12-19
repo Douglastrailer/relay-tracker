@@ -170,6 +170,7 @@ function qboDocsHtml(ov, qu){
       ${ov.can_manage ? (qu.auto ? `<button type="button" class="text-btn danger" id="qboAutoOff">${esc(relayFmt('Stop sending'))}</button>`
         : `<button type="button" class="ghost-btn" id="qboAutoOn"${ov.mapping_complete ? '' : ' disabled'}>${esc(relayFmt('Start sending'))}</button>`) : ''}
       ${canAct && (qu.auto || n('pending') || n('failed')) ? `<button type="button" class="ghost-btn" id="qboSyncNow">${esc(relayFmt('Sync now'))}</button>` : ''}
+      ${canAct && qu.auto && (n('needs_attention') + n('failed')) > 1 ? `<button type="button" class="ghost-btn" id="qboRetryAll">${esc(relayFmt('Retry all ({n})', { n: n('needs_attention') + n('failed') }))}</button>` : ''}
     </div>
     ${ov.can_manage && !qu.auto && !ov.mapping_complete ? `<p class="meta">${esc(relayFmt('Match your accounts first.'))}</p>` : ''}
     ${qu.auto ? `<p class="meta">${esc(relayFmt('Payments are not sent yet: an invoice paid in Relay still shows as unpaid in QuickBooks until the payments step.'))}</p>` : ''}
@@ -182,10 +183,19 @@ function qboDocsWire(ov, qu){
   const err = m => { const e = document.getElementById('qboLiveErr'); if(e) e.textContent = m || ''; };
   const on = document.getElementById('qboAutoOn'); if(on) on.onclick = () => qboAutoDialog();
   const off = document.getElementById('qboAutoOff'); if(off) off.onclick = async () => {
-    if(!(await relayConfirm({ message: relayFmt('Stop sending invoices and estimates to QuickBooks? What is already there stays there.'), confirmText: relayFmt('Stop sending') }))) return;
-    const { error } = await sb.rpc('qbo_settings_save', { p_auto: false, p_start: null });
+    if(!(await relayConfirm({ message: relayFmt('Stop sending invoices and estimates to QuickBooks? Whatever is still waiting is not sent. What is already there stays there.'), confirmText: relayFmt('Stop sending') }))) return;
+    const { data: st, error } = await sb.rpc('qbo_settings_save', { p_auto: false, p_start: null });
     if(error){ err(error.message); return; }
-    recordsToast(relayFmt('Sending to QuickBooks stopped')); qboMore();
+    recordsToast(st && st.dropped ? relayFmt('Sending to QuickBooks stopped ({n} waiting not sent)', { n: st.dropped }) : relayFmt('Sending to QuickBooks stopped')); qboMore();
+  };
+  const ra = document.getElementById('qboRetryAll'); if(ra) ra.onclick = async () => {
+    if(!(await relayConfirm({ message: relayFmt('Send every document that failed or needs attention again? Each one is checked again against QuickBooks first; nothing paid, voided or changed there is overwritten.'), confirmText: relayFmt('Retry all') }))) return;
+    ra.disabled = true; err('');
+    const { data: n2, error } = await sb.rpc('qbo_job_retry_all');
+    if(error){ err(error.message); ra.disabled = false; return; }
+    recordsToast(relayFmt('{n} back in the queue', { n: n2 || 0 }));
+    await qboSync({ action: 'sync_now' });
+    qboMore();
   };
   const sn = document.getElementById('qboSyncNow'); if(sn) sn.onclick = async () => {
     sn.disabled = true; err('');
@@ -245,7 +255,7 @@ async function qboMapDialog(){
   const cur = (QBO.overview && QBO.overview.mapping) || {};
   const pick = k => (cur[k] && cur[k].id) || (L.suggest && L.suggest[k]) || '';
   const opts = (list, sel) => `<option value="">${esc(relayFmt('— choose —'))}</option>` + list.map(i => `<option value="${esc(i.id)}"${i.id === sel ? ' selected' : ''}>${esc(i.name)}</option>`).join('');
-  const mode = cur.tax_mode || (L.prefs.automated_tax ? 'automatic' : L.prefs.using_sales_tax ? 'code' : 'none');
+  const mode = (cur.tax_mode === 'automatic' && !L.prefs.automated_tax ? '' : cur.tax_mode) || (L.prefs.automated_tax ? 'line' : L.prefs.using_sales_tax ? 'code' : 'none');
   const warn = [];
   if(!L.prefs.custom_numbers) warn.push(relayFmt('In QuickBooks, turn on "Custom transaction numbers" (Settings ⚙ → Account and settings → Sales) so your invoices keep Relay\'s numbers.'));
   if(!L.items.length) warn.push(relayFmt('Your QuickBooks has no products or services yet. Add Labor, Parts, Fees, Mileage, Other and Card fee in QuickBooks (Sales → Products and services), then come back.'));
@@ -253,7 +263,11 @@ async function qboMapDialog(){
     ${warn.map(w => `<p class="qbo-warn">${esc(w)}</p>`).join('')}
     ${QBO_KINDS.map(([k, l]) => `<label>${esc(relayFmt(l))}<select data-qbomap="${k}">${opts(L.items, pick(k))}</select></label>`).join('')}
     <fieldset class="qbo-tax"><legend>${esc(relayFmt('Sales tax'))}</legend>
-      <label class="rec-check"><input type="radio" name="qboTax" value="automatic"${mode === 'automatic' ? ' checked' : ''}> ${esc(relayFmt('QuickBooks works out sales tax (Automated Sales Tax)'))}</label>
+      <label class="rec-check"><input type="radio" name="qboTax" value="line"${mode === 'line' ? ' checked' : ''}> ${esc(relayFmt('Relay\'s sales tax as its own line on the invoice, to this product/service:'))}</label>
+      <select id="qboTaxItem">${opts(L.items, (cur.tax_item && cur.tax_item.id) || '')}</select>
+      <p class="meta">${esc(relayFmt('Recommended with Automated Sales Tax: QuickBooks then shows exactly Relay\'s total. Point that product/service at your sales tax account in QuickBooks.'))}</p>
+      ${L.prefs.automated_tax || cur.tax_mode === 'automatic' ? `<label class="rec-check"><input type="radio" name="qboTax" value="automatic"${mode === 'automatic' ? ' checked' : ''}${L.prefs.automated_tax ? '' : ' disabled'}> ${esc(relayFmt('QuickBooks works out sales tax (Automated Sales Tax)'))}</label>
+      <p class="meta">${esc(relayFmt(L.prefs.automated_tax ? 'QuickBooks may come to a different amount than Relay; Relay shows every difference as "Needs attention".' : 'Your QuickBooks does not have Automated Sales Tax turned on, so this would send no tax at all. Pick another choice.'))}</p>` : ''}
       <label class="rec-check"><input type="radio" name="qboTax" value="code"${mode === 'code' ? ' checked' : ''}> ${esc(relayFmt('Use this sales tax code:'))}</label>
       <select id="qboTaxCode">${opts(L.tax_codes, (cur.tax_code && cur.tax_code.id) || '')}</select>
       <label class="rec-check"><input type="radio" name="qboTax" value="none"${mode === 'none' ? ' checked' : ''}> ${esc(relayFmt('No sales tax in QuickBooks'))}</label>
@@ -267,6 +281,8 @@ async function qboMapDialog(){
     const map = {}; f.querySelectorAll('[data-qbomap]').forEach(s => { if(s.value) map[s.dataset.qbomap] = s.value; });
     const t = f.querySelector('input[name="qboTax"]:checked'); map.tax_mode = t ? t.value : '';
     if(map.tax_mode === 'code') map.tax_code = f.querySelector('#qboTaxCode').value;
+    if(map.tax_mode === 'line') map.tax_item = f.querySelector('#qboTaxItem').value;
+    if(map.tax_mode === 'line' && !map.tax_item){ err.textContent = relayFmt('Pick the product/service for the sales tax line.'); return; }
     if(f.querySelector('#qboDisc').value) map.discount_account = f.querySelector('#qboDisc').value;
     if(map.tax_mode === 'code' && !map.tax_code){ err.textContent = relayFmt('Pick the sales tax code.'); return; }
     go.disabled = true;
