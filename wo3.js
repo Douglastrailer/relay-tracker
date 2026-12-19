@@ -101,8 +101,8 @@ function wo3Arrange(job, ctx){
   const story = [job.complaint, (job.cause || job.diagnosis) ? wo3T('Cause') + ': ' + (job.cause || job.diagnosis) : '', job.correction ? wo3T('Correction') + ': ' + job.correction : ''].filter(Boolean);
   left.innerHTML = `
     <section class="wo3-card wo3-job">
-      <div class="wo3-rowx"><span class="wo3-lbl">${esc(wo3T('Work order name'))}</span><button type="button" class="wo3-lnk wo3-right" data-wo3go="overview">${esc(wo3T('Edit'))}</button></div>
-      <div class="wo3-box1">${esc((job.complaint || '').split('\n')[0] || wo3T('No complaint recorded'))}</div>
+      <div class="wo3-rowx"><label class="wo3-lbl" for="wo3Title">${esc(wo3T('Work order name'))}</label><span class="wo3-meta wo3-right" id="wo3TitleSaved" role="status" aria-live="polite"></span></div>
+      <input class="wo3-box1 wo3-titlein" id="wo3Title" maxlength="200" value="${esc(job.title || '')}" placeholder="${esc((job.complaint || '').split('\n')[0] || wo3T('e.g. Annual DOT inspection, engine overhaul, brake job'))}"${['invoiced', 'paid', 'cancelled'].includes(job.status) ? ' readonly' : ''}>
       <div class="wo3-chips" id="wo3Chips">${job.priority && ['high', 'urgent'].includes(job.priority) ? `<span class="wo3-chip is-warn">${esc(wo3T(typeof PRIORITY_LABELS !== 'undefined' ? PRIORITY_LABELS[job.priority] : job.priority))}</span>` : ''}${job.safety_issue ? `<span class="wo3-chip is-bad">${esc(wo3T('Safety issue'))}</span>` : ''}</div>
       <div class="wo3-g2">
         <div><div class="wo3-rowx"><span class="wo3-lbl">${esc(wo3T('Customer'))}</span>${c ? `<button type="button" class="wo3-lnk wo3-view" data-view="cust">${esc(wo3T('View'))} ↗</button>` : ''}</div>
@@ -153,6 +153,10 @@ function wo3Arrange(job, ctx){
   if(cl) cl.onclick = viewCust; if(ul) ul.onclick = viewUnit;
   wrap.querySelectorAll('[data-view]').forEach(b => b.onclick = () => (b.dataset.view === 'cust' ? viewCust() : viewUnit()));
   wrap.querySelectorAll('[data-change]').forEach(b => b.onclick = () => { if(typeof showWoTab === 'function') showWoTab('overview'); const e = document.getElementById('woEditBtn'); if(e) e.click(); });
+  const ti = document.getElementById('wo3Title');   // v2.52 (0113): the work order name, saved as you leave the box
+  if(ti){ ti.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); ti.blur(); } });
+    ti.addEventListener('change', async () => { const v = ti.value.trim().slice(0, 200) || null; const { error } = await sb.from('jobs').update({ title: v }).eq('id', job.id);
+      if(error){ if(typeof relayFail === 'function') relayFail(error, 'Could not save the name'); return; } job.title = v; const sv = document.getElementById('wo3TitleSaved'); if(sv) sv.textContent = wo3T('Saved'); }); }
   wo3Steps(job); wo3Progress(job);
   wo3Assign(job, ctx); wo3Timeline(job, ctx.hist || []); wo3StatusCard(job); wo3Bar(job);
   wo3LoadWork(job, ctx);
@@ -199,15 +203,114 @@ function wo3Bar(job){
 }
 
 async function wo3Flush(){ if(wo3W && wo3W.timer){ clearTimeout(wo3W.timer); wo3W.timer = null; await wo3SaveLines(); } }
+// ---------------- Send to customer (v2.52, like BigShop): what the customer sees on the left, how to send on the right ----------------
+// Email goes through Relay's own email (send-invoice-email, as the editor does); a text opens your own Messages app with the
+// text and the link filled in (Relay has no texting service). Copy link gives the estimate's approval link.
 async function wo3Send(){
   await wo3Flush();
   const W = wo3W;
   if(!W || !W.doc){ if(typeof relayNotice === 'function') relayNotice(wo3T('Add the work first: the estimate is made from the lines.')); return; }
-  if(typeof openEstimateEditor !== 'function') return;
-  await openEstimateEditor(Number(W.doc.id));
-  const btn = document.getElementById(W.doc.kind === 'invoice' ? 'estEmailInv' : 'estSend');
-  if(btn && !btn.disabled && !btn.closest('.hidden')) btn.click();
+  const doc = W.doc, isInv = doc.kind === 'invoice', c = (wo3Ctx && wo3Ctx.cust) || null, u = (wo3Ctx && wo3Ctx.unit) || null;
+  const live = W.lines.filter(wo3Named);
+  const by = k => live.filter(l => wo3KindOf(l) === k).reduce((s, l) => s + wo3LineTotal(l), 0);
+  const svcRows = W.svcs.map(sv => { const mine = live.filter(l => l._s === sv.k); if(!mine.length) return '';
+    const cnt = ['labor', 'part', 'tire'].map(k => { const n = mine.filter(l => wo3KindOf(l) === k).length; return n ? relayFmt(k === 'labor' ? '{n} labor' : k === 'part' ? (n === 1 ? '{n} part' : '{n} parts') : (n === 1 ? '{n} tire' : '{n} tires'), { n }) : ''; }).filter(Boolean).join(' · ');
+    return `<div class="wo3-snd-svc"><span><b>${esc(sv.title || wo3T('Work'))}</b><small>${esc(cnt)}</small></span><span class="wo3-mono">${wo3Money(mine.reduce((s, l) => s + wo3LineTotal(l), 0))}</span></div>`; }).join('');
+  const row = (k, v, cls) => v ? `<div class="wo3-row${cls ? ' ' + cls : ''}"><span>${esc(wo3T(k))}</span><span class="wo3-mono">${v}</span></div>` : '';
+  const email = doc.customer_email || (c && c.email) || '', phone = (c && c.phone) || '';
+  const ov = document.createElement('div'); ov.className = 'wo3-modal'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', wo3T('Send to customer'));
+  ov.innerHTML = `<div class="wo3-modal-card wo3-snd">
+    <div class="wo3-modal-head"><div><h3>${esc(wo3T('Send to customer'))}</h3><p class="wo3-sub">${esc(wo3T(isInv ? 'Send the invoice to the customer' : 'Send the estimate to the customer'))}</p></div><button type="button" class="wo3-icon" data-x aria-label="${esc(wo3T('Close'))}">×</button></div>
+    <div class="wo3-snd-cols">
+      <div class="wo3-snd-prev"><div class="wo3-lbl">👁 ${esc(wo3T('Customer preview'))}</div>
+        <div class="wo3-snd-doc"><div class="wo3-rowx"><b>${esc(wo3T(isInv ? 'Invoice' : 'Estimate'))} #<span class="wo3-mono">${esc(doc.doc_number || doc.id)}</span></b><span class="wo3-chip wo3-right">${esc(wo3T(isInv ? 'Invoice' : 'Estimate'))}</span></div>
+          <div class="wo3-g2"><div class="wo3-box1 wo3-col"><span class="wo3-lbl">${esc(wo3T('Customer'))}</span><b>${esc(c ? c.company_name : (W.job.customer || ''))}</b></div>
+            <div class="wo3-box1 wo3-col"><span class="wo3-lbl">${esc(wo3T('Vehicle'))}</span><b>${esc(u ? [u.year, u.make, u.model].filter(Boolean).join(' ') || u.unit_number : (W.job.vehicle || ''))}</b>${u && u.vin ? `<small class="wo3-mono">VIN ${esc(u.vin.slice(-8))}</small>` : ''}</div></div>
+          <div class="wo3-lbl wo3-mt">${esc(wo3T('Services'))}</div>${svcRows}
+          <div class="wo3-break"><div class="wo3-lbl">$ ${esc(wo3T('Summary'))}</div>
+            ${row('Labor', by('labor') ? wo3Money(by('labor')) : '')}${row('Parts', by('part') ? wo3Money(by('part')) : '')}${row('Tires', by('tire') ? wo3Money(by('tire')) : '')}${row('Materials', by('material') ? wo3Money(by('material')) : '')}
+            ${row('Fees & mileage', by('fee') ? wo3Money(by('fee')) : '')}${row('Sublet', by('sub') ? wo3Money(by('sub')) : '')}${row('Other', by('other') ? wo3Money(by('other')) : '')}
+            ${row('Discount', Number(doc.discount_amount) > 0 ? '−' + wo3Money(doc.discount_amount) : '', 'is-good')}${row('Tax', Number(doc.tax_amount) > 0 ? wo3Money(doc.tax_amount) : '')}
+            ${row('Total', wo3Money(doc.total), 'is-total')}</div></div></div>
+      <div class="wo3-snd-how">
+        <label class="wo3-lbl" for="wo3SndMsg">${esc(wo3T('Message (optional)'))}</label>
+        <textarea id="wo3SndMsg" rows="3" maxlength="600" placeholder="${esc(wo3T('Add a personal message to include with the link…'))}"></textarea>
+        <label class="wo3-ch"><input type="checkbox" id="wo3SndEmail"${email ? ' checked' : ''}><span><b>✉ ${esc(wo3T('Email'))}</b><small>${esc(wo3T('Send the document by email'))}</small>
+          <input type="email" id="wo3SndTo" value="${esc(email)}" placeholder="${esc(wo3T('customer@example.com'))}" aria-label="${esc(wo3T('Email address'))}"></span></label>
+        <label class="wo3-ch"><input type="checkbox" id="wo3SndSms"><span><b>💬 ${esc(wo3T('Text message'))}</b><small>${esc(wo3T('Opens your Messages app with the text and the link'))}</small>
+          <input type="tel" id="wo3SndPhone" value="${esc(phone)}" placeholder="${esc(wo3T('Phone number'))}" aria-label="${esc(wo3T('Phone number'))}"></span></label>
+        <p class="wo3-sub">${esc(wo3T(isInv ? 'The customer gets the invoice as a PDF.' : 'The customer gets a link to view and approve the work online.'))}</p>
+        <p class="form-error" id="wo3SndErr" role="alert"></p></div></div>
+    <div class="wo3-modal-foot">${isInv ? '' : `<button type="button" class="ghost-btn" id="wo3SndCopy">🔗 ${esc(wo3T('Copy link'))}</button>`}<span class="wo3-right"></span>
+      <button type="button" class="ghost-btn" data-x>${esc(wo3T('Cancel'))}</button><button type="button" class="wo3-send" id="wo3SndGo"></button></div></div>`;
+  document.body.appendChild(ov);
+  const $ = id => ov.querySelector('#' + id);
+  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if(e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  ov.querySelectorAll('[data-x]').forEach(b => b.onclick = close);
+  ov.addEventListener('click', e => { if(e.target === ov) close(); });
+  const count = () => { const n = ($('wo3SndEmail').checked ? 1 : 0) + ($('wo3SndSms').checked ? 1 : 0); $('wo3SndGo').textContent = '➤ ' + relayFmt('Send ({n})', { n }); $('wo3SndGo').disabled = !n; };
+  ['wo3SndEmail', 'wo3SndSms'].forEach(id => $(id).onchange = count); count();
+  $('wo3SndTo').oninput = () => { if($('wo3SndTo').value.trim()) $('wo3SndEmail').checked = true; count(); };
+  $('wo3SndPhone').oninput = () => { if($('wo3SndPhone').value.trim()) $('wo3SndSms').checked = true; count(); };
+  setTimeout(() => $('wo3SndMsg').focus(), 30);
+  // the estimate's approval link (sending it marks the estimate as sent, like the editor's Send)
+  const token = async () => {
+    if(isInv) return null;
+    if(doc.status === 'sent' && doc.approval_token) return doc.approval_token;
+    const { data, error } = await sb.rpc('send_estimate_for_approval', { p_invoice: doc.id });
+    if(error){ $('wo3SndErr').textContent = error.message; return null; }
+    doc.status = 'sent'; doc.approval_token = data; return data;
+  };
+  const link = t => (typeof approvalLink === 'function' ? approvalLink(t) : location.origin + '/approve.html?t=' + t);
+  if($('wo3SndCopy')) $('wo3SndCopy').onclick = async () => { const t = await token(); if(!t) return; if(typeof copyText === 'function') await copyText(link(t)); if(typeof recordsToast === 'function') recordsToast(wo3T('Link copied')); };
+  $('wo3SndGo').onclick = async () => {
+    const err = $('wo3SndErr'); err.textContent = '';
+    const wantEmail = $('wo3SndEmail').checked, wantSms = $('wo3SndSms').checked;
+    const to = $('wo3SndTo').value.trim(), ph = $('wo3SndPhone').value.trim(), msg = $('wo3SndMsg').value.trim();
+    if(wantEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)){ err.textContent = wo3T('Enter the customer\'s email address.'); $('wo3SndTo').focus(); return; }
+    if(wantSms && ph.replace(/\D/g, '').length < 7){ err.textContent = wo3T('Enter the customer\'s phone number.'); $('wo3SndPhone').focus(); return; }
+    if(!(Number(doc.total) > 0)){ err.textContent = wo3T('The total is $0. Add the work first.'); return; }
+    const go = $('wo3SndGo'); go.disabled = true; go.classList.add('d2-busy');
+    const t = await token(); if(!isInv && !t){ go.disabled = false; go.classList.remove('d2-busy'); return; }
+    let sent = 0;
+    if(wantEmail){
+      if(to !== doc.customer_email) await sb.from('invoices').update({ customer_email: to }).eq('id', doc.id);
+      const { data, error } = await sb.functions.invoke('send-invoice-email', { body: { invoiceId: doc.id, recipientEmail: to } });
+      if(error || (data && data.error)){ err.textContent = wo3T('The email did not go out. Try again.'); go.disabled = false; go.classList.remove('d2-busy'); return; }
+      sent++;
+    }
+    if(wantSms){
+      const body = [msg, isInv ? relayFmt('Invoice {n}: {t}', { n: doc.doc_number || '', t: wo3Money(doc.total) }) : relayFmt('Estimate {n}: {t}. View and approve: {l}', { n: doc.doc_number || '', t: wo3Money(doc.total), l: link(t) })].filter(Boolean).join('\n');
+      location.href = 'sms:' + encodeURIComponent(ph) + '?&body=' + encodeURIComponent(body);
+      sent++;
+    }
+    close();
+    if(typeof recordsToast === 'function') recordsToast(relayFmt('Sent ({n})', { n: sent }));
+    if(typeof openRepairOrder === 'function') await openRepairOrder(W.job.id);
+  };
 }
+// a payment receipt to print (BigShop's "Payment receipt ready")
+function wo3Receipt(p){
+  const W = wo3W; if(!W || !W.doc) return;
+  const doc = W.doc, c = wo3Ctx && wo3Ctx.cust, u = wo3Ctx && wo3Ctx.unit;
+  const due = Math.max(0, Number(doc.total || 0) - Number(doc.amount_paid || 0) - Number(doc.credited_amount || 0) - Number(doc.written_off_amount || 0));
+  const w = window.open('', '_blank', 'width=720,height=900'); if(!w){ if(typeof relayNotice === 'function') relayNotice(wo3T('Allow pop-ups to print the receipt.')); return; }
+  const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${e(wo3T('Payment receipt'))}</title><style>body{font-family:system-ui,sans-serif;color:#14232B;max-width:640px;margin:32px auto;padding:0 20px}h1{font-size:22px;margin:0 0 4px}.m{color:#53666E;font-size:13px}.g{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}.b{border:1px solid #E1E5EA;border-radius:10px;padding:12px}.l{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#53666E}.r{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #EEF1F3;font-size:14px}.t{font-weight:700;font-size:16px;border:none}.mono{font-family:ui-monospace,Menlo,monospace}</style></head><body>
+    <h1>${e(wo3T('Payment receipt'))}</h1><div class="m">${e(new Date(p.paid_on || p.created_at).toLocaleDateString())} · ${e(wo3T('Receipt'))} #RCP-${e(doc.doc_number || doc.id)}-${e(p.id)}</div>
+    <div class="g"><div class="b"><div class="l">${e(wo3T('Bill to'))}</div><b>${e(c ? c.company_name : W.job.customer || '')}</b></div>
+      <div class="b"><div class="l">${e(wo3T('Work order'))}</div><b>#${e(doc.doc_number || '')}</b><div class="m">${e(u ? [u.year, u.make, u.model].filter(Boolean).join(' ') : W.job.vehicle || '')}${u && u.unit_number ? ' · ' + e(wo3T('Unit')) + ' ' + e(u.unit_number) : ''}${u && u.vin ? '<br>VIN <span class="mono">' + e(u.vin) + '</span>' : ''}</div></div></div>
+    <div class="l">${e(wo3T('Payment details'))}</div>
+    <div class="r"><span>${e(wo3T('Payment method'))}</span><b>${e(p.method || '')}</b></div>${p.reference ? `<div class="r"><span>${e(wo3T('Reference'))}</span><span class="mono">${e(p.reference)}</span></div>` : ''}
+    <div class="l" style="margin-top:18px">${e(wo3T('Invoice summary'))}</div>
+    <div class="r"><span>${e(wo3T('Invoice total'))}</span><span>${wo3Money(doc.total)}</span></div><div class="r"><span>${e(wo3T('This payment'))}</span><span>−${wo3Money(p.amount)}</span></div>
+    <div class="r t"><span>${e(wo3T('Balance due'))}</span><span>${wo3Money(due)}</span></div>${p.note ? `<p class="m">${e(p.note)}</p>` : ''}
+    <script>window.onload=function(){window.print()}<\/script></body></html>`);
+  w.document.close();
+}
+
 async function wo3TakePayment(){
   await wo3Flush();
   const W = wo3W; if(!W || !W.doc || typeof openEstimateEditor !== 'function') return;
@@ -304,23 +407,37 @@ async function wo3LoadPhotos(job){
 // ---------------- the services ----------------
 // While the document can still change (a draft or "changes requested" estimate, a draft invoice, or none yet) the lines are
 // typed right here; saved like the editor (replace_invoice_items: the database recounts tax, card fee and totals).
-let wo3W = null;   // { job, billing, doc, lines, svcs, edit, rate, parts, timer, closed }
+// v2.52 (0113): labor lines have a status, a technician and expected hours (changeable while the work goes on, also on an
+// approved estimate, through wo_line_set); tires and materials (parts) and sub (other) are their own kinds; parts can be
+// reserved; each service can be approved / declined / set pending, saved as a template.
+let wo3W = null;   // { job, billing, doc, lines, svcs, edit, rate, parts, timer, closed, res, mechs, org }
 const WO3_KIND_LABEL = { labor: 'Labor', part: 'Part', fee: 'Fee', mileage: 'Mileage', other: 'Other' };
-// one small table per kind inside each service (BigShop): which line types, the name column and the columns
+const wo3KindOf = l => l.item_type === 'labor' ? 'labor' : l.item_type === 'part' ? (l.line_kind === 'tire' ? 'tire' : l.line_kind === 'material' ? 'material' : 'part')
+  : ['fee', 'mileage'].includes(l.item_type) ? 'fee' : l.line_kind === 'sub' ? 'sub' : 'other';
+// one small table per kind inside each service (BigShop): its name column, icon and columns
 const WO3_TABLES = [
-  { k: 'labor', types: ['labor'], name: 'Labor name', ic: '🔧', cols: [['quantity', 'Hours'], ['unit_price', 'Rate']] },
-  { k: 'part', types: ['part'], name: 'Part name', ic: '⬡', pn: true, cost: true, cols: [['quantity', 'Qty'], ['unit_price', 'Price']] },
-  { k: 'fee', types: ['fee', 'mileage'], name: 'Fee / mileage', ic: '▤', cols: [['quantity', 'Qty'], ['unit_price', 'Price']] },
-  { k: 'other', types: ['other'], name: 'Other', ic: '•', cols: [['quantity', 'Qty'], ['unit_price', 'Price']] }];
+  { k: 'labor', name: 'Labor name', ic: '🔧', cols: ['status', 'tech', 'qty:Hours', 'exp', 'price:Rate'] },
+  { k: 'part', name: 'Part name', ic: '⬡', cols: ['pn', 'reserve', 'qty:Qty', 'cost', 'price:Price'] },
+  { k: 'tire', name: 'Tire spec', ic: '◯', cols: ['reserve', 'qty:Qty', 'cost', 'price:Price'] },
+  { k: 'material', name: 'Material', ic: '◇', cols: ['pn', 'qty:Qty', 'cost', 'price:Price'] },
+  { k: 'fee', name: 'Fee / mileage', ic: '▤', cols: ['qty:Qty', 'price:Price'] },
+  { k: 'sub', name: 'Sublet', ic: '⇄', cols: ['qty:Qty', 'price:Price'] },
+  { k: 'other', name: 'Other', ic: '•', cols: ['qty:Qty', 'price:Price'] }];
+// what "+ Labor", "+ Tire" … add
+const WO3_ADD = { labor: { item_type: 'labor' }, part: { item_type: 'part', taxable: true }, tire: { item_type: 'part', line_kind: 'tire', taxable: true },
+  material: { item_type: 'part', line_kind: 'material', taxable: true }, fee: { item_type: 'fee' }, sub: { item_type: 'other', line_kind: 'sub' },
+  mileage: { item_type: 'mileage', description: 'Mileage' }, epa: { item_type: 'fee', description: 'EPA fee' } };
+const WO3_LINE_STATUS = [['pending', 'Pending'], ['in_progress', 'In progress'], ['paused', 'Paused'], ['complete', 'Complete']];
+
 async function wo3LoadWork(job, ctx){
   const work = document.getElementById('wo3Work'); if(!work) return;
   const billing = ctx.billing;
   const { data: docId } = billing ? await sb.rpc('wo_document', { p_job: job.id, p_create: false }) : { data: null };
-  let doc = null, lines = [], rate = 0;
+  let doc = null, lines = [], rate = 0, org = {};
   if(docId){
     const [d, it] = await Promise.all([
-      sb.from('invoices').select('id, kind, status, doc_number, subtotal, tax_amount, tax_rate, discount_amount, total, amount_paid, credited_amount, written_off_amount').eq('id', docId).maybeSingle(),
-      sb.from('invoice_items').select('*').eq('invoice_id', docId).order('sort_order').order('id')]);   // '*': service_title (0112)
+      sb.from('invoices').select('id, kind, status, doc_number, subtotal, tax_amount, tax_rate, discount_amount, total, amount_paid, credited_amount, written_off_amount, customer_email, approval_token').eq('id', docId).maybeSingle(),
+      sb.from('invoice_items').select('*').eq('invoice_id', docId).order('sort_order').order('id')]);   // '*': service_title (0112), line_status … (0113)
     doc = d.data; lines = it.data || [];
   }
   const ids = [...new Set(lines.map(l => l.item_id).filter(Boolean))], pn = {};
@@ -330,64 +447,107 @@ async function wo3LoadWork(job, ctx){
   lines.forEach(l => { if(l.card_fee_pct != null){ l._s = null; return; } const t = (l.service_title || '').trim(); if(!(t in byT)){ byT[t] = 's' + svcs.length; svcs.push({ k: byT[t], title: t }); } l._s = byT[t]; });
   const docOpen = !doc || (doc.kind === 'estimate' ? ['draft', 'changes_requested'].includes(doc.status) : doc.status === 'draft');
   const edit = !!billing && docOpen && !['invoiced', 'paid', 'cancelled'].includes(job.status) && !lines.some(l => l.invoice_unit_id);
-  if(edit){
-    const { data: org } = await sb.from('organizations').select('labor_rate').eq('id', job.org_id).maybeSingle();
+  if(billing){
+    let r = await sb.from('organizations').select('labor_rate, epa_fee, waste_tire_fee').eq('id', job.org_id).maybeSingle();
+    if(r.error) r = await sb.from('organizations').select('labor_rate').eq('id', job.org_id).maybeSingle();   // before migration 0113
+    org = r.data || {};
     const lr = typeof locRate === 'function' ? locRate(job.location_id, 'labor_rate') : null;
-    rate = Number(lr != null ? lr : (org && org.labor_rate) || 0);
+    rate = Number(lr != null ? lr : org.labor_rate || 0);
   }
+  const [rs, ms] = await Promise.all([
+    billing ? sb.rpc('wo_reservations', { p_job: job.id }) : Promise.resolve({ data: [] }),
+    sb.from('profiles').select('id, name').eq('org_id', job.org_id).eq('role', 'mechanic').order('name')]);
+  const res = {}; (Array.isArray(rs.data) ? rs.data : []).forEach(x => { res[x.item_id] = Number(x.qty); });
   if(!document.getElementById('wo3Work')) return;
-  wo3W = { job, billing, doc, lines, svcs, edit, rate, parts: wo3W && wo3W.job.org_id === job.org_id ? wo3W.parts : null, timer: null, n: svcs.length, closed: {} };
+  wo3W = { job, billing, doc, lines, svcs, edit, rate, org, res, mechs: (ms.data || []).filter(m => m.name), resOk: !rs.error,
+    parts: wo3W && wo3W.job.org_id === job.org_id ? wo3W.parts : null, timer: null, n: svcs.length, closed: wo3W && wo3W.job.id === job.id ? wo3W.closed : {} };
   wo3RenderWork();
   wo3Money_(job, doc, lines, billing);
 }
 
 const wo3LineTotal = l => Number(l.quantity) * Number(l.unit_price);
 const wo3Named = l => l.customer_decision !== 'declined' && l.card_fee_pct == null && (l.description || '').trim();
+// can a labor line's status / technician change now (outside typing): the document is not closed
+const wo3LiveDoc = () => { const d = wo3W && wo3W.doc; return !!d && !(d.kind === 'invoice' ? ['paid', 'void'].includes(d.status) : ['declined', 'converted'].includes(d.status)); };
+function wo3Cell(col, l, i, T, edit){
+  const [c, label] = col.split(':');
+  const L = esc(wo3T(label || ''));
+  if(c === 'pn') return `<td class="wo3-mono wo3-pn">${esc(l._pn || '—')}</td>`;
+  if(c === 'cost') return `<td class="wo3-num wo3-cost" data-l="${esc(wo3T('Cost'))}">${l._cost != null ? wo3Money(l._cost) : '—'}</td>`;
+  if(c === 'reserve'){
+    if(!l.item_id || !wo3W.resOk) return `<td class="wo3-res"><span class="wo3-ph">—</span></td>`;
+    const r = wo3W.res[l.item_id];
+    const can = wo3W.billing && !['cancelled', 'invoiced', 'paid'].includes(wo3W.job.status);
+    return `<td class="wo3-res"><button type="button" class="wo3-resbtn${r ? ' is-on' : ''}" data-res="${l.item_id}" data-qty="${Number(l.quantity)}"${can ? '' : ' disabled'}>${esc(r ? relayFmt('Reserved {n}', { n: r }) : wo3T('Reserve'))}</button></td>`;
+  }
+  if(c === 'status'){
+    const can = edit || (l.id && wo3LiveDoc() && wo3W.billing);
+    return `<td class="wo3-st2"><select class="wo3-ls" data-f="line_status" data-i="${i}" aria-label="${esc(wo3T('Status'))}"${can ? '' : ' disabled'}>${WO3_LINE_STATUS.map(([v, t]) => `<option value="${v}"${(l.line_status || 'pending') === v ? ' selected' : ''}>${esc(wo3T(t))}</option>`).join('')}</select></td>`;
+  }
+  if(c === 'tech'){
+    const can = edit || (l.id && wo3LiveDoc() && wo3W.billing);
+    const ms = wo3W.mechs.slice(); if(l.mechanic_id && !ms.some(m => m.id === l.mechanic_id)) ms.push({ id: l.mechanic_id, name: (wo3Ctx && wo3Ctx.names || {})[l.mechanic_id] || wo3T('Technician') });
+    return `<td class="wo3-tech"><select class="wo3-ls" data-f="mechanic_id" data-i="${i}" aria-label="${esc(wo3T('Technician'))}"${can ? '' : ' disabled'}><option value="">${esc(wo3T('Unassigned'))}</option>${ms.map(m => `<option value="${esc(m.id)}"${l.mechanic_id === m.id ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></td>`;
+  }
+  if(c === 'exp'){
+    if(!edit) return `<td class="wo3-num wo3-exp" data-l="${esc(wo3T('Exp'))}">${l.expected_hours != null ? esc(Number(l.expected_hours) + 'h') : '—'}</td>`;
+    return `<td class="wo3-num wo3-exp" data-l="${esc(wo3T('Exp'))}"><input class="wo3-in wo3-in-n" data-f="expected_hours" type="number" inputmode="decimal" min="0" step="0.1" value="${l.expected_hours != null ? esc(String(Number(l.expected_hours))) : ''}" placeholder="—" aria-label="${esc(wo3T('Expected hours'))}"></td>`;
+  }
+  const f = c === 'qty' ? 'quantity' : 'unit_price';
+  const v = c === 'qty' ? String(Number(l.quantity)) : Number(l.unit_price).toFixed(2);
+  if(!edit) return `<td class="wo3-num" data-l="${L}">${c === 'qty' ? esc(v) : wo3Money(l.unit_price)}</td>`;
+  return `<td class="wo3-num" data-l="${L}"><input class="wo3-in wo3-in-n" data-f="${f}" type="number" inputmode="decimal" min="0" step="${c === 'qty' ? 'any' : '0.01'}" value="${esc(v)}" aria-label="${L}"></td>`;
+}
+function wo3HeadCell(col){
+  const [c, label] = col.split(':');
+  const name = { pn: 'Part #', cost: 'Cost', reserve: 'Reserve', status: 'Status', tech: 'Technician', exp: 'Exp' }[c] || label;
+  const num = ['qty', 'price', 'cost', 'exp'].includes(c);
+  return `<th class="${num ? 'wo3-num' : ''}${c === 'pn' ? ' wo3-pn' : ''}${c === 'cost' ? ' wo3-cost' : ''}${c === 'exp' ? ' wo3-exp' : ''}">${esc(wo3T(name))}</th>`;
+}
+
 function wo3RenderWork(){
   const work = document.getElementById('wo3Work'); if(!work || !wo3W) return;
   const { doc, lines, svcs, edit, billing } = wo3W;
   const taxRate = doc ? Number(doc.tax_rate || 0) : 0;
+  const estOpen = doc && doc.kind === 'estimate' && ['draft', 'sent', 'changes_requested'].includes(doc.status) && billing;
   const estSent = doc && doc.kind === 'estimate' && ['sent', 'viewed'].includes(doc.status);
+  const chips = [['labor', '+ Labor'], ['part', '+ Part'], ['tire', '+ Tire'], ['material', '+ Material'], ['fee', '+ Fee'], ['sub', '+ Sub'], ['mileage', '+ Mileage']]
+    .concat(Number(wo3W.org.epa_fee) > 0 ? [['epa', '+ EPA']] : []);
   const cards = svcs.map((sv, n) => {
     const rows = lines.map((l, i) => [l, i]).filter(([l]) => l._s === sv.k);
     const live = rows.filter(([l]) => wo3Named(l));
     const decs = [...new Set(rows.map(([l]) => l.customer_decision || ''))];
-    const pill = rows.length && decs.length === 1 && decs[0] === 'approved' ? `<span class="wo3-auth is-ok">✓ ${esc(wo3T('Approved'))}</span>`
+    const pill = rows.length && decs.length === 1 && decs[0] === 'approved' ? `<span class="wo3-auth is-ok">✓ ${esc(wo3T('Authorized'))}</span>`
       : rows.length && decs.length === 1 && decs[0] === 'declined' ? `<span class="wo3-auth is-no">✕ ${esc(wo3T('Declined'))}</span>`
-      : estSent ? `<span class="wo3-auth">⧗ ${esc(wo3T('Waiting for approval'))}</span>` : doc && doc.kind === 'invoice' ? '' : `<span class="wo3-auth">⊘ ${esc(wo3T('Not approved yet'))}</span>`;
+      : estSent ? `<span class="wo3-auth">⧗ ${esc(wo3T('Waiting for approval'))}</span>` : doc && doc.kind === 'invoice' ? '' : `<span class="wo3-auth">⊘ ${esc(wo3T('Not authorized'))}</span>`;
     const title = edit ? `<input class="wo3-svc-title" data-svc="${sv.k}" value="${esc(sv.title)}" maxlength="120" placeholder="${esc(wo3T('Name this service, e.g. Brake job, rear axle'))}" aria-label="${esc(wo3T('Service name'))}">`
       : `<h4>${esc(sv.title || wo3T('Work'))}</h4>`;
     const tables = WO3_TABLES.map(T => {
-      const tr = rows.filter(([l]) => T.types.includes(l.item_type)); if(!tr.length) return '';
-      const head = `<th class="wo3-ki"></th><th>${esc(wo3T(T.name))}${T.k === 'labor' ? ` <span class="wo3-kn">${esc(wo3T('Labor'))}</span>` : ''}</th>${T.pn ? `<th class="wo3-pn">${esc(wo3T('Part #'))}</th>` : ''}
-        <th class="wo3-num">${esc(wo3T(T.cols[0][1]))}</th>${T.cost ? `<th class="wo3-num wo3-cost">${esc(wo3T('Cost'))}</th>` : ''}<th class="wo3-num">${esc(wo3T(T.cols[1][1]))}</th><th class="wo3-num">${esc(wo3T('Subtotal'))}</th>${edit ? `<th class="wo3-c-x"><span class="skel-sr">${esc(wo3T('Remove'))}</span></th>` : ''}`;
+      const tr = rows.filter(([l]) => wo3KindOf(l) === T.k); if(!tr.length) return '';
+      const head = `<th class="wo3-ki"></th><th>${esc(wo3T(T.name))}${T.k === 'labor' ? ` <span class="wo3-kn">${esc(wo3T('Labor'))}</span>` : ''}</th>${T.cols.map(wo3HeadCell).join('')}<th class="wo3-num">${esc(wo3T('Subtotal'))}</th>${edit ? `<th class="wo3-c-x"><span class="skel-sr">${esc(wo3T('Remove'))}</span></th>` : ''}`;
       const body = tr.map(([l, i]) => {
         const dec = l.customer_decision === 'declined', tot = wo3Money(wo3LineTotal(l));
-        const qL = wo3T(T.cols[0][1]), pL = wo3T(T.cols[1][1]);
-        const cost = T.cost ? `<td class="wo3-num wo3-cost" data-l="${esc(wo3T('Cost'))}">${l._cost != null ? wo3Money(l._cost) : '—'}</td>` : '';
-        const pnc = T.pn ? `<td class="wo3-mono wo3-pn">${esc(l._pn || '—')}</td>` : '';
-        if(!edit) return `<tr class="${dec ? 'is-declined' : ''}"><td class="wo3-ki">${T.ic}</td><td>${esc(l.description || '')}${dec ? ` <span class="wo3-tag">${esc(wo3T('declined'))}</span>` : ''}</td>${pnc}
-          <td class="wo3-num" data-l="${esc(qL)}">${esc(String(Number(l.quantity)))}</td>${cost}<td class="wo3-num" data-l="${esc(pL)}">${wo3Money(l.unit_price)}</td><td class="wo3-num" data-l="${esc(wo3T('Subtotal'))}">${tot}</td></tr>`;
-        return `<tr data-i="${i}"><td class="wo3-ki">${T.ic}</td><td><input class="wo3-in" data-f="description" value="${esc(l.description || '')}" maxlength="500" placeholder="${esc(wo3T(T.k === 'part' ? 'Click to search or add a part' : T.k === 'labor' ? 'What was done' : 'Description'))}" aria-label="${esc(wo3T(T.name))}"${T.k === 'part' ? ' list="wo3PartList"' : ''}></td>${pnc}
-          <td class="wo3-num" data-l="${esc(qL)}"><input class="wo3-in wo3-in-n" data-f="quantity" type="number" inputmode="decimal" min="0" step="any" value="${esc(String(Number(l.quantity)))}" aria-label="${esc(qL)}"></td>${cost}
-          <td class="wo3-num" data-l="${esc(pL)}"><input class="wo3-in wo3-in-n" data-f="unit_price" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(Number(l.unit_price).toFixed(2))}" aria-label="${esc(pL)}"></td>
-          <td class="wo3-num wo3-tot" data-l="${esc(wo3T('Subtotal'))}">${tot}</td><td class="wo3-c-x"><button type="button" class="wo3-del" data-del="${i}" aria-label="${esc(wo3T('Remove this line'))}" title="${esc(wo3T('Remove this line'))}">×</button></td></tr>`;
+        const desc = edit ? `<td><input class="wo3-in" data-f="description" value="${esc(l.description || '')}" maxlength="500" placeholder="${esc(wo3T(T.k === 'part' ? 'Click to search or add a part' : T.k === 'labor' ? 'What was done' : T.k === 'tire' ? 'Tire size and type' : 'Description'))}" aria-label="${esc(wo3T(T.name))}"${['part', 'tire', 'material'].includes(T.k) ? ' list="wo3PartList"' : ''}></td>`
+          : `<td>${esc(l.description || '')}${dec ? ` <span class="wo3-tag">${esc(wo3T('declined'))}</span>` : ''}</td>`;
+        return `<tr data-i="${i}" class="${dec ? 'is-declined' : ''}"><td class="wo3-ki">${T.ic}</td>${desc}${T.cols.map(c => wo3Cell(c, l, i, T, edit)).join('')}<td class="wo3-num wo3-tot" data-l="${esc(wo3T('Subtotal'))}">${tot}</td>${edit ? `<td class="wo3-c-x"><button type="button" class="wo3-del" data-del="${i}" aria-label="${esc(wo3T('Remove this line'))}" title="${esc(wo3T('Remove this line'))}">×</button></td>` : ''}</tr>`;
       }).join('');
       return `<div class="wo3-kt k-${T.k}"><table class="wo3-t"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
     }).join('');
     const sub = live.reduce((t, [l]) => t + wo3LineTotal(l), 0), tax = live.filter(([l]) => l.taxable).reduce((t, [l]) => t + wo3LineTotal(l), 0) * taxRate / 100;
-    const adds = edit ? `<div class="wo3-chiprow">${[['labor', '+ Labor'], ['part', '+ Part'], ['fee', '+ Fee'], ['mileage', '+ Mileage'], ['other', '+ Other']]
-      .map(([k, l]) => `<button type="button" class="wo3-add k-${k}" data-wo3add="${k}" data-svc="${sv.k}">${esc(wo3T(l))}</button>`).join('')}</div>` : '';
-    const sumline = rows.length ? `<div class="wo3-sumline"><span>▦ ${esc(relayFmt('Tax {r}%', { r: taxRate }))}</span><span class="wo3-right">${esc(wo3T('Sub'))}: <b class="wo3-mono" data-sub="${sv.k}">${wo3Money(sub)}</b></span><span>${esc(wo3T('Tax'))}: <span class="wo3-mono" data-tax="${sv.k}">${wo3Money(tax)}</span></span><span>${esc(wo3T('Total'))}: <b class="wo3-mono" data-tot="${sv.k}">${wo3Money(sub + tax)}</b></span></div>` : '';
+    const fees = live.filter(([l]) => wo3KindOf(l) === 'fee').reduce((t, [l]) => t + wo3LineTotal(l), 0);
+    const adds = edit ? `<div class="wo3-chiprow">${chips.map(([k, l]) => `<button type="button" class="wo3-add k-${k}" data-wo3add="${k}" data-svc="${sv.k}">${esc(wo3T(l))}</button>`).join('')}</div>` : '';
+    const sumline = rows.length ? `<div class="wo3-sumline">${fees ? `<span>▤ ${esc(wo3T('Fees'))} <span class="wo3-mono">${wo3Money(fees)}</span></span>` : ''}<span>▦ ${esc(relayFmt('Tax {r}%', { r: taxRate }))}</span><span class="wo3-right">${esc(wo3T('Sub'))}: <b class="wo3-mono" data-sub="${sv.k}">${wo3Money(sub)}</b></span><span>${esc(wo3T('Tax'))}: <span class="wo3-mono" data-tax="${sv.k}">${wo3Money(tax)}</span></span><span>${esc(wo3T('Total'))}: <b class="wo3-mono" data-tot="${sv.k}">${wo3Money(sub + tax)}</b></span></div>` : '';
     const closed = !!wo3W.closed[sv.k];
-    return `<section class="wo3-svc${closed ? ' is-closed' : ''}" data-svc="${sv.k}"><div class="wo3-svc-head"><button type="button" class="wo3-chev" data-tog="${sv.k}" aria-expanded="${!closed}" aria-label="${esc(wo3T('Show or hide this service'))}">${closed ? '›' : '⌄'}</button><span class="wo3-n">${n + 1}</span>${title}${pill}<span class="wo3-svc-total wo3-mono">${wo3Money(sub)}</span>${edit ? `<button type="button" class="wo3-svc-del" data-delsvc="${sv.k}" title="${esc(wo3T('Delete this service'))}" aria-label="${esc(wo3T('Delete this service'))}">⋯</button>` : ''}</div>
+    const menu = [estOpen && rows.length ? [['approve', 'Authorize'], ['decline', 'Decline'], ['pending', 'Set pending']] : [], rows.length ? [['tpl', 'Save as template']] : [], edit ? [['del', 'Delete service']] : []].flat();
+    const more = menu.length ? `<details class="row-more wo3-svc-more"><summary class="wo3-svc-del" aria-label="${esc(wo3T('Service actions'))}">⋯</summary><div class="row-menu">${menu.map(([a, t]) => `<button type="button" class="text-btn${a === 'del' ? ' is-danger' : ''}" data-svcact="${a}" data-svc="${sv.k}">${esc(wo3T(t))}</button>`).join('')}</div></details>` : '';
+    return `<section class="wo3-svc${closed ? ' is-closed' : ''}" data-svc="${sv.k}"><div class="wo3-svc-head"><button type="button" class="wo3-chev" data-tog="${sv.k}" aria-expanded="${!closed}" aria-label="${esc(wo3T('Show or hide this service'))}">${closed ? '›' : '⌄'}</button><span class="wo3-n">${n + 1}</span>${title}${pill}<span class="wo3-svc-total wo3-mono">${wo3Money(sub)}</span>${more}</div>
       <div class="wo3-svc-body">${tables || `<p class="wo3-svc-empty">${esc(wo3T('Add the labor, parts and fees for this service.'))}</p>`}${adds}${sumline}</div></section>`;
   }).join('');
   const searchbar = `<div class="wo3-svbar">${edit ? `<div class="wo3-search"><input type="search" id="wo3SvcSearch" placeholder="${esc(wo3T('Search services and templates…'))}" aria-label="${esc(wo3T('Search services and templates'))}" autocomplete="off"><div class="wo3-sres hidden" id="wo3SvcRes" role="listbox"></div></div>
       <button type="button" class="wo3-plus" id="wo3AddSvcTop" aria-label="${esc(wo3T('+ Add service'))}" title="${esc(wo3T('+ Add service'))}">+</button><button type="button" class="wo3-lnk wo3-tpl" id="wo3Tpl">🔖 ${esc(wo3T('Templates'))}</button>` : `<span class="wo3-h">${esc(wo3T('Services'))}</span>`}
       <button type="button" class="wo3-lnk wo3-right" id="wo3Act">⟲ ${esc(wo3T('Activity'))}</button></div>`;
   const allClosed = svcs.length && svcs.every(sv => wo3W.closed[sv.k]);
-  const tools = svcs.length ? `<div class="wo3-rowx wo3-tools"><button type="button" class="wo3-lnk" id="wo3Collapse">${esc(wo3T(allClosed ? 'Expand all' : 'Collapse all'))}</button>${doc ? `<span class="wo3-pill wo3-right">${esc(wo3T(doc.kind === 'invoice' ? 'Invoice' : 'Estimate'))} <span class="wo3-mono">${esc(doc.doc_number || '')}</span> · ${esc(wo3T(doc.status))}</span>` : ''}</div>` : '';
+  const tools = svcs.length ? `<div class="wo3-rowx wo3-tools"><button type="button" class="wo3-lnk" id="wo3Collapse">${esc(wo3T(allClosed ? 'Expand all' : 'Collapse all'))}</button>${doc ? `<span class="wo3-pill">${esc(wo3T(doc.kind === 'invoice' ? 'Invoice' : 'Estimate'))} <span class="wo3-mono">${esc(doc.doc_number || '')}</span> · ${esc(wo3T(doc.status))}</span>` : ''}${estOpen && lines.length ? `<button type="button" class="wo3-lnk wo3-right wo3-authall" id="wo3AuthAll">✓ ${esc(wo3T('Authorize all'))}</button>` : ''}</div>` : '';
   const foot = edit ? `<button type="button" class="wo3-add-svc" id="wo3AddSvc">+ ${esc(wo3T('Add service'))}</button>`
     : billing && doc && !['paid', 'void'].includes(doc.status) && !['cancelled'].includes(wo3W.job.status) ? `<p class="wo3-sub wo3-mt">${esc(wo3T(doc.kind === 'invoice' ? 'The invoice is sent. To change it, open it and press Edit.' : 'The estimate is with the customer. To change it, open it and revise it.'))}</p>` : '';
   work.innerHTML = `${searchbar}${tools}
@@ -399,13 +559,10 @@ function wo3RenderWork(){
   work.querySelectorAll('[data-wo3add]').forEach(b => b.onclick = () => wo3AddLine(b.dataset.wo3add, b.dataset.svc));
   work.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { wo3W.lines.splice(Number(b.dataset.del), 1); wo3RenderWork(); wo3SaveSoon(0); });
   work.querySelectorAll('[data-tog]').forEach(b => b.onclick = () => { wo3W.closed[b.dataset.tog] = !wo3W.closed[b.dataset.tog]; wo3RenderWork(); });
-  work.querySelectorAll('[data-delsvc]').forEach(b => b.onclick = async () => {
-    const sv = wo3W.svcs.find(x => x.k === b.dataset.delsvc); if(!sv) return;
-    const has = wo3W.lines.some(l => l._s === sv.k);
-    if(has && !(await relayConfirm({ message: relayFmt('Delete the service "{n}" and its lines?', { n: sv.title || wo3T('Work') }), confirmText: wo3T('Delete service'), danger: true }))) return;
-    wo3W.lines = wo3W.lines.filter(l => l._s !== sv.k); wo3W.svcs = wo3W.svcs.filter(x => x.k !== sv.k);
-    wo3RenderWork(); if(has) wo3SaveSoon(0);
-  });
+  work.querySelectorAll('[data-svcact]').forEach(b => b.onclick = () => { const d = b.closest('details'); if(d) d.open = false; wo3SvcAction(b.dataset.svcact, b.dataset.svc); });
+  work.querySelectorAll('[data-res]').forEach(b => b.onclick = () => wo3Reserve(Number(b.dataset.res), Number(b.dataset.qty)));
+  work.querySelectorAll('select.wo3-ls').forEach(s => s.onchange = () => wo3LineSet(s));
+  const aa = document.getElementById('wo3AuthAll'); if(aa) aa.onclick = () => wo3AuthorizeAll();
   const col = document.getElementById('wo3Collapse'); if(col) col.onclick = () => { const close = !allClosed; wo3W.svcs.forEach(sv => { wo3W.closed[sv.k] = close; }); wo3RenderWork(); };
   work.querySelectorAll('.wo3-svc-title').forEach(inp => {
     inp.addEventListener('change', () => { const sv = wo3W.svcs.find(x => x.k === inp.dataset.svc); if(sv){ sv.title = inp.value.trim(); if(wo3W.lines.some(l => l._s === sv.k)) wo3SaveSoon(300); } });
@@ -423,6 +580,71 @@ function wo3RenderWork(){
     inp.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); inp.blur(); } });
   });
   if(edit && lines.some(l => l.item_type === 'part')) wo3LoadParts();
+}
+
+// a labor line's status or technician: while typing it saves with the lines; otherwise straight away (wo_line_set)
+async function wo3LineSet(sel){
+  const W = wo3W; if(!W) return;
+  const l = W.lines[Number(sel.dataset.i)]; if(!l) return;
+  const f = sel.dataset.f, v = sel.value || null;
+  if(W.edit){ l[f] = v; wo3SaveSoon(200); return; }
+  if(!l.id) return;
+  sel.disabled = true;
+  const { error } = await sb.rpc('wo_line_set', f === 'line_status' ? { p_item: l.id, p_status: v } : { p_item: l.id, p_mechanic: v, p_set_mechanic: true });
+  sel.disabled = false;
+  if(error){ if(typeof relayFail === 'function') relayFail(error, 'Could not change the line'); sel.value = (f === 'line_status' ? l.line_status || 'pending' : l.mechanic_id || ''); return; }
+  l[f] = v;
+  if(typeof recordsToast === 'function') recordsToast(wo3T('Saved'));
+}
+
+async function wo3Reserve(itemId, qty){
+  const W = wo3W; if(!W) return;
+  const on = !!W.res[itemId];
+  const { data, error } = await sb.rpc('wo_reserve', { p_job: W.job.id, p_item: itemId, p_qty: on ? 0 : qty || 1 });
+  if(error){ if(typeof relayFail === 'function') relayFail(error, 'Could not reserve the part'); return; }
+  if(on) delete W.res[itemId]; else W.res[itemId] = Number(data) || qty || 1;
+  wo3RenderWork();
+  if(typeof recordsToast === 'function') recordsToast(wo3T(on ? 'Released' : 'Reserved'));
+}
+
+// the ⋯ menu of a service: Authorize / Decline / Set pending (on an estimate not answered yet), Save as template, Delete
+async function wo3SvcAction(a, k){
+  const W = wo3W; if(!W) return;
+  const sv = W.svcs.find(x => x.k === k); if(!sv) return;
+  if(a === 'del'){
+    const has = W.lines.some(l => l._s === sv.k);
+    if(has && !(await relayConfirm({ message: relayFmt('Delete the service "{n}" and its lines?', { n: sv.title || wo3T('Work') }), confirmText: wo3T('Delete service'), danger: true }))) return;
+    W.lines = W.lines.filter(l => l._s !== sv.k); W.svcs = W.svcs.filter(x => x.k !== sv.k);
+    wo3RenderWork(); if(has) wo3SaveSoon(0); return;
+  }
+  if(a === 'tpl'){
+    const lines = W.lines.filter(l => l._s === sv.k && (l.description || '').trim()).map(l => ({ item_type: l.item_type, description: l.description, quantity: Number(l.quantity), unit_price: Number(l.unit_price), taxable: !!l.taxable }));
+    const name = (sv.title || '').trim() || wo3T('Saved service');
+    const { error } = await sb.rpc('save_standard_job', { p_id: null, p: { name, description: null, target_margin_pct: null, lines } });
+    if(error){ if(typeof relayFail === 'function') relayFail(error, 'Could not save the template'); return; }
+    W.tpls = null;
+    if(typeof recordsToast === 'function') recordsToast(relayFmt('Saved as a template: {n}', { n: name }));
+    return;
+  }
+  await wo3Flush();
+  if(!W.doc) return;
+  const decision = a === 'approve' ? 'approved' : a === 'decline' ? 'declined' : null;
+  const { error } = await sb.rpc('wo_service_decision', { p_invoice: W.doc.id, p_service: sv.title || '', p_decision: decision });
+  if(error){ if(typeof relayFail === 'function') relayFail(error, 'Could not change the service'); return; }
+  W.lines.filter(l => l._s === sv.k && l.card_fee_pct == null).forEach(l => { l.customer_decision = decision; });
+  wo3RenderWork(); wo3Money_(W.job, W.doc, W.lines.filter(l => (l.description || '').trim()), W.billing);
+}
+
+// Authorize all: the shop records the customer's approval of the estimate (declined services stay declined)
+async function wo3AuthorizeAll(){
+  const W = wo3W; if(!W || !W.doc) return;
+  await wo3Flush();
+  const declined = W.lines.filter(l => l.customer_decision === 'declined' && l.id).map(l => l.id);
+  if(!(await relayConfirm({ title: wo3T('Authorize all?'), message: wo3T('Record that the customer approved this estimate (declined services stay declined). The approved parts are reserved.'), confirmText: wo3T('Authorize all') }))) return;
+  const { error } = await sb.rpc('record_shop_approval', { p_invoice: W.doc.id, p_name: (session && session.name) || 'Shop', p_note: 'Approved in the shop', p_declined_items: declined });
+  if(error){ if(typeof relayFail === 'function') relayFail(error, 'Could not authorize'); return; }
+  if(typeof recordsToast === 'function') recordsToast(wo3T('Authorized'));
+  if(typeof openRepairOrder === 'function') await openRepairOrder(W.job.id);
 }
 
 function wo3WorkTotal(){
@@ -475,12 +697,19 @@ function wo3AddLine(kind, k){
   if(!wo3W || !wo3W.edit) return;
   if(!k || !wo3W.svcs.some(x => x.k === k)){ k = 's' + (wo3W.n++); wo3W.svcs.push({ k, title: '' }); }
   wo3W.closed[k] = false;
-  wo3W.lines.push({ item_type: kind, description: kind === 'mileage' ? wo3T('Mileage') : '', quantity: 1, unit_price: kind === 'labor' ? wo3W.rate : 0, taxable: kind === 'part', item_id: null, _pn: '', _s: k });
+  const a = WO3_ADD[kind] || WO3_ADD.labor;
+  const price = kind === 'labor' ? wo3W.rate : kind === 'epa' ? Number(wo3W.org.epa_fee || 0) : 0;
+  wo3W.lines.push({ item_type: a.item_type, line_kind: a.line_kind || null, description: a.description ? wo3T(a.description) : '', quantity: 1, unit_price: price, taxable: !!a.taxable,
+    item_id: null, _pn: '', _s: k, line_status: kind === 'labor' ? 'pending' : null });
+  const at = wo3W.lines.length - 1;
+  if(kind === 'tire' && Number(wo3W.org.waste_tire_fee) > 0)   // BigShop adds the waste tire fee with each tire
+    wo3W.lines.push({ item_type: 'fee', description: wo3T('Waste tire fee'), quantity: 1, unit_price: Number(wo3W.org.waste_tire_fee), taxable: false, item_id: null, _pn: '', _s: k });
   wo3RenderWork();
-  const last = document.querySelector(`#wo3Work tr[data-i="${wo3W.lines.length - 1}"]`);
-  const f = last && last.querySelector(kind === 'mileage' ? 'input[data-f="quantity"]' : 'input[data-f="description"]');
+  const row = document.querySelector(`#wo3Work tr[data-i="${at}"]`);
+  const f = row && row.querySelector(['mileage', 'epa'].includes(kind) ? 'input[data-f="quantity"]' : 'input[data-f="description"]');
   if(f){ f.focus(); if(f.select) f.select(); }
-  if(kind === 'part') wo3LoadParts();
+  if(['part', 'tire', 'material'].includes(kind)) wo3LoadParts();
+  if(kind === 'epa') wo3SaveSoon(300);
 }
 
 // your parts, to pick from while typing (name and part number); picking one fills the price, cost and part number
@@ -509,13 +738,16 @@ function wo3Typed(inp, done){
       const pnc = tr.querySelector('.wo3-pn'); if(pnc) pnc.textContent = l._pn || '—';
       const cc = tr.querySelector('.wo3-cost'); if(cc) cc.textContent = l._cost != null ? wo3Money(l._cost) : '—';
       if(Number(p.core_charge) > 0){ wo3W.lines.push({ item_type: 'fee', description: wo3T('Core charge') + ' — ' + p.name, quantity: l.quantity, unit_price: Number(p.core_charge), taxable: false, item_id: null, _pn: '', _s: l._s }); added = true; }
+      else added = !!wo3W.resOk;   // shows the Reserve button for the part
     }
+  } else if(f === 'expected_hours'){
+    const v = inp.value === '' ? null : Number(inp.value); l.expected_hours = v != null && isFinite(v) && v >= 0 ? Math.min(999, v) : null;
   } else {
     const v = Number(inp.value); l[f] = isFinite(v) && v >= 0 ? v : 0;
   }
   const tot = tr.querySelector('.wo3-tot'); if(tot) tot.textContent = wo3Money(Number(l.quantity) * Number(l.unit_price));
   wo3WorkTotal();
-  if(added) wo3RenderWork();   // the core charge row appears under Fees
+  if(added) wo3RenderWork();
   if(done || added) wo3SaveSoon(400);
 }
 
@@ -543,12 +775,14 @@ async function wo3SaveLines(){
   const ordered = W.svcs.flatMap(sv => W.lines.filter(l => l._s === sv.k)).concat(W.lines.filter(l => !W.svcs.some(sv => sv.k === l._s)));
   const items = ordered.filter(l => (l.description || '').trim()).map(l => ({ description: l.description.trim(), quantity: Number(l.quantity), unit_price: Number(l.unit_price), item_type: l.item_type,
     ...(l.card_fee_pct == null && title(l._s) ? { service_title: title(l._s) } : {}),
+    ...(l.line_kind ? { line_kind: l.line_kind } : {}), ...(l.item_type === 'labor' && l.line_status ? { line_status: l.line_status } : {}),
+    ...(l.item_type === 'labor' && l.mechanic_id ? { mechanic_id: l.mechanic_id } : {}), ...(l.item_type === 'labor' && l.expected_hours != null ? { expected_hours: l.expected_hours } : {}),
     taxable: !!l.taxable, recommended_repair_id: l.recommended_repair_id || null, ...(l.card_fee_pct != null ? { card_fee_pct: l.card_fee_pct, ...(l.fee_id ? { fee_id: l.fee_id } : {}) } : {}),
     ...(l.item_id ? { item_id: l.item_id } : {}) }));
   const { error } = await sb.rpc('replace_invoice_items', { p_invoice: docId, p_items: items });
   if(wo3W !== W) return;
   if(error){ say(''); if(typeof relayFail === 'function') relayFail(error, 'Could not save the line'); return; }
-  const { data: doc } = await sb.from('invoices').select('id, kind, status, doc_number, subtotal, tax_amount, tax_rate, discount_amount, total, amount_paid, credited_amount, written_off_amount').eq('id', docId).maybeSingle();
+  const { data: doc } = await sb.from('invoices').select('id, kind, status, doc_number, subtotal, tax_amount, tax_rate, discount_amount, total, amount_paid, credited_amount, written_off_amount, customer_email, approval_token').eq('id', docId).maybeSingle();
   if(wo3W !== W) return;
   const first = !W.doc; W.doc = doc || W.doc;
   if(first) wo3RenderWork();
@@ -589,7 +823,9 @@ function wo3Money_(job, doc, lines, billing){
       ${row('Card fee', fees ? wo3Money(fees) : '')}
       ${row('Grand total', wo3Money(total), 'is-total')}
       ${isInv && paid > 0.005 ? row('Paid', '−' + wo3Money(paid), 'is-good') : ''}
-      ${isInv && paid > 0.005 ? row('Balance due', wo3Money(due), 'is-total') : ''}</div>` : `<p class="wo3-sub">${esc(wo3T('Add labor, parts and fees to see the money here.'))}</p>`}`;
+      ${isInv && paid > 0.005 ? row('Balance due', wo3Money(due), 'is-total') : ''}</div>` : `<p class="wo3-sub">${esc(wo3T('Add labor, parts and fees to see the money here.'))}</p>`}
+    ${isInv ? '<div id="wo3Pays"></div>' : ''}`;
+  if(isInv) wo3LoadPays(doc);
   const tg = document.getElementById('wo3MoneyTog'); if(tg) tg.onclick = () => { if(wo3W) wo3W.moneyOpen = !open; wo3Money_(job, doc, lines, billing); };
   const b = document.getElementById('wo3Main');
   if(b) b.onclick = async () => { if(b.dataset.act === 'pay') return wo3TakePayment(); if(b.dataset.act === 'invpay') return wo3InvoicePay(job); };
@@ -598,4 +834,20 @@ function wo3Money_(job, doc, lines, billing){
     <div class="wo3-row"><span>${esc(wo3T('Card surcharge'))}</span><span>${esc(wo3T(fees ? 'On' : 'Off'))}</span></div>
     <div class="wo3-row"><span>${esc(wo3T('Discount'))}</span><span class="wo3-mono">${doc && Number(doc.discount_amount) > 0 ? '−' + wo3Money(doc.discount_amount) : esc(wo3T('Off'))}</span></div>
     <div class="wo3-row"><span>${esc(wo3T('Tax'))}</span><span>${doc ? esc(Number(doc.tax_rate || 0) + '%') : '—'}</span></div>`;
+}
+
+// the payments of the invoice, inside the Balance due card (BigShop's "Transaction history"): print a receipt, or open the
+// invoice to edit, void or refund (the editor does that, with its checks)
+async function wo3LoadPays(doc){
+  const box = document.getElementById('wo3Pays'); if(!box || !doc) return;
+  const { data } = await sb.from('payments').select('id, amount, method, reference, paid_on, note, kind, created_at').eq('invoice_id', doc.id).order('paid_on').order('id');
+  const list = (data || []).filter(p => !p.kind || p.kind === 'payment');
+  if(wo3W) wo3W.pays = list;
+  if(!document.getElementById('wo3Pays') || !list.length) return;
+  const fmt = d => { try { return new Date(d).toLocaleDateString(typeof relayLocale === 'function' ? relayLocale() : undefined); } catch(_){ return ''; } };
+  box.innerHTML = `<div class="wo3-lbl wo3-mt">${esc(wo3T('Transaction history'))}</div>` + list.map(p => `<div class="wo3-pay"><div class="wo3-rowx"><b class="wo3-mono">${wo3Money(p.amount)}</b><span class="wo3-chip wo3-right">${esc(p.method || '')}</span></div>
+    <div class="wo3-meta">${esc(fmt(p.paid_on || p.created_at))}${p.reference ? ' · ' + esc(wo3T('Ref')) + ': ' + esc(p.reference) : ''}${p.note ? ' · ' + esc(p.note) : ''}</div>
+    <div class="wo3-rowx wo3-pay-acts"><button type="button" class="wo3-lnk" data-rcpt="${p.id}">⎙ ${esc(wo3T('Receipt'))}</button><button type="button" class="wo3-lnk" data-payopen="1">✎ ${esc(wo3T('Edit, void or refund'))}</button></div></div>`).join('');
+  box.querySelectorAll('[data-rcpt]').forEach(b => b.onclick = () => wo3Receipt(list.find(p => String(p.id) === b.dataset.rcpt)));
+  box.querySelectorAll('[data-payopen]').forEach(b => b.onclick = async () => { await wo3Flush(); if(typeof openEstimateEditor === 'function'){ await openEstimateEditor(Number(doc.id)); if(typeof focusPaymentForm === 'function') focusPaymentForm(false); } });
 }

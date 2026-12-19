@@ -4810,3 +4810,54 @@ html[data-theme="dark"] .wo3-kt.k-part .wo3-ki, html[data-theme="dark"] .wo3-kt.
 html[data-theme="dark"] .wo3-kt.k-fee .wo3-ki, html[data-theme="dark"] .wo3-kt.k-fee th:nth-child(2){ color:#F7C977; }
 .wo3-t .wo3-num, .wo3-t td.wo3-tot{ font-size:12.5px; font-weight:500; }
 .wo3-t td.wo3-tot{ font-weight:600; }
+
+/* v2.52 — work order steps 2–6 like BigShop (wo3.js): labor status / technician / expected hours, tires, materials, sub,
+   reserve, service menu, Send window, payment history */
+input.wo3-titlein{ font-weight:600; }
+.wo3-ls{ min-height:28px; height:28px; padding:0 22px 0 8px; border-radius:7px; border:1px solid var(--line, #E1E5EA); background-color:var(--panel, #fff); font:inherit; font-size:12px; max-width:140px; }
+.wo3-ls:disabled{ opacity:.75; }
+.wo3-st2 .wo3-ls{ font-weight:600; }
+.wo3-exp{ color:#B7791F; }
+.wo3-resbtn{ min-height:26px; padding:0 9px; border-radius:7px; border:1px solid var(--line, #E1E5EA); background:#F3F6F7; font:inherit; font-size:11.5px; font-weight:600; color:var(--ink-soft, #4E5864); cursor:pointer; white-space:nowrap; }
+.wo3-resbtn.is-on{ background:#DDF3E7; color:#15803D; border-color:#BFE6D2; }
+.wo3-resbtn:disabled{ cursor:default; opacity:.7; }
+.wo3-kt.k-tire{ border-color:rgba(234,122,18,.5); background:rgba(234,122,18,.05); } .wo3-kt.k-tire .wo3-ki, .wo3-kt.k-tire th:nth-child(2){ color:#B4500C; }
+.wo3-kt.k-material{ border-color:rgba(124,58,237,.4); background:rgba(124,58,237,.04); } .wo3-kt.k-material .wo3-ki, .wo3-kt.k-material th:nth-child(2){ color:#6D28D9; }
+.wo3-kt.k-sub{ border-color:rgba(59,111,216,.4); background:rgba(59,111,216,.04); } .wo3-kt.k-sub .wo3-ki, .wo3-kt.k-sub th:nth-child(2){ color:#2F5DBF; }
+.wo3-add.k-tire{ border-color:rgba(234,122,18,.55); color:#B4500C; } .wo3-add.k-material{ border-color:rgba(124,58,237,.45); color:#6D28D9; }
+.wo3-add.k-sub{ border-color:rgba(59,111,216,.45); color:#2F5DBF; } .wo3-add.k-epa{ border-color:rgba(21,128,61,.45); color:#15803D; }
+.wo3-svc-more{ position:relative; } .wo3-svc-more > summary{ list-style:none; display:grid; place-items:center; }
+.wo3-svc-more > summary::-webkit-details-marker{ display:none; }
+.wo3-svc-more .row-menu{ right:0; left:auto; min-width:180px; z-index:15; }
+.wo3-svc-more .is-danger{ color:#9C2A14; }
+.wo3-authall{ color:#15803D !important; font-weight:700; }
+.wo3-tools .wo3-pill{ margin-left:10px; }
+/* the Send window */
+.wo3-modal{ position:fixed; inset:0; z-index:1200; background:rgba(12,24,30,.45); display:grid; place-items:center; padding:20px; }
+.wo3-modal-card{ width:min(980px, 100%); max-height:calc(100vh - 40px); overflow:auto; background:var(--panel, #fff); border-radius:16px; box-shadow:0 30px 80px -30px rgba(0,0,0,.6); display:flex; flex-direction:column; }
+.wo3-modal-head{ display:flex; align-items:flex-start; gap:12px; padding:16px 18px 10px; } .wo3-modal-head h3{ margin:0; font-size:18px; } .wo3-modal-head .wo3-icon{ margin-left:auto; }
+.wo3-snd-cols{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:0; border-top:1px solid var(--line, #E1E5EA); border-bottom:1px solid var(--line, #E1E5EA); }
+.wo3-snd-prev{ padding:14px 18px; background:var(--panel-2, #F7F9FA); border-right:1px solid var(--line, #E1E5EA); }
+.wo3-snd-doc{ margin-top:8px; padding:12px; border-radius:12px; background:var(--panel, #fff); border:1px solid var(--line, #E1E5EA); }
+.wo3-col{ flex-direction:column; align-items:flex-start; gap:2px; } .wo3-col small{ font-size:11px; color:var(--ink-soft, #4E5864); }
+.wo3-snd-svc{ display:flex; align-items:center; gap:10px; padding:8px 10px; margin-top:6px; border:1px solid var(--line, #E1E5EA); border-radius:9px; font-size:13px; }
+.wo3-snd-svc span:first-child{ flex:1; min-width:0; } .wo3-snd-svc small{ display:block; color:var(--ink-soft, #4E5864); font-size:11.5px; }
+.wo3-snd-how{ padding:14px 18px; display:flex; flex-direction:column; gap:10px; }
+.wo3-snd-how textarea{ width:100%; box-sizing:border-box; border-radius:10px; border:1px solid var(--line, #E1E5EA); padding:8px 10px; font:inherit; resize:vertical; }
+.wo3-ch{ display:flex; gap:10px; align-items:flex-start; padding:12px; border:1.5px solid var(--line, #E1E5EA); border-radius:12px; cursor:pointer; }
+.wo3-ch:has(input[type="checkbox"]:checked){ border-color:var(--accent, #0D5C6E); background:rgba(13,92,110,.05); }
+.wo3-ch > input{ width:20px; height:20px; margin-top:2px; accent-color:var(--accent, #0D5C6E); flex:none; }
+.wo3-ch > span{ flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; } .wo3-ch small{ color:var(--ink-soft, #4E5864); font-size:12px; }
+.wo3-ch input[type="email"], .wo3-ch input[type="tel"]{ margin-top:6px; min-height:36px; border-radius:9px; border:1px solid var(--line, #E1E5EA); padding:0 10px; font:inherit; }
+.wo3-modal-foot{ display:flex; align-items:center; gap:8px; padding:12px 18px 16px; }
+.wo3-modal-foot .wo3-send{ min-height:40px; }
+/* payment history in Balance due */
+.wo3-pay{ margin-top:8px; padding:9px 10px; border:1px solid var(--line, #E1E5EA); border-radius:10px; background:var(--panel, #fff); }
+.wo3-pay-acts{ margin-top:6px; gap:14px; font-size:12px; }
+@media (max-width:760px){ .wo3-snd-cols{ grid-template-columns:minmax(0, 1fr); } .wo3-snd-prev{ border-right:none; border-bottom:1px solid var(--line, #E1E5EA); } }
+@media (max-width:600px){ .wo3-kt.k-labor .wo3-t tbody tr{ grid-template-columns:1fr 1fr 1fr 32px; } .wo3-kt.k-labor .wo3-t tbody td.wo3-st2, .wo3-kt.k-labor .wo3-t tbody td.wo3-tech{ grid-column:span 2; } .wo3-kt.k-tire .wo3-t tbody tr{ grid-template-columns:1fr 1fr 1fr 1fr 32px; } }
+html[data-theme="dark"] .wo3-modal-card{ background:#14232B; } html[data-theme="dark"] .wo3-snd-prev{ background:rgba(255,255,255,.03); } html[data-theme="dark"] .wo3-snd-doc, html[data-theme="dark"] .wo3-pay{ background:rgba(255,255,255,.04); }
+html[data-theme="dark"] .wo3-resbtn{ background:rgba(255,255,255,.06); color:#C9D2D8; } html[data-theme="dark"] .wo3-resbtn.is-on{ background:#123D2E; color:#6FDDAF; }
+html[data-theme="dark"] .wo3-ls{ background-color:rgba(255,255,255,.06); color:#E2E8EC; }
+.wo3-kt .wo3-t th:nth-child(2), .wo3-kt .wo3-t td:nth-child(2){ width:32%; min-width:180px; }
+html .wo3-modal-card{ background:#FFFFFF; } html[data-theme="dark"] .wo3-modal-card{ background:#14232B; }

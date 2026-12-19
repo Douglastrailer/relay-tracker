@@ -360,7 +360,7 @@ async function fetchJobsForInvoiceLink(){
 // ever had and slicing it down in the browser.
 // Column list excludes only "created_by" — the one job column never
 // actually read anywhere in the app after being set on creation.
-const JOB_COLUMNS = 'id, customer, vehicle, mechanic_id, job_type, dest_lat, dest_lng, status, created_at, updated_at, org_id, fleet_profile_id, ro_number, customer_id, unit_id, priority, safety_issue, drivable, complaint, diagnosis, fault_codes, completed_at, requires_authorization, authorized_at, authorized_by_name, authorization_override_at, authorization_override_reason, odometer, warranty_months, warranty_miles, warranty_terms, warranty_claim_status, warranty_source_job_id, warranty_decided_at, warranty_decision_note, accepted_at, declined_at, decline_reason, location_id, cause, correction';
+const JOB_COLUMNS = 'id, customer, vehicle, mechanic_id, job_type, dest_lat, dest_lng, status, created_at, updated_at, org_id, fleet_profile_id, ro_number, customer_id, unit_id, priority, safety_issue, drivable, complaint, diagnosis, fault_codes, completed_at, requires_authorization, authorized_at, authorized_by_name, authorization_override_at, authorization_override_reason, odometer, warranty_months, warranty_miles, warranty_terms, warranty_claim_status, warranty_source_job_id, warranty_decided_at, warranty_decision_note, accepted_at, declined_at, decline_reason, location_id, cause, correction, title';
 async function fetchActiveJobs(scope){
   let q = sb.from('jobs').select(JOB_COLUMNS).not('status','in','(' + CLOSED_STATUSES.join(',') + ')').order('created_at', { ascending:true });
   // Scoping here is a query-planning aid, not the security boundary — RLS
@@ -2176,6 +2176,10 @@ async function populateBillingForm(){
   document.getElementById('billingReviewLink').value = profile.review_link || '';
   const tr = document.getElementById('billingTaxRate'); if(tr) tr.value = profile.default_tax_rate != null ? Number(profile.default_tax_rate) : '';
   const lr = document.getElementById('billingLaborRate'); if(lr) lr.value = profile.labor_rate != null ? Number(profile.labor_rate) : '';
+  { const ef = document.getElementById('billingEpaFee'), wf = document.getElementById('billingWasteTire');   // v2.52 (0113): EPA and waste tire fee
+    if(ef || wf){ const { data: x, error: xe } = await sb.from('organizations').select('epa_fee, waste_tire_fee').eq('id', session.orgId).maybeSingle();
+      if(!xe && x){ if(ef){ ef.value = x.epa_fee != null ? Number(x.epa_fee) : ''; ef.dataset.ready = '1'; } if(wf){ wf.value = x.waste_tire_fee != null ? Number(x.waste_tire_fee) : ''; wf.dataset.ready = '1'; } }
+      else [document.getElementById('billingEpaField'), document.getElementById('billingWasteTireField')].forEach(f => f && f.classList.add('hidden')); } }
   { const cf = document.getElementById('billingCardFee'), cff = document.getElementById('billingCardFeeField');   // v2.8: the shop's card fee
     const box = document.getElementById('billingFees'), wrap = document.getElementById('billingFeesField');
     const fees = box ? await loadShopFees(session.orgId) : null;   // v2.19: the shop's own list of fees (0090)
@@ -2256,6 +2260,9 @@ function billingRatesUpdate(){
   if(lr){ const v = parseFloat(lr.value); out.labor_rate = Number.isFinite(v) && v >= 0 ? v : null; }
   const cf = document.getElementById('billingCardFee');
   if(cf && cf.dataset.ready === '1'){ const v = parseFloat(cf.value); out.card_fee_percent = Number.isFinite(v) ? Math.round(Math.min(10, Math.max(0, v)) * 100) / 100 : 0; }
+  const ef = document.getElementById('billingEpaFee'), wf = document.getElementById('billingWasteTire');
+  if(ef && ef.dataset.ready === '1'){ const v = parseFloat(ef.value); out.epa_fee = Number.isFinite(v) && v > 0 ? Math.round(Math.min(1000, v) * 100) / 100 : null; }
+  if(wf && wf.dataset.ready === '1'){ const v = parseFloat(wf.value); out.waste_tire_fee = Number.isFinite(v) && v > 0 ? Math.round(Math.min(1000, v) * 100) / 100 : null; }
   return out;
 }
 async function saveBillingProfile(){

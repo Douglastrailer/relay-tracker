@@ -24,6 +24,13 @@
   .line .desc{ flex:1; min-width:0; overflow-wrap:anywhere; }
   .line .amt{ font-weight:700; white-space:nowrap; }
   .line.off .desc, .line.off .amt{ color:#9AA1AC; text-decoration:line-through; }
+  .svc{ border:1px solid var(--line); border-radius:12px; padding:4px 12px; margin-top:12px; }
+  .svc-head{ display:flex; gap:12px; align-items:center; padding:10px 0; }
+  .svc-head input{ width:24px; height:24px; accent-color:var(--accent); flex:none; }
+  .svc-name{ flex:1; min-width:0; overflow-wrap:anywhere; font-size:16px; }
+  .svc-head .amt{ font-weight:700; white-space:nowrap; }
+  .line.sub{ padding-left:36px; }
+  .svc.off .desc, .svc.off .amt, .svc.off .svc-name{ color:#9AA1AC; text-decoration:line-through; }
   .tag{ display:inline-block; font-size:12px; font-weight:700; color:var(--soft); background:#EFEDE7; border-radius:999px; padding:1px 8px; margin-right:6px; }
   .totals div{ display:flex; justify-content:space-between; padding:4px 0; }
   .totals .grand{ font-size:20px; font-weight:800; border-top:2px solid var(--ink); margin-top:6px; padding-top:10px; }
@@ -57,6 +64,7 @@
   const SUPABASE_URL = 'https://okcogufppsubntrchfuf.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_Z8qgdFjVetqSOfmZKhxkpQ_XX2tYHDp';
   const TYPES = { labor:'Labor', part:'Part', fee:'Fee', mileage:'Mileage', other:'' };
+  const KINDS = { tire:'Tire', material:'Material', sub:'Sublet' };
   const TERMS = { due_on_receipt:'Due on receipt', net_15:'Net 15', net_30:'Net 30', net_45:'Net 45', net_60:'Net 60' };
   const app = document.getElementById('app');
   const token = new URLSearchParams(location.search).get('t') || '';
@@ -123,7 +131,28 @@
       const btn = document.getElementById('approveBtn');
       if(btn){ const n = lines.length - declined.size; btn.textContent = 'Approve ' + n + ' item' + (n === 1 ? '' : 's') + ' · ' + money(t.total); btn.disabled = n === 0; }
     }
-    lines.forEach(l => {
+    // v2.52 (0113): lines grouped by service, like the work order: the customer approves or declines each service
+    const grouped = lines.some(l => l.service_title);
+    if(grouped){
+      const order = []; const by = {};
+      lines.forEach(l => { const k = l.service_title || ''; if(!(k in by)){ by[k] = []; order.push(k); } by[k].push(l); });
+      order.forEach(k => {
+        const mine = by[k], box = el('div', { class:'svc' + (mine.every(l => declined.has(l.id)) ? ' off' : '') });
+        const head = el('div', { class:'svc-head' });
+        if(!answered){
+          const cb = el('input', { type:'checkbox', 'aria-label':'Approve ' + (k || 'this work') });
+          cb.checked = !mine.every(l => declined.has(l.id));
+          cb.onchange = () => { mine.forEach(l => { if(cb.checked) declined.delete(l.id); else declined.add(l.id); }); box.classList.toggle('off', !cb.checked); drawTotals(); };
+          head.append(cb);
+        }
+        head.append(el('b', { class:'svc-name', text: k || 'Other work' }), el('div', { class:'amt', text: money(mine.reduce((t, l) => t + Number(l.quantity) * Number(l.unit_price), 0)) }));
+        box.append(head);
+        mine.forEach(l => box.append(el('div', { class:'line sub' }, el('div', { class:'desc' }, (TYPES[l.item_type] || l.line_kind) ? el('span', { class:'tag', text: KINDS[l.line_kind] || TYPES[l.item_type] }) : null, l.description,
+          el('div', { class:'meta', text: Number(l.quantity) + ' × ' + money(l.unit_price) + (l.taxable ? ' · taxable' : '') })), el('div', { class:'amt', text: money(Number(l.quantity) * Number(l.unit_price)) }))));
+        list.append(box);
+      });
+    }
+    if(!grouped) lines.forEach(l => {
       const row = el('div', { class:'line' + (declined.has(l.id) ? ' off' : '') });
       if(!answered){
         const cb = el('input', { type:'checkbox', 'aria-label':'Approve ' + l.description });
@@ -136,7 +165,7 @@
                  el('div', { class:'amt', text: money(Number(l.quantity) * Number(l.unit_price)) }));
       list.append(row);
     });
-    if(!answered) list.prepend(el('p', { class:'meta', text:'Untick anything you don’t want done. The total updates.' }));
+    if(!answered) list.prepend(el('p', { class:'meta', text: grouped ? 'Untick any service you don’t want done. The total updates.' : 'Untick anything you don’t want done. The total updates.' }));
     const parts = [shopCard(), head, list, totalsBox];
     if(e.notes) parts.push(el('div', { class:'card' }, el('b', { text:'Note from the shop' }), el('p', { text: e.notes })));
     if(answered) parts.push(statusCard(e)); else parts.push(decisionCard());
