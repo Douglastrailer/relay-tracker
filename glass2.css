@@ -438,3 +438,10 @@ html[data-design="2"][data-theme="dark"] body.in-app :is(.wo3-cvc,.wo3-svc-head)
 html[data-design="2"] body.in-app #wo3Work input.wo3-svc-title{ background:transparent; border:1px solid transparent; box-shadow:none; height:auto; min-height:34px; font-weight:700; font-size:14.5px; }
 html[data-design="2"] body.in-app #wo3Work input.wo3-svc-title:focus{ background:#fff; border-color:#0D5C6E; box-shadow:0 0 0 3px rgba(13,92,110,.14); }
 html[data-design="2"][data-theme="dark"] body.in-app #wo3Work input.wo3-svc-title:focus{ background:rgba(255,255,255,.07); border-color:#6CC6D8; }
+/* v2.51: the BigShop-like work order in Relay glass */
+html[data-design="2"] body.in-app .wo3-top{ background:rgba(255,255,255,.86); border-color:rgba(255,255,255,.95); backdrop-filter:blur(16px); }
+html[data-design="2"][data-theme="dark"] body.in-app .wo3-top{ background:rgba(20,32,38,.88); border-color:rgba(255,255,255,.08); }
+html[data-design="2"] body.in-app .wo3-box1{ background:rgba(255,255,255,.75); }
+html[data-design="2"][data-theme="dark"] body.in-app .wo3-box1{ background:rgba(255,255,255,.05); }
+html[data-design="2"] body.in-app .wo3-search input{ background:rgba(255,255,255,.8); border:1px solid rgba(13,92,110,.16); min-height:38px; height:38px; box-shadow:none; }
+html[data-design="2"] body.in-app .wo3-selx{ min-height:38px; height:38px; }
