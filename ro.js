@@ -429,6 +429,7 @@ async function openRepairOrder(jobId){
   const wo3On = isShop && typeof wo3Arrange === 'function' && wo3Arrange(job, { billing, names, hist: hist.data || [], cust: c, unit: u });
   document.querySelectorAll('#roBody .wo-tab').forEach(t => t.onclick = () => showWoTab(t.dataset.tab));
   if(typeof showWoTab === 'function') showWoTab(roLastJobId === job.id ? woLastTab : 'overview');
+  if(roLastJobId !== job.id){ const rm = document.getElementById('roModal'); if(rm) rm.scrollTop = 0; }   // v2.50: another work order opens at its top (the window kept the last one's place)
   roLastJobId = job.id;
   if(typeof loadWoSummary === 'function') loadWoSummary(job, { billing });
   if(isShop && typeof renderWoSide === 'function') renderWoSide(job);

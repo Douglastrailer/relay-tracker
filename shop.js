@@ -353,6 +353,8 @@ async function loadWoSummary(job, opts){
 }
 let woLastTab = 'overview';
 function showWoTab(tab){
+  // v2.50: the work order on one page (wo3.js): no tabs; each part is a section that folds open, so "show" = open it and scroll to it
+  if(typeof wo3ShowFold === 'function' && wo3ShowFold(tab)) return;
   const tabs = document.querySelectorAll('#roBody .wo-tab');
   if(![...tabs].some(t => t.dataset.tab === tab)) tab = 'overview';
   woLastTab = tab;

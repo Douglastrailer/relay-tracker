@@ -92,7 +92,7 @@
       var noEstimate = /estimate\s*none yet/i.test((sum.textContent || '').replace(/\s+/g, ' '));
       var wo3 = !!body.querySelector('.wo3');   // v2.49 new layout: money (estimate, invoice, payment) has its own button in the money card, so the top one is the work
       var primary = wo3 ? (b('woActComplete') || b('woActUpdate')) : ((noEstimate && b('woActEstimate')) || b('woActComplete') || b('woActEstimate') || b('woActUpdate'));
-      var quiet = primary && primary.id !== 'woActUpdate' ? b('woActUpdate') : null;
+      var quiet = wo3 ? b('woActPrint') : primary && primary.id !== 'woActUpdate' ? b('woActUpdate') : null;   // v2.50: next step, Print, More
       var det = document.createElement('details'); det.className = 'g2-more g2-wo-more';
       det.innerHTML = '<summary class="ghost-btn" aria-label="More actions">More \u22ef</summary><div class="g2-more-menu"></div>';
       var menu = det.querySelector('.g2-more-menu'), old = acts.querySelector('details.wo-more');

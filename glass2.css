@@ -423,3 +423,18 @@ html[data-design="2"][data-theme="dark"] body.in-app .wo3-kind{ background:rgba(
 html[data-design="2"] body.in-app .wo3-box{ background:rgba(255,255,255,.7); }
 html[data-design="2"][data-theme="dark"] body.in-app .wo3-box{ background:rgba(255,255,255,.05); }
 html[data-design="2"] body.in-app .wo3-main-btn{ background:linear-gradient(180deg,#187A8D 0%,#0D5C6E 100%); box-shadow:0 8px 18px -10px rgba(13,92,110,.7); }
+html[data-design="2"] body.in-app .wo3-fold{ background:var(--g2-card, rgba(255,255,255,.72)); border-color:var(--g2-edge, rgba(255,255,255,.92)); box-shadow:var(--g2-shadow); backdrop-filter:blur(12px); }
+/* v2.50: the lines in The work read like a table; a cell turns into a field when you point at it or type in it */
+html[data-design="2"] body.in-app #wo3Work input.wo3-in{ background:transparent; border:1px solid transparent; box-shadow:none; min-height:34px; height:34px; padding:6px 8px; border-radius:8px; font-size:13.5px; }
+html[data-design="2"] body.in-app #wo3Work input.wo3-in:hover{ border-color:rgba(13,92,110,.25); }
+html[data-design="2"] body.in-app #wo3Work input.wo3-in:focus{ background:#fff; border-color:#0D5C6E; box-shadow:0 0 0 3px rgba(13,92,110,.14); }
+html[data-design="2"][data-theme="dark"] body.in-app #wo3Work input.wo3-in:focus{ background:rgba(255,255,255,.07); border-color:#6CC6D8; }
+html[data-design="2"] body.in-app #wo3Work input.wo3-in::placeholder{ color:#8A97A0; }
+html[data-design="2"] body.in-app .wo3-send{ background:linear-gradient(180deg,#187A8D 0%,#0D5C6E 100%); box-shadow:0 8px 18px -10px rgba(13,92,110,.7); }
+html[data-design="2"] body.in-app :is(.wo3-svc){ background:rgba(255,255,255,.88); }
+html[data-design="2"][data-theme="dark"] body.in-app :is(.wo3-svc){ background:rgba(255,255,255,.04); }
+html[data-design="2"] body.in-app :is(.wo3-cvc,.wo3-svc-head){ background:rgba(255,255,255,.6); }
+html[data-design="2"][data-theme="dark"] body.in-app :is(.wo3-cvc,.wo3-svc-head){ background:rgba(255,255,255,.05); }
+html[data-design="2"] body.in-app #wo3Work input.wo3-svc-title{ background:transparent; border:1px solid transparent; box-shadow:none; height:auto; min-height:34px; font-weight:700; font-size:14.5px; }
+html[data-design="2"] body.in-app #wo3Work input.wo3-svc-title:focus{ background:#fff; border-color:#0D5C6E; box-shadow:0 0 0 3px rgba(13,92,110,.14); }
+html[data-design="2"][data-theme="dark"] body.in-app #wo3Work input.wo3-svc-title:focus{ background:rgba(255,255,255,.07); border-color:#6CC6D8; }

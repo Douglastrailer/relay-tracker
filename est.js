@@ -761,7 +761,8 @@ async function saveEstimate(){
   if(!e1 && !e2 && docEditable(d)){
     ({ error: e2 } = await sb.rpc('replace_invoice_items', { p_invoice: d.id, p_items: cur.lines.map(l => ({ ...(uids && l._uk && uids[l._uk] ? { invoice_unit_id: uids[l._uk] } : {}),
       description: l.description, quantity: l.quantity, unit_price: l.unit_price, item_type: l.item_type, taxable: !!l.taxable, recommended_repair_id: l.recommended_repair_id || null,
-      ...(l.card_fee_pct != null ? { card_fee_pct: l.card_fee_pct, ...(l.fee_id ? { fee_id: l.fee_id } : {}) } : {}), ...(l.item_id ? { item_id: l.item_id } : {}) })) }));
+      ...(l.card_fee_pct != null ? { card_fee_pct: l.card_fee_pct, ...(l.fee_id ? { fee_id: l.fee_id } : {}) } : {}), ...(l.item_id ? { item_id: l.item_id } : {}),
+      ...(l.service_title && l.card_fee_pct == null ? { service_title: l.service_title } : {}) })) }));   // v2.50 (0112): the work order's services stay
   }
   if(btn) btn.disabled = false;
   if(e1 || e2){ showEstError('Could not save: ' + (e1 || e2).message); return false; }
