@@ -117,6 +117,7 @@ document.addEventListener('click', e => {
 // both lists side by side; only what the owner ticks is linked, brought into Relay or added to QuickBooks), and the history.
 // Office staff and the accountant see the summary and the history only.
 // ============================================================
+const QBO_PAY_METHODS = [['cash', 'Cash'], ['check', 'Check'], ['card', 'Card'], ['ach', 'ACH / bank transfer'], ['zelle', 'Zelle'], ['money_code', 'Money code'], ['other', 'Other']];
 const QBO_KINDS = [['labor', 'Labor'], ['part', 'Parts'], ['fee', 'Fees'], ['mileage', 'Mileage / travel'], ['other', 'Other charges'], ['card_fee', 'Card fee']];
 async function qboSync(body){
   const { data, error } = await sb.functions.invoke('qbo-sync', { body });
@@ -166,6 +167,8 @@ function qboDocsHtml(ov, qu){
   return `<div class="qbo-sec"><h4>${esc(relayFmt('3. Invoices and estimates'))}</h4><div>${state}</div>
     ${qu.auto || n('synced') ? `<div class="qbo-counts">${counts}</div>` : ''}
     ${qu.last_synced_at ? `<div class="meta">${esc(relayFmt('Last sent {t}', { t: qboStamp(qu.last_synced_at) }))}</div>` : ''}
+    ${qu.payments ? `<div class="meta qbo-paycount">${esc(relayFmt('Payments: {a} sent to QuickBooks, {b} brought in from QuickBooks', { a: qu.payments.sent || 0, b: qu.payments.received || 0 }))}${qu.payments.last_check ? ' · ' + esc(relayFmt('last checked {t}', { t: qboStamp(qu.payments.last_check) })) : ''}</div>
+      ${qu.payments.last_error ? `<p class="form-error">${esc(relayFmt('Checking QuickBooks for payments failed: {e}', { e: qu.payments.last_error }))}</p>` : ''}` : ''}
     <div class="mc-acts">
       ${ov.can_manage ? (qu.auto ? `<button type="button" class="text-btn danger" id="qboAutoOff">${esc(relayFmt('Stop sending'))}</button>`
         : `<button type="button" class="ghost-btn" id="qboAutoOn"${ov.mapping_complete ? '' : ' disabled'}>${esc(relayFmt('Start sending'))}</button>`) : ''}
@@ -173,10 +176,10 @@ function qboDocsHtml(ov, qu){
       ${canAct && qu.auto && (n('needs_attention') + n('failed')) > 1 ? `<button type="button" class="ghost-btn" id="qboRetryAll">${esc(relayFmt('Retry all ({n})', { n: n('needs_attention') + n('failed') }))}</button>` : ''}
     </div>
     ${ov.can_manage && !qu.auto && !ov.mapping_complete ? `<p class="meta">${esc(relayFmt('Match your accounts first.'))}</p>` : ''}
-    ${qu.auto ? `<p class="meta">${esc(relayFmt('Payments are not sent yet: an invoice paid in Relay still shows as unpaid in QuickBooks until the payments step.'))}</p>` : ''}
-    ${probs.length ? `<ul class="qbo-probs">${probs.map(p => `<li class="${p.status}"><div><b>${esc(p.doc_number || ('#' + p.relay_id))}</b> ${esc(p.customer || '')}
+    ${qu.auto && !qu.payments ? `<p class="meta">${esc(relayFmt('Payments are not sent yet: an invoice paid in Relay still shows as unpaid in QuickBooks until the payments step.'))}</p>` : ''}
+    ${probs.length ? `<ul class="qbo-probs">${probs.map(p => `<li class="${p.status}"><div>${p.entity === 'payment' ? `<span class="qbo-tag2 pay">${esc(relayFmt('Payment'))}</span> ` : ''}<b>${esc(p.doc_number || (p.relay_id > 0 ? '#' + p.relay_id : relayFmt('QuickBooks payment')))}</b> ${esc(p.customer || '')}
         <span class="qbo-tag2">${esc(relayFmt(p.status === 'failed' ? 'Failed' : 'Needs attention'))}</span><div class="meta">${esc(p.error || '')}</div></div>
-        ${canAct ? `<button type="button" class="ghost-btn" data-qboretry="${esc(p.entity)}:${p.relay_id}">${esc(relayFmt('Retry'))}</button>` : ''}</li>`).join('')}</ul>` : ''}
+        ${canAct ? `<button type="button" class="ghost-btn" data-qboretry="${esc(p.entity)}:${p.relay_id}">${esc(relayFmt(p.entity === 'payment' && p.relay_id < 0 ? 'Mark handled' : 'Retry'))}</button>` : ''}</li>`).join('')}</ul>` : ''}
   </div>`;
 }
 function qboDocsWire(ov, qu){
@@ -202,7 +205,8 @@ function qboDocsWire(ov, qu){
     const { data, error } = await qboSync({ action: 'sync_now' });
     sn.disabled = false;
     if(error){ err(error.message); return; }
-    recordsToast(data.done ? relayFmt('{a} sent, {b} need attention, {c} will be tried again', { a: data.synced, b: data.attention, c: data.failed }) : relayFmt('Nothing waiting'));
+    const pin = data.payments_in ? ' · ' + relayFmt('{n} payments from QuickBooks', { n: data.payments_in }) : '';
+    recordsToast((data.done ? relayFmt('{a} sent, {b} need attention, {c} will be tried again', { a: data.synced, b: data.attention, c: data.failed }) : relayFmt('Nothing waiting')) + pin);
     qboMore();
   };
   document.querySelectorAll('[data-qboretry]').forEach(b => b.onclick = async () => {
@@ -273,6 +277,11 @@ async function qboMapDialog(){
       <label class="rec-check"><input type="radio" name="qboTax" value="none"${mode === 'none' ? ' checked' : ''}> ${esc(relayFmt('No sales tax in QuickBooks'))}</label>
       <p class="meta">${esc(relayFmt('Your QuickBooks says: sales tax {a}, automated {b}.', { a: relayFmt(L.prefs.using_sales_tax ? 'on' : 'off'), b: relayFmt(L.prefs.automated_tax ? 'yes' : 'no') }))}</p></fieldset>
     <label>${esc(relayFmt('Discount account (optional)'))}<select id="qboDisc">${opts(L.accounts, (cur.discount_account && cur.discount_account.id) || '')}</select></label>
+    ${L.pay_methods ? `<fieldset class="qbo-tax"><legend>${esc(relayFmt('Payments'))}</legend>
+      <p class="meta">${esc(relayFmt('Payments recorded in Relay go to QuickBooks against their invoice. Pick where they are deposited and, if you like, the QuickBooks payment method for each Relay method (optional).'))}</p>
+      <label>${esc(relayFmt('Deposit to'))}<select id="qboDeposit">${opts(L.deposit_accounts || [], (cur.deposit_account && cur.deposit_account.id) || '').replace(relayFmt('— choose —'), relayFmt('QuickBooks\' usual (Undeposited Funds)'))}</select></label>
+      ${QBO_PAY_METHODS.map(([k, l]) => `<label>${esc(relayFmt(l))}<select data-qbopm="${k}">${opts(L.pay_methods, (cur.pay_methods && cur.pay_methods[k] && cur.pay_methods[k].id) || '').replace(relayFmt('— choose —'), relayFmt('— none —'))}</select></label>`).join('')}
+    </fieldset>` : ''}
     <p class="form-error" id="qboMapErr" role="alert"></p>
     <div class="form-actions"><button type="submit" class="btn-primary" id="qboMapGo">${esc(relayFmt('Save'))}</button></div>`;
   f.onsubmit = async e => {
@@ -284,6 +293,8 @@ async function qboMapDialog(){
     if(map.tax_mode === 'line') map.tax_item = f.querySelector('#qboTaxItem').value;
     if(map.tax_mode === 'line' && !map.tax_item){ err.textContent = relayFmt('Pick the product/service for the sales tax line.'); return; }
     if(f.querySelector('#qboDisc').value) map.discount_account = f.querySelector('#qboDisc').value;
+    const dep = f.querySelector('#qboDeposit'); if(dep && dep.value) map.deposit_account = dep.value;
+    const pms = {}; f.querySelectorAll('[data-qbopm]').forEach(x => { if(x.value) pms[x.dataset.qbopm] = x.value; }); if(Object.keys(pms).length) map.pay_methods = pms;
     if(map.tax_mode === 'code' && !map.tax_code){ err.textContent = relayFmt('Pick the sales tax code.'); return; }
     go.disabled = true;
     const { data, error: e2 } = await qboSync({ action: 'save_mapping', map });

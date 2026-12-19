@@ -4468,3 +4468,5 @@ html body .pc-mini:hover{ border-color:var(--accent); }
 .qbo-probs{ list-style:none; margin:4px 0 0; padding:0; width:100%; display:flex; flex-direction:column; }
 .qbo-probs li{ display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--line, #e3e7ea); align-items:center; }
 .qbo-tag2{ font-size:12px; padding:1px 8px; border-radius:999px; background:#FDECEA; color:#B42318; margin-left:6px; }
+/* QuickBooks phase 5 (qbo.js): payments */
+.qbo-tag2.pay{ background:#E8F1FB; color:#0B4F8A; margin-left:0; }
