@@ -57,6 +57,7 @@ async function renderTodayTiles(active, mechanics, liveCount){
   if(typeof renderLocOverview === 'function') setTimeout(renderLocOverview, 0);
   const box = document.getElementById('todayTiles');
   if(!box) return;
+  if(typeof ovRender === 'function') ovRender(active);   // v2.55: the morning Overview (overview.js)
   const d = document.getElementById('todayDate');
   if(d) d.textContent = new Date().toLocaleDateString(typeof relayLangLocale === 'function' ? relayLangLocale() : undefined, { weekday:'long', month:'long', day:'numeric' });
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
