@@ -4861,3 +4861,51 @@ html[data-theme="dark"] .wo3-resbtn{ background:rgba(255,255,255,.06); color:#C9
 html[data-theme="dark"] .wo3-ls{ background-color:rgba(255,255,255,.06); color:#E2E8EC; }
 .wo3-kt .wo3-t th:nth-child(2), .wo3-kt .wo3-t td:nth-child(2){ width:32%; min-width:180px; }
 html .wo3-modal-card{ background:#FFFFFF; } html[data-theme="dark"] .wo3-modal-card{ background:#14232B; }
+
+/* v2.53 — the Work orders page like BigShop's Workflow, in Relay colors (wo4.js). Mock-up design-docs/mockups/board-bigshop-layout.html */
+.wo4-views{ display:inline-flex; border:1px solid var(--line, #E1E5EA); border-radius:10px; overflow:hidden; background:var(--panel, #fff); flex:none; }
+.wo4-views button{ min-height:36px; padding:0 12px; border:none; background:none; font:inherit; font-size:12.5px; font-weight:600; color:var(--ink-soft, #4E5864); cursor:pointer; white-space:nowrap; }
+.wo4-views button.on{ background:var(--accent, #0D5C6E); color:#fff; }
+.wo4-chips{ display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 12px; }
+.wo4-chip{ min-height:34px; padding:0 12px; border-radius:10px; border:1px solid var(--line, #E1E5EA); background:var(--panel, #fff); font:inherit; font-size:12.5px; color:var(--ink-soft, #4E5864); cursor:pointer; white-space:nowrap; }
+.wo4-chip b{ color:var(--ink, #14232B); font-size:14px; margin-right:2px; }
+.wo4-chip.is-warn{ background:#FFF4E0; border-color:#F6D9A2; color:#7A4A00; } .wo4-chip.is-bad{ background:#FDECE8; border-color:#F5C6BC; color:#7A1F10; }
+.wo4-chip.is-info{ cursor:default; } .wo4-chip.on{ outline:2px solid var(--accent, #0D5C6E); outline-offset:1px; }
+.wo4-board{ display:grid; grid-auto-flow:column; grid-auto-columns:minmax(250px, 1fr); gap:10px; overflow-x:auto; padding-bottom:8px; align-items:start; }
+.wo4-col{ background:rgba(255,255,255,.5); border:1px solid var(--line, #E1E5EA); border-top:3px solid var(--c); border-radius:12px; padding:8px; min-height:420px; }
+.wo4-col h3{ display:flex; align-items:center; gap:6px; margin:2px 4px 8px; font-size:13.5px; }
+.wo4-n{ font-size:11px; font-weight:700; padding:1px 7px; border-radius:99px; background:#E3ECEE; color:var(--ink-soft, #4E5864); }
+.wo4-add{ margin-left:auto; width:24px; height:24px; border-radius:7px; border:none; background:none; color:var(--ink-faint, #697380); font-size:16px; cursor:pointer; } .wo4-add:hover{ background:rgba(13,92,110,.08); }
+.wo4-stats{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:5px; margin-bottom:8px; }
+.wo4-stats span{ border:1px solid var(--line, #E1E5EA); background:var(--panel, #fff); border-radius:7px; padding:3px 6px; font-size:11px; color:var(--ink-soft, #4E5864); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wo4-stats b{ color:var(--ink, #14232B); }
+.wo4-cards{ display:flex; flex-direction:column; gap:8px; }
+.wo4-card{ background:var(--panel, #fff); border:1px solid var(--line, #E1E5EA); border-radius:10px; padding:9px 10px; cursor:pointer; box-shadow:0 6px 16px -14px rgba(13,60,70,.55); }
+.wo4-card:hover{ border-color:rgba(13,92,110,.35); } .wo4-card:focus-visible{ outline:2px solid var(--accent, #0D5C6E); outline-offset:2px; }
+.wo4-card.is-req{ border-left:3px solid #7C3AED; }
+.wo4-top{ display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.wo4-num, .wo4-mono{ font-family:var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace); } .wo4-num{ font-weight:700; font-size:12px; }
+.wo4-b{ font-size:9.5px; font-weight:700; padding:1px 6px; border-radius:5px; background:#E9EEF0; color:var(--ink-soft, #4E5864); white-space:nowrap; }
+.wo4-b.is-bad{ background:#FDE2DD; color:#9C2A14; } .wo4-b.is-warn{ background:#FFF1D6; color:#9A5B00; }
+.wo4-unit{ margin-left:auto; font-size:11px; color:var(--ink-soft, #4E5864); }
+.wo4-ttl{ font-weight:700; margin-top:4px; overflow-wrap:anywhere; }
+.wo4-meta{ font-size:11.5px; color:var(--ink-soft, #4E5864); margin-top:2px; overflow-wrap:anywhere; }
+.wo4-prog{ margin-top:7px; } .wo4-pr{ display:flex; justify-content:space-between; font-size:10px; color:var(--ink-faint, #697380); }
+.wo4-pb{ height:4px; border-radius:9px; background:#E3ECEE; margin-top:2px; overflow:hidden; } .wo4-pb i{ display:block; height:100%; border-radius:9px; background:linear-gradient(90deg,#187A8D,#14B8C8); }
+.wo4-foot{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; margin-top:6px; font-size:11px; color:var(--ink-soft, #4E5864); }
+.wo4-amt{ color:#15803D; font-weight:700; } .wo4-due{ margin-left:auto; color:#9C2A14; font-weight:700; } .wo4-due.is-go{ color:var(--accent, #0D5C6E); } .wo4-est, .wo4-when{ margin-left:auto; }
+.wo4-empty{ font-size:12px; color:var(--ink-faint, #697380); text-align:center; padding:14px 0; margin:0; }
+.wo4-grp{ background:var(--panel, #fff); border:1px solid var(--line, #E1E5EA); border-radius:12px; margin-bottom:10px; overflow:hidden; }
+.wo4-grp-h{ display:flex; align-items:center; gap:8px; width:100%; padding:10px 14px; border:none; border-left:4px solid var(--c); background:none; font:inherit; font-weight:700; font-size:14px; cursor:pointer; text-align:left; color:inherit; }
+.wo4-grp-s{ margin-left:auto; display:flex; gap:14px; font-weight:500; font-size:12px; color:var(--ink-soft, #4E5864); } .wo4-grp-s b{ color:var(--ink, #14232B); }
+.wo4-tw{ overflow-x:auto; }
+.wo4-t{ width:100%; border-collapse:collapse; font-size:13px; }
+.wo4-t th{ text-align:left; font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-soft, #4E5864); padding:7px 12px; border-top:1px solid var(--line, #E1E5EA); white-space:nowrap; }
+.wo4-t td{ padding:8px 12px; border-top:1px solid var(--line, #E1E5EA); vertical-align:top; } .wo4-t td small{ display:block; color:var(--ink-faint, #697380); font-size:11.5px; }
+.wo4-tr{ cursor:pointer; } .wo4-tr:hover td{ background:rgba(13,92,110,.04); } .wo4-r{ text-align:right; white-space:nowrap; }
+@media (max-width:700px){ .wo4-board{ grid-auto-columns:minmax(240px, 85vw); } .wo4-views button{ padding:0 9px; } .wo4-t th:nth-child(4), .wo4-t td:nth-child(4){ display:none; } }
+html[data-theme="dark"] .wo4-col{ background:rgba(255,255,255,.03); } html[data-theme="dark"] .wo4-n, html[data-theme="dark"] .wo4-b{ background:rgba(255,255,255,.08); color:#C9D2D8; }
+html[data-theme="dark"] .wo4-b.is-bad{ background:#45201A; color:#F7A08B; } html[data-theme="dark"] .wo4-b.is-warn{ background:#3A2A0A; color:#F7C977; }
+html[data-theme="dark"] .wo4-chip.is-warn{ background:#3A2A0A; border-color:#5A4416; color:#F7C977; } html[data-theme="dark"] .wo4-chip.is-bad{ background:#45201A; border-color:#6B2A30; color:#F7B7AE; }
+html[data-theme="dark"] .wo4-pb{ background:rgba(255,255,255,.1); }
+.wo4-views .wo4-vb{ background-image:none; }

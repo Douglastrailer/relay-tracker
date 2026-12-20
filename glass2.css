@@ -449,3 +449,14 @@ html[data-design="2"] body.in-app .wo3-ls{ min-height:28px; height:28px; padding
 html[data-design="2"] body.in-app .wo3-ch :is(input[type="email"], input[type="tel"]){ min-height:36px; height:36px; }
 html[data-design="2"] body.in-app .wo3-modal-card{ background:#FFFFFF; backdrop-filter:none; }
 html[data-design="2"][data-theme="dark"] body.in-app .wo3-modal-card{ background:#14232B; }
+/* v2.53 Work orders board in Relay glass */
+html[data-design="2"] body.in-app .wo4-card{ background:rgba(255,255,255,.86); border-color:rgba(255,255,255,.95); }
+html[data-design="2"] body.in-app .wo4-col{ background:rgba(255,255,255,.42); backdrop-filter:blur(12px); }
+html[data-design="2"] body.in-app .wo4-grp{ background:rgba(255,255,255,.78); border-color:rgba(255,255,255,.95); backdrop-filter:blur(12px); }
+html[data-design="2"][data-theme="dark"] body.in-app .wo4-card{ background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.08); }
+html[data-design="2"][data-theme="dark"] body.in-app .wo4-grp{ background:rgba(255,255,255,.04); border-color:rgba(255,255,255,.08); }
+html[data-design="2"] body.in-app .wo4-views button{ min-height:36px; height:36px; }
+html[data-design="2"] body.in-app .wo4-views button{ background:transparent; color:var(--d-soft, #53666E); box-shadow:none; border:none; border-radius:0; }
+html[data-design="2"] body.in-app .wo4-views button.on{ background:linear-gradient(180deg,#187A8D 0%,#0D5C6E 100%); color:#fff; }
+html[data-design="2"][data-theme="dark"] body.in-app .wo4-views button{ color:#B9C6CC; }
+html[data-design="2"] body.in-app .wo4-views .wo4-vb{ background-image:none; }

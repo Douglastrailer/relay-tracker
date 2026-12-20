@@ -232,6 +232,7 @@ function renderWorkOrdersList(active, history, mechanics, metrics){
       patchChildren(rt, recent.map(j => ({ key: 'j' + j.id, html: recentRow(j) })));
     } else hb.innerHTML = '<div class="empty-note">Nothing completed yet.</div>';
   }
+  if(typeof wo4Render === 'function') wo4Render();   // v2.53: the board and grouped views (wo4.js)
 }
 async function refreshRequestCount(){
   const el = document.getElementById('woReqCount');
