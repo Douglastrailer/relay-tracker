@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.56', date: '2026-12-19', note: 'Sidebar and board back' };
+const RELAY_VERSION = { n: '2.57', date: '2026-12-20', note: 'Parts in one place on the work order' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.57', '20 Dec 2026', ['Work order: parts are added in one place, the Services card, and count in the estimate and invoice. Clicking a part line lists your parts (it also works in Safari). Parts taken from stock the old way show in a box with Add to the estimate. A work order with an old empty estimate shows its newest estimate or invoice.']],
   ['2.56', '19 Dec 2026', ['Sidebar and Work orders board cards back as they were; the unit strip on a work order no longer covers the page when you scroll.']],
   ['2.55', '19 Dec 2026', ['New Overview: the shop board moved off this page (it is on Work orders). On top, How the shop is doing: sales, gross profit, average invoice, hours billed, estimates approved and unpaid, each against the period before. Below, Before you start today: who is clocked in and how booked each technician is, today’s appointments and roadside calls, the shop floor and bays, what is waiting on someone, low parts and late orders, and money.']],
   ['2.53', '19 Dec 2026', ['Work orders page like BigShop: Board, Grouped or List. The board has a column for each stage (Service requests, Estimate, Approved, In progress, Work completed, Invoiced) with the count, hours and money; each card shows No auth or Stale, the unit, the work, the customer, progress and what is due. The chips on top (waiting for approval, waiting for parts, stale 5+ days) filter it.']],

@@ -136,6 +136,7 @@ function wo3Arrange(job, ctx){
     mine.forEach(p => { p.dataset.wo3 = '1'; p.classList.remove('hidden'); d.querySelector('.wo3-fold-body').appendChild(p); });
     folds.appendChild(d);
   });
+  folds.querySelectorAll('.wo3-fold[data-tabs="parts"]').forEach(d => d.classList.add('hidden'));   // v2.57: parts are added in the Services card only
   const tabsNav = main.querySelector('.wo-tabs'); if(tabsNav){ tabsNav.classList.add('hidden'); folds.appendChild(tabsNav); }
   [...main.children].forEach(ch => { if(ch.classList && ch.classList.contains('wo-pane')){ ch.classList.remove('hidden'); folds.appendChild(ch); } else if(ch !== head) left.appendChild(ch); });
   left.appendChild(folds);
@@ -169,6 +170,44 @@ function wo3Arrange(job, ctx){
   return true;
 }
 let wo3Ctx = null;
+
+// ---------------- v2.57: parts in one place (the Services card) ----------------
+function wo3OldPartsHtml(){
+  const W = wo3W; if(!W || !W.old || !W.old.length) return '';
+  const tot = W.old.reduce((t, o) => t + o.qty * o.price, 0);
+  return `<section class="wo3-oldparts" id="wo3OldParts" role="note"><div class="wo3-rowx"><b>${esc(wo3T('Parts used on this work order, not on the estimate yet'))}</b><span class="wo3-right wo3-mono">${wo3Money(tot)}</span></div>
+    ${W.old.map(o => `<div class="wo3-oldrow"><span>${esc(o.name)}${o.pn ? ` <span class="wo3-mono wo3-meta">${esc(o.pn)}</span>` : ''}</span><span class="wo3-mono">${esc(String(o.qty))} × ${wo3Money(o.price)}</span></div>`).join('')}
+    ${W.edit ? `<button type="button" class="wo3-add-old" id="wo3OldPartsAdd">+ ${esc(wo3T('Add to the estimate'))}</button>` : `<p class="wo3-sub">${esc(wo3T('Open the estimate for changes to add them.'))}</p>`}</section>`;
+}
+function wo3OldPartsToEstimate(){
+  const W = wo3W; if(!W || !W.edit || !W.old || !W.old.length) return;
+  let k = W.svcs.length ? W.svcs[W.svcs.length - 1].k : null;
+  if(!k){ k = 's' + (W.n++); W.svcs.push({ k, title: String(W.job.title || (W.job.complaint || '').split('\n')[0] || wo3T('Parts')).slice(0, 120) }); }
+  W.old.forEach(o => W.lines.push({ item_type: 'part', line_kind: null, description: o.name + (o.pn ? ' (' + o.pn + ')' : ''), quantity: o.qty, unit_price: o.price, taxable: true, item_id: o.item_id, _pn: o.pn, _s: k }));
+  W.old = [];
+  wo3RenderWork(); wo3SaveSoon(0);
+}
+// the part search under a part line's box: your parts by name or part number, with price and stock; or keep what you typed
+function wo3PartPopHide(){ const p = document.getElementById('wo3PartPop'); if(p) p.remove(); }
+async function wo3PartPop(inp){
+  if(!wo3W) return;
+  if(!wo3W.parts) await wo3LoadParts();
+  if(!wo3W || document.activeElement !== inp) return;
+  const q = inp.value.trim().toLowerCase();
+  const list = (wo3W.parts || []).filter(p => !q || (p.name + ' ' + (p.part_number || '')).toLowerCase().includes(q)).slice(0, 8);
+  let pop = document.getElementById('wo3PartPop');
+  if(!pop){ pop = document.createElement('div'); pop.id = 'wo3PartPop'; pop.className = 'wo3-pp'; pop.setAttribute('role', 'listbox'); document.body.appendChild(pop); }
+  const r = inp.getBoundingClientRect();
+  pop.style.left = Math.round(r.left + window.scrollX) + 'px'; pop.style.top = Math.round(r.bottom + window.scrollY + 4) + 'px'; pop.style.minWidth = Math.max(280, Math.round(r.width)) + 'px';
+  pop.innerHTML = list.map(p => `<button type="button" class="wo3-pp-row" role="option" data-pp="${p.id}"><span><b>${esc(p.name)}</b>${p.part_number ? ` <span class="wo3-mono">${esc(p.part_number)}</span>` : ''}</span><span class="wo3-mono">${wo3Money(p.unit_price)}</span></button>`).join('')
+    + (q ? `<div class="wo3-pp-new">${esc(relayFmt('Not in your parts: keep “{t}” as typed', { t: inp.value.trim() }))}</div>` : '')
+    + (!list.length && !q ? `<div class="wo3-pp-new">${esc(wo3T('No parts in your inventory yet. Type the part name.'))}</div>` : '');
+  pop.querySelectorAll('[data-pp]').forEach(b => b.onmousedown = e => {
+    e.preventDefault();
+    const p = wo3W.parts.find(x => String(x.id) === b.dataset.pp); if(!p) return;
+    inp.value = wo3PartLabel(p); wo3PartPopHide(); wo3Typed(inp, true);
+  });
+}
 
 // v2.55 look (Fullbay-style): the unit's details in one strip under the top bar, and warning flags
 function wo3StripHtml(job, ctx, u, unitLine, ymm){
@@ -493,7 +532,25 @@ async function wo3LoadWork(job, ctx){
     sb.from('profiles').select('id, name').eq('org_id', job.org_id).eq('role', 'mechanic').order('name')]);
   const res = {}; (Array.isArray(rs.data) ? rs.data : []).forEach(x => { res[x.item_id] = Number(x.qty); });
   if(!document.getElementById('wo3Work')) return;
-  wo3W = { job, billing, doc, lines, svcs, edit, rate, org, res, mechs: (ms.data || []).filter(m => m.name), resOk: !rs.error,
+  // v2.57: parts taken from stock on this work order (the old "Parts used", or a mechanic's phone) that are not on its estimate yet
+  let old = [];
+  if(billing && !(doc && doc.kind === 'invoice')){
+    const jp = await sb.from('job_parts').select('id, item_id, qty, returned_qty, unit_price, invoice_id').eq('job_id', job.id);
+    const J = (jp.data || []).filter(x => x.invoice_id == null && Number(x.qty) - Number(x.returned_qty || 0) > 0);
+    if(J.length){
+      const ids2 = [...new Set(J.map(x => x.item_id))];
+      const { data: inv2 } = await sb.from('inventory_items').select('id, name, part_number, unit_price').in('id', ids2);
+      const by = {}; (inv2 || []).forEach(p => { by[p.id] = p; });
+      ids2.forEach(id => {
+        const used = J.filter(x => x.item_id === id).reduce((t, x) => t + Number(x.qty) - Number(x.returned_qty || 0), 0);
+        const onDoc = lines.filter(l => l.item_id === id).reduce((t, l) => t + Number(l.quantity || 0), 0);
+        const left = Math.round((used - onDoc) * 100) / 100;
+        const p = by[id] || {}, price = J.filter(x => x.item_id === id).map(x => x.unit_price).find(v => v != null);
+        if(left > 0) old.push({ item_id: id, qty: left, name: p.name || wo3T('Part'), pn: p.part_number || '', price: Number(price != null ? price : p.unit_price || 0) });
+      });
+    }
+  }
+  wo3W = { job, billing, doc, lines, svcs, edit, rate, org, res, mechs: (ms.data || []).filter(m => m.name), resOk: !rs.error, old,
     parts: wo3W && wo3W.job.org_id === job.org_id ? wo3W.parts : null, timer: null, n: svcs.length, closed: wo3W && wo3W.job.id === job.id ? wo3W.closed : {} };
   wo3RenderWork();
   wo3Money_(job, doc, lines, billing);
@@ -561,7 +618,7 @@ function wo3RenderWork(){
       const head = `<th class="wo3-ki"></th><th>${esc(wo3T(T.name))}${T.k === 'labor' ? ` <span class="wo3-kn">${esc(wo3T('Labor'))}</span>` : ''}</th>${T.cols.map(wo3HeadCell).join('')}<th class="wo3-num">${esc(wo3T('Subtotal'))}</th>${edit ? `<th class="wo3-c-x"><span class="skel-sr">${esc(wo3T('Remove'))}</span></th>` : ''}`;
       const body = tr.map(([l, i]) => {
         const dec = l.customer_decision === 'declined', tot = wo3Money(wo3LineTotal(l));
-        const desc = edit ? `<td><input class="wo3-in" data-f="description" value="${esc(l.description || '')}" maxlength="500" placeholder="${esc(wo3T(T.k === 'part' ? 'Click to search or add a part' : T.k === 'labor' ? 'What was done' : T.k === 'tire' ? 'Tire size and type' : 'Description'))}" aria-label="${esc(wo3T(T.name))}"${['part', 'tire', 'material'].includes(T.k) ? ' list="wo3PartList"' : ''}></td>`
+        const desc = edit ? `<td><input class="wo3-in" data-f="description" value="${esc(l.description || '')}" maxlength="500" placeholder="${esc(wo3T(T.k === 'part' ? 'Click to search or add a part' : T.k === 'labor' ? 'What was done' : T.k === 'tire' ? 'Tire size and type' : 'Description'))}" aria-label="${esc(wo3T(T.name))}"${['part', 'tire', 'material'].includes(T.k) ? '' : ''}></td>`
           : `<td>${esc(l.description || '')}${dec ? ` <span class="wo3-tag">${esc(wo3T('declined'))}</span>` : ''}</td>`;
         return `<tr data-i="${i}" class="${dec ? 'is-declined' : ''}"><td class="wo3-ki">${T.ic}</td>${desc}${T.cols.map(c => wo3Cell(c, l, i, T, edit)).join('')}<td class="wo3-num wo3-tot" data-l="${esc(wo3T('Subtotal'))}">${tot}</td>${edit ? `<td class="wo3-c-x"><button type="button" class="wo3-del" data-del="${i}" aria-label="${esc(wo3T('Remove this line'))}" title="${esc(wo3T('Remove this line'))}">×</button></td>` : ''}</tr>`;
       }).join('');
@@ -585,10 +642,11 @@ function wo3RenderWork(){
   const foot = edit ? `<button type="button" class="wo3-add-svc" id="wo3AddSvc">+ ${esc(wo3T('Add service'))}</button>`
     : billing && doc && !['paid', 'void'].includes(doc.status) && !['cancelled'].includes(wo3W.job.status) ? `<p class="wo3-sub wo3-mt">${esc(wo3T(doc.kind === 'invoice' ? 'The invoice is sent. To change it, open it and press Edit.' : 'The estimate is with the customer. To change it, open it and revise it.'))}</p>` : '';
   work.innerHTML = `${searchbar}${tools}
+    ${!cards && edit ? `<div class="wo3-chiprow wo3-chip-empty">${chips.filter(([k]) => k !== 'epa').map(([k, l]) => `<button type="button" class="wo3-add k-${k}" data-wo3add="${k}" data-svc="">${esc(wo3T(l))}</button>`).join('')}</div>` : ''}
     ${cards || `<p class="wo3-empty">${esc(wo3T(billing ? 'No work yet. Add a service (a repair, e.g. "Brake job, rear axle") and its labor, parts and fees; they become the estimate and then the invoice.' : 'The office adds the services.'))}</p>`}
     ${foot}
     <div class="wo3-foot"><span>${esc(relayFmt(svcs.length === 1 ? '{n} service' : '{n} services', { n: svcs.length }))}</span><span class="wo3-saved" id="wo3Saved" role="status" aria-live="polite"></span><b class="wo3-right">${esc(wo3T('Total'))}: <span class="wo3-mono" id="wo3WorkTotal"></span></b></div>
-    ${edit ? '<datalist id="wo3PartList"></datalist>' : ''}`;
+    ${wo3OldPartsHtml()}`;
   wo3WorkTotal();
   work.querySelectorAll('[data-wo3add]').forEach(b => b.onclick = () => wo3AddLine(b.dataset.wo3add, b.dataset.svc));
   work.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { wo3W.lines.splice(Number(b.dataset.del), 1); wo3RenderWork(); wo3SaveSoon(0); });
@@ -603,11 +661,16 @@ function wo3RenderWork(){
     inp.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); inp.blur(); } });
   });
   const as = document.getElementById('wo3AddSvc'); if(as) as.onclick = () => wo3AddService();
+  const op = document.getElementById('wo3OldPartsAdd'); if(op) op.onclick = () => wo3OldPartsToEstimate();
   const at = document.getElementById('wo3AddSvcTop'); if(at) at.onclick = () => wo3AddService();
   const act = document.getElementById('wo3Act'); if(act) act.onclick = () => { if(typeof showWoTab === 'function') showWoTab('history'); };
   const tpl = document.getElementById('wo3Tpl'); if(tpl) tpl.onclick = () => wo3TplShow('');
   const srch = document.getElementById('wo3SvcSearch');
   if(srch){ srch.addEventListener('input', () => wo3TplShow(srch.value.trim())); srch.addEventListener('keydown', e => { if(e.key === 'Escape'){ srch.value = ''; wo3TplHide(); } }); }
+  work.querySelectorAll('tr[data-i] .wo3-in[data-f="description"]').forEach(inp => {   // v2.57: a part line searches your parts as you click or type
+    const l = wo3W.lines[Number(inp.closest('tr[data-i]').dataset.i)];
+    if(l && ['part', 'tire', 'material'].includes(wo3KindOf(l))){ inp.setAttribute('autocomplete', 'off'); inp.addEventListener('focus', () => wo3PartPop(inp)); inp.addEventListener('input', () => wo3PartPop(inp)); inp.addEventListener('blur', () => setTimeout(wo3PartPopHide, 180)); }
+  });
   work.querySelectorAll('tr[data-i] .wo3-in').forEach(inp => {
     inp.addEventListener('input', () => wo3Typed(inp, false));
     inp.addEventListener('change', () => wo3Typed(inp, true));
@@ -729,7 +792,7 @@ function wo3AddService(name){
 
 function wo3AddLine(kind, k){
   if(!wo3W || !wo3W.edit) return;
-  if(!k || !wo3W.svcs.some(x => x.k === k)){ k = 's' + (wo3W.n++); wo3W.svcs.push({ k, title: '' }); }
+  if(!k || !wo3W.svcs.some(x => x.k === k)){ k = 's' + (wo3W.n++); wo3W.svcs.push({ k, title: !wo3W.svcs.length ? String(wo3W.job.title || (wo3W.job.complaint || '').split('\n')[0] || '').slice(0, 120) : '' }); }
   wo3W.closed[k] = false;
   const a = WO3_ADD[kind] || WO3_ADD.labor;
   const price = kind === 'labor' ? wo3W.rate : kind === 'epa' ? Number(wo3W.org.epa_fee || 0) : 0;

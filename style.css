@@ -4979,3 +4979,14 @@ html[data-theme="dark"] .wo3-ls.is-paused{ background:#3A2A0A; color:#F7C977; } 
 html[data-theme="dark"] .has-good .insp-res{ background:#123D2E; color:#6FDDAF; } html[data-theme="dark"] .has-monitor .insp-res{ background:#3A2A0A; color:#F7C977; } html[data-theme="dark"] .has-repair .insp-res{ background:#45201A; color:#F7B7AE; }
 html[data-theme="dark"] .insp-res{ background:rgba(255,255,255,.08); color:#C9D2D8; }
 .wo3-unitbar{ display:flex; flex-direction:column; gap:8px; margin:10px 0 12px; } .wo3-unitbar:empty{ display:none; }
+/* v2.57 — parts in one place: the part search list and the "not on the estimate yet" box (wo3.js) */
+.wo3-pp{ position:absolute; z-index:9000; max-height:320px; overflow:auto; background:var(--panel, #fff); border:1px solid var(--line, #E3E8EC); border-radius:10px; box-shadow:0 12px 30px -10px rgba(16,24,40,.35); padding:4px; }
+.wo3-pp-row{ display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; padding:8px 10px; border:none; border-radius:8px; background:none; font:inherit; font-size:13px; color:inherit; text-align:left; cursor:pointer; }
+.wo3-pp-row:hover, .wo3-pp-row:focus{ background:#E7F2F4; } .wo3-pp-row .wo3-mono{ color:var(--ink-soft, #55646D); font-size:12px; }
+.wo3-pp-new{ padding:8px 10px; font-size:12px; color:var(--ink-faint, #87949B); border-top:1px solid var(--line, #E3E8EC); }
+.wo3-oldparts{ margin-top:12px; padding:12px 14px; border-radius:10px; border:1px dashed #F6D9A2; background:#FFF8EC; }
+.wo3-oldrow{ display:flex; justify-content:space-between; gap:12px; padding:5px 0; font-size:13px; border-bottom:1px solid rgba(0,0,0,.05); }
+.wo3-add-old{ margin-top:10px; min-height:34px; padding:0 14px; border-radius:9px; border:none; background:var(--accent, #0D5C6E); color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+.wo3-chip-empty{ margin:8px 0 4px; }
+html[data-theme="dark"] .wo3-pp{ background:#1C2A31; border-color:rgba(255,255,255,.12); } html[data-theme="dark"] .wo3-pp-row:hover{ background:rgba(13,92,110,.35); }
+html[data-theme="dark"] .wo3-oldparts{ background:#2E2410; border-color:#5A4416; }
