@@ -460,18 +460,9 @@ html[data-design="2"] body.in-app .wo4-views button{ background:transparent; col
 html[data-design="2"] body.in-app .wo4-views button.on{ background:linear-gradient(180deg,#187A8D 0%,#0D5C6E 100%); color:#fff; }
 html[data-design="2"][data-theme="dark"] body.in-app .wo4-views button{ color:#B9C6CC; }
 html[data-design="2"] body.in-app .wo4-views .wo4-vb{ background-image:none; }
-/* v2.55 look: keep the stage colour down the card's left edge in the glass design */
-html[data-design="2"] body.in-app .wo4-card{ border-left-color:var(--c); }
-html[data-design="2"] body.in-app .wo4-card.is-req{ border-left-color:#7C3AED; }
 /* v2.55 look: the line status as a coloured pill in the glass design */
 html[data-design="2"] body.in-app .wo3-ls{ border-radius:99px; font-weight:700; border-color:transparent; }
 html[data-design="2"] body.in-app .wo3-ls.is-pending{ background-color:#EEF1F3; color:#55646D; } html[data-design="2"] body.in-app .wo3-ls.is-in_progress{ background-color:#E3F5F9; color:#0E7490; }
 html[data-design="2"] body.in-app .wo3-ls.is-paused{ background-color:#FEF4E2; color:#B45309; } html[data-design="2"] body.in-app .wo3-ls.is-complete{ background-color:#E8F7EE; color:#15803D; }
 html[data-design="2"][data-theme="dark"] body.in-app .wo3-ls.is-pending{ background-color:rgba(255,255,255,.08); color:#C9D2D8; } html[data-design="2"][data-theme="dark"] body.in-app .wo3-ls.is-in_progress{ background-color:rgba(8,145,178,.25); color:#7FD3DE; }
 html[data-design="2"][data-theme="dark"] body.in-app .wo3-ls.is-paused{ background-color:#3A2A0A; color:#F7C977; } html[data-design="2"][data-theme="dark"] body.in-app .wo3-ls.is-complete{ background-color:#123D2E; color:#6FDDAF; }
-/* v2.55 look (Shopmonkey-style menu): one plain line-icon style in Relay teal, the open page in a soft teal pill, group titles in grey */
-html[data-design="2"] body.in-app #shopView .dash-tabs .dash-tab .nav-ico{ width:20px !important; height:20px !important; padding:0; border-radius:0; background:none; box-shadow:none; color:var(--accent, #0D5C6E) !important; }
-html[data-design="2"][data-theme="dark"] body.in-app #shopView .dash-tabs .dash-tab .nav-ico{ color:#7FD3DE !important; }
-html[data-design="2"] body.in-app #shopView .nav-heading{ color:#87949B; }
-html[data-design="2"] body.in-app.has-sidebar #shopView .dash-tab.active{ background:#E7F2F4 !important; color:#0D5C6E !important; box-shadow:none !important; }
-html[data-design="2"][data-theme="dark"] body.in-app.has-sidebar #shopView .dash-tab.active{ background:rgba(13,92,110,.35) !important; color:#9FE3EC !important; box-shadow:none !important; }

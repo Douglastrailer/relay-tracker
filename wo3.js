@@ -93,9 +93,10 @@ function wo3Arrange(job, ctx){
   top.innerHTML = `<div class="wo3-ttl"><h2 class="wo3-wonum">${esc(job.ro_number || ('WO-' + job.id))}</h2>
       <div class="wo3-ttl-sub">${c ? `<button type="button" class="wo3-lnk" id="wo3CustLink">${esc(c.company_name)} ↗</button>` : esc(job.customer || '')}${unitLine ? ` • ${u ? `<button type="button" class="wo3-lnk" id="wo3UnitLink">${esc(unitLine)} ↗</button>` : esc(unitLine)}` : ''}${u && u.vin ? ` • VIN <span class="wo3-mono">${esc(u.vin)}</span>` : ''}</div></div>
     <nav class="wo3-steps" id="wo3Steps" aria-label="${esc(wo3T('Status — click to change'))}"></nav>
-    <div class="wo3-bar" id="wo3Bar"></div>
-    ${wo3StripHtml(job, ctx, u, unitLine, ymm)}
-    <div class="wo3-flags" id="wo3Flags" role="note"></div>`;
+    <div class="wo3-bar" id="wo3Bar"></div>`;
+  // v2.55: the unit strip and warning flags sit under the top bar, but scroll with the page (not stuck over it)
+  const unitBar = document.createElement('section'); unitBar.className = 'wo3-unitbar';
+  unitBar.innerHTML = `${wo3StripHtml(job, ctx, u, unitLine, ymm)}<div class="wo3-flags" id="wo3Flags" role="note"></div>`;
   const cols = document.createElement('div'); cols.className = 'wo3-cols';
   const left = document.createElement('div'); left.className = 'wo3-main';
   const right = document.createElement('aside'); right.className = 'wo3-side'; right.setAttribute('aria-label', wo3T('Money, assignment and timeline'));
@@ -146,7 +147,7 @@ function wo3Arrange(job, ctx){
     <section class="wo3-card" id="wo3Status"></section>`;
   if(side){ side.classList.add('hidden'); wrap.appendChild(side); }   // no second panel; kept hidden for the code that fills it
   cols.appendChild(left); cols.appendChild(right);
-  wrap.appendChild(head); wrap.appendChild(top); wrap.appendChild(cols);
+  wrap.appendChild(head); wrap.appendChild(top); wrap.appendChild(unitBar); wrap.appendChild(cols);
   layout.replaceWith(wrap);
   wrap.querySelectorAll('[data-wo3go]').forEach(b => b.onclick = () => { if(typeof showWoTab === 'function') showWoTab(b.dataset.wo3go); });
   const cl = document.getElementById('wo3CustLink'), ul = document.getElementById('wo3UnitLink');

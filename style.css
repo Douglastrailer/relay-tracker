@@ -4953,24 +4953,6 @@ html[data-theme="dark"] .ov-rb.on{ background:rgba(255,255,255,.1); border-color
 html[data-theme="dark"] .ov-link, html[data-theme="dark"] .ov-go, html[data-theme="dark"] .ov-time, html[data-theme="dark"] .ov-l .ov-i, html[data-theme="dark"] .ov-card h4 .ov-i{ color:#7FD3DE; }
 html[data-theme="dark"] .ov-now{ color:#F87171; } html[data-theme="dark"] .ov-load i:not(.over){ background:#3FB3C4; }
 
-/* v2.55 look — Shopmonkey-style board cards (wo4.js): stage colour down the left edge, pills, truck/trailer icon, technician initials */
-.wo4-col{ background:#EEF1F4; border:none; border-top:3px solid var(--c); }
-.wo4-card{ border-left:4px solid var(--c); border-radius:10px; padding:10px 11px; box-shadow:0 1px 2px rgba(16,24,40,.06); }
-.wo4-card.is-req{ border-left-color:#7C3AED; }
-.wo4-top{ flex-wrap:nowrap; } .wo4-num{ color:var(--accent, #0D5C6E); font-weight:800; }
-.wo4-pills{ margin-left:auto; display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; }
-.wo4-b{ font-size:10.5px; padding:2px 8px; border-radius:99px; }
-.wo4-veh{ display:flex; align-items:center; gap:7px; margin-top:8px; }
-.wo4-vi{ width:28px; height:28px; border-radius:8px; background:#E7F2F4; color:var(--accent, #0D5C6E); display:grid; place-items:center; flex:none; }
-.wo4-vi svg{ width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-.wo4-veh .wo4-unit{ margin-left:0; font-size:13px; font-weight:700; color:var(--ink, #16232B); }
-.wo4-ttl{ font-weight:600; font-size:12.5px; margin-top:6px; } .wo4-meta{ margin-top:1px; }
-.wo4-tech{ display:flex; align-items:center; gap:6px; margin-top:8px; font-size:11.5px; color:var(--ink-soft, #55646D); }
-.wo4-av{ width:22px; height:22px; border-radius:50%; display:inline-grid; place-items:center; font-size:9.5px; font-weight:800; color:#fff; flex:none; } .wo4-av.is-none{ background:#CBD3D8; }
-.wo4-pb i{ background:var(--c, #14B8C8); }
-.wo4-foot{ border-top:1px solid var(--line, #E3E8EC); padding-top:7px; margin-top:8px; } .wo4-amt{ margin-left:auto; color:var(--ink, #16232B); font-size:12.5px; }
-html[data-theme="dark"] .wo4-col{ background:rgba(255,255,255,.03); } html[data-theme="dark"] .wo4-vi{ background:rgba(13,92,110,.35); color:#9FE3EC; } html[data-theme="dark"] .wo4-num{ color:#7FD3DE; }
-html[data-theme="dark"] .wo4-veh .wo4-unit, html[data-theme="dark"] .wo4-amt{ color:#E6EDF0; } html[data-theme="dark"] .wo4-av.is-none{ background:rgba(255,255,255,.15); }
 /* v2.55 look — the work order's unit strip and warning flags (wo3.js), like Fullbay's header */
 .wo3-strip{ flex-basis:100%; display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); border:1px solid var(--line, #E3E8EC); border-radius:10px; overflow:hidden; background:var(--panel, #fff); }
 .wo3-strip > div{ padding:8px 12px; border-right:1px solid var(--line, #E3E8EC); min-width:0; } .wo3-strip > div:last-child{ border-right:none; }
@@ -4996,3 +4978,4 @@ html[data-theme="dark"] .wo3-ls.is-paused{ background:#3A2A0A; color:#F7C977; } 
 .has-good .insp-res{ background:#E8F7EE; color:#15803D; } .has-monitor .insp-res{ background:#FEF4E2; color:#B45309; } .has-repair .insp-res{ background:#FDECEC; color:#DC2626; }
 html[data-theme="dark"] .has-good .insp-res{ background:#123D2E; color:#6FDDAF; } html[data-theme="dark"] .has-monitor .insp-res{ background:#3A2A0A; color:#F7C977; } html[data-theme="dark"] .has-repair .insp-res{ background:#45201A; color:#F7B7AE; }
 html[data-theme="dark"] .insp-res{ background:rgba(255,255,255,.08); color:#C9D2D8; }
+.wo3-unitbar{ display:flex; flex-direction:column; gap:8px; margin:10px 0 12px; } .wo3-unitbar:empty{ display:none; }
