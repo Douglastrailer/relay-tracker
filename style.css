@@ -4952,3 +4952,47 @@ html[data-theme="dark"] .ov-p-green{ background:#123D2E; color:#6FDDAF; } html[d
 html[data-theme="dark"] .ov-rb.on{ background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.14); color:#9FE3EC; }
 html[data-theme="dark"] .ov-link, html[data-theme="dark"] .ov-go, html[data-theme="dark"] .ov-time, html[data-theme="dark"] .ov-l .ov-i, html[data-theme="dark"] .ov-card h4 .ov-i{ color:#7FD3DE; }
 html[data-theme="dark"] .ov-now{ color:#F87171; } html[data-theme="dark"] .ov-load i:not(.over){ background:#3FB3C4; }
+
+/* v2.55 look — Shopmonkey-style board cards (wo4.js): stage colour down the left edge, pills, truck/trailer icon, technician initials */
+.wo4-col{ background:#EEF1F4; border:none; border-top:3px solid var(--c); }
+.wo4-card{ border-left:4px solid var(--c); border-radius:10px; padding:10px 11px; box-shadow:0 1px 2px rgba(16,24,40,.06); }
+.wo4-card.is-req{ border-left-color:#7C3AED; }
+.wo4-top{ flex-wrap:nowrap; } .wo4-num{ color:var(--accent, #0D5C6E); font-weight:800; }
+.wo4-pills{ margin-left:auto; display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; }
+.wo4-b{ font-size:10.5px; padding:2px 8px; border-radius:99px; }
+.wo4-veh{ display:flex; align-items:center; gap:7px; margin-top:8px; }
+.wo4-vi{ width:28px; height:28px; border-radius:8px; background:#E7F2F4; color:var(--accent, #0D5C6E); display:grid; place-items:center; flex:none; }
+.wo4-vi svg{ width:16px; height:16px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.wo4-veh .wo4-unit{ margin-left:0; font-size:13px; font-weight:700; color:var(--ink, #16232B); }
+.wo4-ttl{ font-weight:600; font-size:12.5px; margin-top:6px; } .wo4-meta{ margin-top:1px; }
+.wo4-tech{ display:flex; align-items:center; gap:6px; margin-top:8px; font-size:11.5px; color:var(--ink-soft, #55646D); }
+.wo4-av{ width:22px; height:22px; border-radius:50%; display:inline-grid; place-items:center; font-size:9.5px; font-weight:800; color:#fff; flex:none; } .wo4-av.is-none{ background:#CBD3D8; }
+.wo4-pb i{ background:var(--c, #14B8C8); }
+.wo4-foot{ border-top:1px solid var(--line, #E3E8EC); padding-top:7px; margin-top:8px; } .wo4-amt{ margin-left:auto; color:var(--ink, #16232B); font-size:12.5px; }
+html[data-theme="dark"] .wo4-col{ background:rgba(255,255,255,.03); } html[data-theme="dark"] .wo4-vi{ background:rgba(13,92,110,.35); color:#9FE3EC; } html[data-theme="dark"] .wo4-num{ color:#7FD3DE; }
+html[data-theme="dark"] .wo4-veh .wo4-unit, html[data-theme="dark"] .wo4-amt{ color:#E6EDF0; } html[data-theme="dark"] .wo4-av.is-none{ background:rgba(255,255,255,.15); }
+/* v2.55 look — the work order's unit strip and warning flags (wo3.js), like Fullbay's header */
+.wo3-strip{ flex-basis:100%; display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); border:1px solid var(--line, #E3E8EC); border-radius:10px; overflow:hidden; background:var(--panel, #fff); }
+.wo3-strip > div{ padding:8px 12px; border-right:1px solid var(--line, #E3E8EC); min-width:0; } .wo3-strip > div:last-child{ border-right:none; }
+.wo3-strip small{ display:block; font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-faint, #87949B); }
+.wo3-strip b{ display:block; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wo3-flags{ flex-basis:100%; display:flex; gap:6px; flex-wrap:wrap; } .wo3-flags.hidden, .wo3-flags:empty{ display:none; }
+.wo3-flag{ font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:99px; background:#E7F2F4; color:#0D5C6E; }
+.wo3-flag.is-bad{ background:#FDECEC; color:#DC2626; } .wo3-flag.is-warn{ background:#FEF4E2; color:#B45309; }
+@media (max-width:700px){ .wo3-strip{ grid-template-columns:repeat(2, minmax(0, 1fr)); } .wo3-strip > div{ border-bottom:1px solid var(--line, #E3E8EC); } }
+html[data-theme="dark"] .wo3-strip{ background:rgba(255,255,255,.03); } html[data-theme="dark"] .wo3-flag{ background:rgba(13,92,110,.35); color:#9FE3EC; }
+html[data-theme="dark"] .wo3-flag.is-bad{ background:#45201A; color:#F7B7AE; } html[data-theme="dark"] .wo3-flag.is-warn{ background:#3A2A0A; color:#F7C977; }
+/* v2.55 look — services table: line icons and coloured status pills (wo3.js) */
+.wo3-kico{ width:16px; height:16px; stroke:var(--accent, #0D5C6E); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; vertical-align:-3px; }
+.wo3-ls{ border-radius:99px; font-weight:700; font-size:11.5px; padding:2px 8px; border:1px solid transparent; }
+.wo3-ls.is-pending{ background:#EEF1F3; color:#55646D; } .wo3-ls.is-in_progress{ background:#E3F5F9; color:#0E7490; } .wo3-ls.is-paused{ background:#FEF4E2; color:#B45309; } .wo3-ls.is-complete{ background:#E8F7EE; color:#15803D; }
+html[data-theme="dark"] .wo3-kico{ stroke:#7FD3DE; }
+html[data-theme="dark"] .wo3-ls.is-pending{ background:rgba(255,255,255,.08); color:#C9D2D8; } html[data-theme="dark"] .wo3-ls.is-in_progress{ background:rgba(8,145,178,.25); color:#7FD3DE; }
+html[data-theme="dark"] .wo3-ls.is-paused{ background:#3A2A0A; color:#F7C977; } html[data-theme="dark"] .wo3-ls.is-complete{ background:#123D2E; color:#6FDDAF; }
+/* v2.55 look — inspection: the result as a coloured pill next to each item's name (insp.js) */
+.insp-item-label{ display:flex; align-items:center; gap:8px; } .insp-res{ margin-left:auto; font-size:11px; font-weight:700; padding:2px 9px; border-radius:99px; background:#EEF1F3; color:#55646D; }
+.insp-item .insp-res{ display:inline-block; width:auto !important; min-width:0; flex:none; text-align:center; }
+.insp-res[hidden]{ display:none !important; }
+.has-good .insp-res{ background:#E8F7EE; color:#15803D; } .has-monitor .insp-res{ background:#FEF4E2; color:#B45309; } .has-repair .insp-res{ background:#FDECEC; color:#DC2626; }
+html[data-theme="dark"] .has-good .insp-res{ background:#123D2E; color:#6FDDAF; } html[data-theme="dark"] .has-monitor .insp-res{ background:#3A2A0A; color:#F7C977; } html[data-theme="dark"] .has-repair .insp-res{ background:#45201A; color:#F7B7AE; }
+html[data-theme="dark"] .insp-res{ background:rgba(255,255,255,.08); color:#C9D2D8; }

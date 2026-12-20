@@ -128,13 +128,23 @@ function wo4Badges(j, k){
   const d = typeof woIdleDays === 'function' ? woIdleDays(j) : 0;
   return `${k === 'estimate' && !j.authorized_at ? ` <span class="wo4-b is-bad">${esc(wo4T('No auth'))}</span>` : ''}${d >= 5 && k !== 'invoiced' ? ` <span class="wo4-b is-warn">${esc(relayFmt('Stale {n}d', { n: d }))}</span>` : ''}${['high', 'urgent'].includes(j.priority) ? ` <span class="wo4-b is-bad">${esc(wo4T(typeof PRIORITY_LABELS !== 'undefined' ? PRIORITY_LABELS[j.priority] : j.priority))}</span>` : ''}`;
 }
+// v2.55 look (Shopmonkey-style cards): a truck or trailer icon, the technician's initials in a circle, the stage colour down the left edge
+const WO4_AV = ['#6366F1', '#0EA5E9', '#F97316', '#14B8A6', '#A855F7', '#E11D48', '#64748B'];
+function wo4AvColor(id){ let h = 0; String(id).split('').forEach(c => { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return WO4_AV[h % WO4_AV.length]; }
+function wo4Initials(n){ return String(n || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase(); }
+function wo4VehIco(v){
+  return /trailer|reefer|dry ?van|flatbed|tanker|chassis/i.test(String(v || ''))
+    ? '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="16" height="11" rx="1"/><path d="M18 13h4"/><circle cx="7" cy="18" r="2"/><circle cx="12" cy="18" r="2"/></svg>'
+    : '<svg viewBox="0 0 24 24"><path d="M2 6h12v10H2zM14 9h4l3 3v4h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg>';
+}
 function wo4Card(j, k, names, money){
   const a = WO_AMT.byJob[j.id], h = wo4.hours[j.id] || 0, pct = WO4_PCT[k] || 0;
   return `<article class="wo4-card" data-job="${j.id}" tabindex="0" role="button" aria-label="${esc(relayFmt('Open {wo}', { wo: j.ro_number || '#' + j.id }))}">
-    <div class="wo4-top"><span class="wo4-num">${esc(j.ro_number || '#' + j.id)}</span>${wo4Badges(j, k)}${j.vehicle ? `<span class="wo4-unit">🚚 ${esc(j.vehicle)}</span>` : ''}</div>
+    <div class="wo4-top"><span class="wo4-num">${esc(j.ro_number || '#' + j.id)}</span><span class="wo4-pills">${wo4Badges(j, k)}</span></div>
+    ${j.vehicle ? `<div class="wo4-veh"><span class="wo4-vi" aria-hidden="true">${wo4VehIco(j.vehicle)}</span><span class="wo4-unit">${esc(j.vehicle)}</span></div>` : ''}
     <div class="wo4-ttl">${esc(j.title || j.complaint || wo4T('No name'))}</div>
-    <div class="wo4-meta">👤 ${esc(j.customer || '')}</div>
-    ${j.mechanic_id ? `<div class="wo4-meta">🔧 ${esc(names[j.mechanic_id] || '')}</div>` : ''}
+    <div class="wo4-meta">${esc(j.customer || '')}</div>
+    <div class="wo4-tech">${j.mechanic_id ? `<span class="wo4-av" style="background:${wo4AvColor(j.mechanic_id)}" aria-hidden="true">${esc(wo4Initials(names[j.mechanic_id] || '?'))}</span><span>${esc(names[j.mechanic_id] || '')}</span>` : `<span class="wo4-av is-none" aria-hidden="true">–</span><span class="wo4-none">${esc(wo4T('Unassigned'))}</span>`}</div>
     <div class="wo4-prog"><div class="wo4-pr"><span>${esc(typeof statusLabel === 'function' ? wo4T(statusLabel(j.status)) : j.status)}</span><span>${pct}%</span></div><div class="wo4-pb"><i style="width:${pct}%"></i></div></div>
     <div class="wo4-foot">${h ? `<span>⏱ ${Math.round(h * 10) / 10}h</span>` : ''}${money && a && Number(a.total) > 0 ? `<span class="wo4-amt">${wo4Money(a.total)}</span>${a.kind === 'invoice' ? `<span class="wo4-due">${esc(relayFmt('Due {m}', { m: wo4Money(a.total) }))}</span>` : `<span class="wo4-est">${esc(wo4T('Estimate'))}</span>`}` : ''}${k === 'completed' ? `<span class="wo4-due is-go">${esc(wo4T('Ready to invoice'))} ›</span>` : ''}</div>
   </article>`;

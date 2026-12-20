@@ -93,7 +93,9 @@ function wo3Arrange(job, ctx){
   top.innerHTML = `<div class="wo3-ttl"><h2 class="wo3-wonum">${esc(job.ro_number || ('WO-' + job.id))}</h2>
       <div class="wo3-ttl-sub">${c ? `<button type="button" class="wo3-lnk" id="wo3CustLink">${esc(c.company_name)} ↗</button>` : esc(job.customer || '')}${unitLine ? ` • ${u ? `<button type="button" class="wo3-lnk" id="wo3UnitLink">${esc(unitLine)} ↗</button>` : esc(unitLine)}` : ''}${u && u.vin ? ` • VIN <span class="wo3-mono">${esc(u.vin)}</span>` : ''}</div></div>
     <nav class="wo3-steps" id="wo3Steps" aria-label="${esc(wo3T('Status — click to change'))}"></nav>
-    <div class="wo3-bar" id="wo3Bar"></div>`;
+    <div class="wo3-bar" id="wo3Bar"></div>
+    ${wo3StripHtml(job, ctx, u, unitLine, ymm)}
+    <div class="wo3-flags" id="wo3Flags" role="note"></div>`;
   const cols = document.createElement('div'); cols.className = 'wo3-cols';
   const left = document.createElement('div'); left.className = 'wo3-main';
   const right = document.createElement('aside'); right.className = 'wo3-side'; right.setAttribute('aria-label', wo3T('Money, assignment and timeline'));
@@ -162,9 +164,38 @@ function wo3Arrange(job, ctx){
   wo3LoadWork(job, ctx);
   wo3LoadInspection(job, ctx);
   wo3LoadPhotos(job);
+  wo3Flags(job, c);
   return true;
 }
 let wo3Ctx = null;
+
+// v2.55 look (Fullbay-style): the unit's details in one strip under the top bar, and warning flags
+function wo3StripHtml(job, ctx, u, unitLine, ymm){
+  const miles = job.odometer != null ? job.odometer : (u && u.odometer != null ? u.odometer : null);
+  const tech = job.mechanic_id ? ((ctx.names || {})[job.mechanic_id] || wo3T('Assigned')) : wo3T('Unassigned');
+  const cells = [['Unit', unitLine], ['Vehicle', ymm], ['VIN', u && u.vin ? u.vin : '', 'mono'], ['Miles', miles != null ? Number(miles).toLocaleString('en-US') : ''], ['Technician', tech]].filter(x => x[1]);
+  if(!cells.length) return '';
+  return `<div class="wo3-strip">${cells.map(([l, v, m]) => `<div><small>${esc(wo3T(l))}</small><b${m ? ' class="wo3-mono"' : ''}>${esc(v)}</b></div>`).join('')}</div>`;
+}
+async function wo3Flags(job, c){
+  const box = document.getElementById('wo3Flags'); if(!box) return;
+  const flags = [];
+  const today = (() => { const d = new Date(); const z = new Date(d.getTime() - d.getTimezoneOffset() * 60000); return z.toISOString().slice(0, 10); })();
+  const billing = typeof can !== 'function' || can('billing');
+  const [over, rep] = await Promise.all([
+    c && billing ? sb.from('invoices').select('due_date').eq('customer_id', c.id).eq('kind', 'invoice').in('status', ['unpaid', 'sent']).lt('due_date', today).order('due_date').limit(1) : Promise.resolve({ data: null }),
+    job.unit_id ? sb.rpc('unit_repeat_repairs', { p_job: job.id }) : Promise.resolve({ data: null })
+  ].map(p => p.then(x => x, () => ({ data: null }))));
+  if(typeof roLastJobId !== 'undefined' && roLastJobId !== job.id) return;
+  const o = (over.data || [])[0];
+  if(o && o.due_date){ const days = Math.max(1, Math.round((new Date(today + 'T12:00:00') - new Date(o.due_date + 'T12:00:00')) / 864e5)); flags.push(['bad', relayFmt('Customer past due — {n} days', { n: days })]); }
+  const R = rep.data || [];
+  if(R.some(r => r.same_kind)){ const r = R.filter(x => x.same_kind).sort((a, b) => a.days_ago - b.days_ago)[0]; flags.push(['warn', relayFmt('Same repair {n} days ago', { n: r.days_ago })]); }
+  else if(R.length) flags.push(['info', relayFmt('Here {n} days ago', { n: Math.min(...R.map(r => r.days_ago)) })]);
+  if(R.some(r => r.under_warranty)) flags.push(['info', wo3T('A repair is under warranty')]);
+  box.innerHTML = flags.map(([t, l]) => `<span class="wo3-flag is-${t}">${t === 'bad' ? '⚠ ' : ''}${esc(l)}</span>`).join('');
+  box.classList.toggle('hidden', !flags.length);
+}
 
 function wo3Progress(job){
   const box = document.getElementById('wo3Prog'); if(!box) return;
@@ -415,14 +446,16 @@ const WO3_KIND_LABEL = { labor: 'Labor', part: 'Part', fee: 'Fee', mileage: 'Mil
 const wo3KindOf = l => l.item_type === 'labor' ? 'labor' : l.item_type === 'part' ? (l.line_kind === 'tire' ? 'tire' : l.line_kind === 'material' ? 'material' : 'part')
   : ['fee', 'mileage'].includes(l.item_type) ? 'fee' : l.line_kind === 'sub' ? 'sub' : 'other';
 // one small table per kind inside each service (BigShop): its name column, icon and columns
+// v2.55 look: one line-icon style for each kind of line
+const wo3Ico = p => `<svg class="wo3-kico" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const WO3_TABLES = [
-  { k: 'labor', name: 'Labor name', ic: '🔧', cols: ['status', 'tech', 'qty:Hours', 'exp', 'price:Rate'] },
-  { k: 'part', name: 'Part name', ic: '⬡', cols: ['pn', 'reserve', 'qty:Qty', 'cost', 'price:Price'] },
-  { k: 'tire', name: 'Tire spec', ic: '◯', cols: ['reserve', 'qty:Qty', 'cost', 'price:Price'] },
-  { k: 'material', name: 'Material', ic: '◇', cols: ['pn', 'qty:Qty', 'cost', 'price:Price'] },
-  { k: 'fee', name: 'Fee / mileage', ic: '▤', cols: ['qty:Qty', 'price:Price'] },
-  { k: 'sub', name: 'Sublet', ic: '⇄', cols: ['qty:Qty', 'price:Price'] },
-  { k: 'other', name: 'Other', ic: '•', cols: ['qty:Qty', 'price:Price'] }];
+  { k: 'labor', name: 'Labor name', ic: wo3Ico('<path d="M14.7 6.3a4 4 0 0 0 5 5L22 14l-8 8-2.3-2.3a4 4 0 0 0-5-5L3 11l8-8z"/>'), cols: ['status', 'tech', 'qty:Hours', 'exp', 'price:Rate'] },
+  { k: 'part', name: 'Part name', ic: wo3Ico('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'), cols: ['pn', 'reserve', 'qty:Qty', 'cost', 'price:Price'] },
+  { k: 'tire', name: 'Tire spec', ic: wo3Ico('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/>'), cols: ['reserve', 'qty:Qty', 'cost', 'price:Price'] },
+  { k: 'material', name: 'Material', ic: wo3Ico('<path d="M7 3h10l-1 18H8z"/><path d="M7 8h10"/>'), cols: ['pn', 'qty:Qty', 'cost', 'price:Price'] },
+  { k: 'fee', name: 'Fee / mileage', ic: wo3Ico('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'), cols: ['qty:Qty', 'price:Price'] },
+  { k: 'sub', name: 'Sublet', ic: wo3Ico('<path d="M7 7h12l-3-3M17 17H5l3 3"/>'), cols: ['qty:Qty', 'price:Price'] },
+  { k: 'other', name: 'Other', ic: wo3Ico('<circle cx="12" cy="12" r="2"/>'), cols: ['qty:Qty', 'price:Price'] }];
 // what "+ Labor", "+ Tire" … add
 const WO3_ADD = { labor: { item_type: 'labor' }, part: { item_type: 'part', taxable: true }, tire: { item_type: 'part', line_kind: 'tire', taxable: true },
   material: { item_type: 'part', line_kind: 'material', taxable: true }, fee: { item_type: 'fee' }, sub: { item_type: 'other', line_kind: 'sub' },
@@ -482,7 +515,7 @@ function wo3Cell(col, l, i, T, edit){
   }
   if(c === 'status'){
     const can = edit || (l.id && wo3LiveDoc() && wo3W.billing);
-    return `<td class="wo3-st2"><select class="wo3-ls" data-f="line_status" data-i="${i}" aria-label="${esc(wo3T('Status'))}"${can ? '' : ' disabled'}>${WO3_LINE_STATUS.map(([v, t]) => `<option value="${v}"${(l.line_status || 'pending') === v ? ' selected' : ''}>${esc(wo3T(t))}</option>`).join('')}</select></td>`;
+    return `<td class="wo3-st2"><select class="wo3-ls is-${esc(l.line_status || 'pending')}" data-f="line_status" data-i="${i}" aria-label="${esc(wo3T('Status'))}"${can ? '' : ' disabled'}>${WO3_LINE_STATUS.map(([v, t]) => `<option value="${v}"${(l.line_status || 'pending') === v ? ' selected' : ''}>${esc(wo3T(t))}</option>`).join('')}</select></td>`;
   }
   if(c === 'tech'){
     const can = edit || (l.id && wo3LiveDoc() && wo3W.billing);
@@ -561,7 +594,7 @@ function wo3RenderWork(){
   work.querySelectorAll('[data-tog]').forEach(b => b.onclick = () => { wo3W.closed[b.dataset.tog] = !wo3W.closed[b.dataset.tog]; wo3RenderWork(); });
   work.querySelectorAll('[data-svcact]').forEach(b => b.onclick = () => { const d = b.closest('details'); if(d) d.open = false; wo3SvcAction(b.dataset.svcact, b.dataset.svc); });
   work.querySelectorAll('[data-res]').forEach(b => b.onclick = () => wo3Reserve(Number(b.dataset.res), Number(b.dataset.qty)));
-  work.querySelectorAll('select.wo3-ls').forEach(s => s.onchange = () => wo3LineSet(s));
+  work.querySelectorAll('select.wo3-ls').forEach(s => s.onchange = () => { s.className = 'wo3-ls is-' + s.value; wo3LineSet(s); });
   const aa = document.getElementById('wo3AuthAll'); if(aa) aa.onclick = () => wo3AuthorizeAll();
   const col = document.getElementById('wo3Collapse'); if(col) col.onclick = () => { const close = !allClosed; wo3W.svcs.forEach(sv => { wo3W.closed[sv.k] = close; }); wo3RenderWork(); };
   work.querySelectorAll('.wo3-svc-title').forEach(inp => {

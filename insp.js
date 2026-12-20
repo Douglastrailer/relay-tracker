@@ -180,7 +180,7 @@ function renderInspectionEditor(){
 function itemEditorHtml(it){
   const needsDetail = it.result === 'repair' || it.result === 'monitor';
   return `<div class="insp-item${it.result ? ' has-' + it.result : ''}" data-item="${it.id}">
-    <div class="insp-item-label">${esc(it.label)}</div>
+    <div class="insp-item-label">${esc(it.label)}<span class="insp-res"${it.result ? '' : ' hidden'}>${it.result ? esc(RESULT_SHORT[it.result]) : ''}</span></div>
     <div class="insp-seg" role="group" aria-label="${esc(it.label)}">
       ${['good','monitor','repair','na'].map(r => `<button type="button" class="seg-${r}${it.result === r ? ' on' : ''}" data-r="${r}" aria-pressed="${it.result === r}">${RESULT_SHORT[r]}</button>`).join('')}
     </div>
@@ -228,6 +228,8 @@ function wireItemEditor(el){
 
 function paintItem(el, it){
   el.className = 'insp-item' + (it.result ? ' has-' + it.result : '');
+  const res = el.querySelector('.insp-res');   // v2.55 look: the result as a pill next to the item's name
+  if(res){ res.textContent = it.result ? RESULT_SHORT[it.result] : ''; res.hidden = !it.result; }
   el.querySelectorAll('.insp-seg button').forEach(b => { const on = b.dataset.r === it.result; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   const detail = el.querySelector('.insp-detail');
   detail.classList.toggle('hidden', !(it.result === 'repair' || it.result === 'monitor'));

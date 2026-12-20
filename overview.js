@@ -227,7 +227,7 @@ async function ovLoadCards(){
     mrows.push(ovRow(esc(OV_T('Yesterday')), esc(OV_T(YI.length === 1 ? '{i} invoice' : '{i} invoices', { i: YI.length }) + ' · ' + OV_T(YP.length === 1 ? '{p} payment in' : '{p} payments in', { p: YP.length })), esc(ovMoney(YI.reduce((s, x) => s + Number(x.total || 0), 0))), 'shop-invoices'));
     const rn = ready.count != null ? ready.count : (ready.data || []).length;
     if(rn) mrows.push(ovRow(esc(OV_T('Done but not invoiced')), esc(OV_T(rn === 1 ? '{n} work order' : '{n} work orders', { n: rn })), `<span class="ov-go">${esc(OV_T('Invoice'))} →</span>`, 'shop-jobs'));
-    O.slice(0, 2).forEach(x => mrows.push(ovRow(esc((x.customer_name || '') + ' · ' + (x.doc_number || '')), esc(OV_T('{d} days overdue', { d: Math.max(1, Math.floor((Date.now() - new Date(x.due_date + 'T12:00:00').getTime()) / 864e5)) })), `<span class="ov-bad">${esc(ovMoney2(bal(x)))}</span>`, 'shop-pastdue')));
+    O.slice(0, 2).forEach(x => mrows.push(ovRow(esc((x.customer_name || '') + ' · ' + (x.doc_number || '')), esc(OV_T('{d} days overdue', { d: Math.max(1, Math.round((new Date(today + 'T12:00:00') - new Date(x.due_date + 'T12:00:00')) / 864e5)) })), `<span class="ov-bad">${esc(ovMoney2(bal(x)))}</span>`, 'shop-pastdue')));
     const D = (due.data || []).filter(x => ['due', 'expired', 'soon'].includes(x.status));
     if(D.length) mrows.push(ovRow(esc(OV_T('Service due for fleet units')), esc(OV_T(D.length === 1 ? '{n} unit · call to book' : '{n} units · call to book', { n: D.length })), `<span class="ov-go">${esc(OV_T('See'))} →</span>`, 'shop-units'));
     cards.push(ovCard('money', 'dollar', 'Money', `<button type="button" class="ov-link" data-ovgo="shop-finance">${esc(OV_T('Finance'))} →</button>`, mrows.join('')));
