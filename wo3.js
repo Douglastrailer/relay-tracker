@@ -136,7 +136,7 @@ function wo3Arrange(job, ctx){
     mine.forEach(p => { p.dataset.wo3 = '1'; p.classList.remove('hidden'); d.querySelector('.wo3-fold-body').appendChild(p); });
     folds.appendChild(d);
   });
-  folds.querySelectorAll('.wo3-fold[data-tabs="parts"]').forEach(d => d.classList.add('hidden'));   // v2.57: parts are added in the Services card only
+  folds.querySelectorAll('.wo3-fold[data-tabs="parts"], .wo3-fold[data-tabs="billing"]').forEach(d => d.classList.add('hidden'));   // v2.57/v2.58: parts and documents live in the Services and Order status cards   // v2.57: parts are added in the Services card only
   const tabsNav = main.querySelector('.wo-tabs'); if(tabsNav){ tabsNav.classList.add('hidden'); folds.appendChild(tabsNav); }
   [...main.children].forEach(ch => { if(ch.classList && ch.classList.contains('wo-pane')){ ch.classList.remove('hidden'); folds.appendChild(ch); } else if(ch !== head) left.appendChild(ch); });
   left.appendChild(folds);
@@ -170,6 +170,63 @@ function wo3Arrange(job, ctx){
   return true;
 }
 let wo3Ctx = null;
+
+// ---------------- v2.58 (fix plan step 2): stay on the work order ----------------
+// Convert to invoice: the estimate's lines (services, parts with their stock link) become the invoice, and the work order shows it.
+async function wo3Convert(job, quiet){
+  await wo3Flush();
+  const W = wo3W; if(!W || !W.billing) return null;
+  let doc = W.doc;
+  if(doc && doc.kind === 'invoice') return Number(doc.id);
+  if(!doc){
+    const r = await sb.rpc('wo_document', { p_job: job.id, p_create: true });
+    if(r.error || !r.data){ if(typeof relayFail === 'function') relayFail(r.error || {}, 'Could not make the invoice'); return null; }
+    doc = { id: r.data, kind: 'estimate', status: 'draft' };
+  }
+  if(!['approved', 'converted'].includes(doc.status) && !(await relayConfirm({ title: wo3T('Make the invoice?'),
+      message: wo3T('The customer has not approved this estimate yet. Make the invoice from it anyway?'), confirmText: wo3T('Make the invoice') }))) return null;
+  const { data, error } = await sb.rpc('convert_estimate_to_invoice', { p_estimate: Number(doc.id) });
+  if(error){ if(typeof relayFail === 'function') relayFail(error, 'Could not make the invoice'); return null; }
+  if(typeof notifyKick === 'function') notifyKick();
+  if(!quiet && typeof recordsToast === 'function') recordsToast(wo3T('Invoice made. Its lines are below.'));
+  if(typeof openRepairOrder === 'function') await openRepairOrder(job.id);   // the same work order, now showing the invoice
+  return Number(data) || null;
+}
+// the payments of an invoice in a window on top of the work order (Relay's payments box, with its checks, proof and refunds)
+async function wo3PayWindow(job, invId){
+  const { data: d, error } = await sb.from('invoices').select('*').eq('id', invId).maybeSingle();
+  if(error || !d){ if(typeof relayFail === 'function') relayFail(error || {}, 'Could not open the payments'); return; }
+  let doc = d;
+  if(doc.status === 'draft'){
+    if(!(await relayConfirm({ title: wo3T('Finalize the invoice?'), message: wo3T('To take a payment the invoice is finalized. Nothing is emailed. You can still change it later.'), confirmText: wo3T('Finalize') }))) return;
+    const u = await sb.from('invoices').update({ status: 'unpaid' }).eq('id', invId).eq('status', 'draft');
+    if(u.error){ if(typeof relayFail === 'function') relayFail(u.error, 'Could not finalize the invoice'); return; }
+    doc = Object.assign({}, doc, { status: 'unpaid' });
+  }
+  document.querySelectorAll('.wo3-paywin').forEach(x => x.remove());
+  const ov = document.createElement('div'); ov.className = 'wo3-modal wo3-paywin'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', wo3T('Payments'));
+  ov.innerHTML = `<div class="wo3-modal-card"><div class="wo3-modal-head"><div><h3>${esc(wo3T('Payments'))} · <span class="wo3-mono">${esc(doc.doc_number || '')}</span></h3><p class="wo3-sub">${esc(doc.customer_name || '')}</p></div><button type="button" class="wo3-icon" data-x aria-label="${esc(wo3T('Close'))}">×</button></div>
+    <div class="wo3-paybody"><div id="estPayments"></div></div></div>`;
+  document.body.appendChild(ov);
+  const close = (reload) => { ov.remove(); window.payAfterHook = null; document.removeEventListener('keydown', onKey); if(reload && typeof openRepairOrder === 'function') openRepairOrder(job.id); };
+  const onKey = e => { if(e.key === 'Escape') close(true); };
+  document.addEventListener('keydown', onKey);
+  ov.querySelector('[data-x]').onclick = () => close(true);
+  window.payAfterHook = () => { close(true); return true; };   // after a payment, refund or write-off: back to the work order, refreshed
+  window.wo3PayOpen = true;
+  try { if(typeof loadInvoicePayments === 'function') await loadInvoicePayments(doc); } finally { window.wo3PayOpen = false; }
+}
+// the work order's other estimates and invoices (older ones, converted ones): listed under Order status, viewed as a PDF in place
+async function wo3OtherDocs(job, doc){
+  const box = document.getElementById('wo3Status'); if(!box) return;
+  const { data } = await sb.from('invoices').select('id, kind, status, doc_number, total').eq('job_id', job.id).order('id');
+  const others = (data || []).filter(x => !doc || x.id !== doc.id);
+  if(!others.length || !document.getElementById('wo3Status')) return;
+  const el = document.createElement('div'); el.className = 'wo3-otherdocs';
+  el.innerHTML = `<div class="wo3-lbl wo3-mt">${esc(wo3T('Other documents'))}</div>` + others.map(x => `<button type="button" class="wo3-odoc" data-odoc="${x.id}"><span>${esc(wo3T(x.kind === 'invoice' ? 'Invoice' : 'Estimate'))} <span class="wo3-mono">${esc(x.doc_number || '#' + x.id)}</span></span><span class="wo3-meta">${esc(wo3T(x.status))} · ${wo3Money(x.total)}</span></button>`).join('');
+  box.appendChild(el);
+  el.querySelectorAll('[data-odoc]').forEach(b => b.onclick = () => { const id = Number(b.dataset.odoc); if(typeof viewInvoicePdfInApp === 'function') viewInvoicePdfInApp(id); else if(typeof viewInvoicePdf === 'function') viewInvoicePdf(id); });
+}
 
 // ---------------- v2.57: parts in one place (the Services card) ----------------
 function wo3OldPartsHtml(){
@@ -264,7 +321,7 @@ function wo3Bar(job){
     if(!more.open) return;
     const menu = document.getElementById('wo3MoreMenu'), seen = new Set();
     menu.innerHTML = '';
-    old().filter(b => b.id !== 'woActPrint' && !b.closest('summary') && !b.classList.contains('hidden') && b.textContent.trim()).forEach(b => {
+    old().filter(b => !['woActPrint', 'woActEstimate', 'woActInvoice', 'woActDraft'].includes(b.id) && !b.closest('summary') && !b.classList.contains('hidden') && b.textContent.trim()).forEach(b => {
       const key = b.id || b.textContent.trim(); if(seen.has(key)) return; seen.add(key);
       const x = document.createElement('button'); x.type = 'button'; x.className = 'text-btn'; x.textContent = b.textContent.trim();
       x.onclick = () => { more.open = false; b.click(); };
@@ -384,24 +441,16 @@ function wo3Receipt(p){
 
 async function wo3TakePayment(){
   await wo3Flush();
-  const W = wo3W; if(!W || !W.doc || typeof openEstimateEditor !== 'function') return;
-  await openEstimateEditor(Number(W.doc.id));
-  const draft = document.getElementById('estPayDraft');
-  if(W.doc.status === 'draft' && draft) draft.click();
-  else if(typeof focusPaymentForm === 'function') focusPaymentForm(true);
+  const W = wo3W; if(!W || !W.doc || W.doc.kind !== 'invoice') return;
+  return wo3PayWindow(W.job, Number(W.doc.id));
 }
 // Invoice + Pay (BigShop's one money button): no invoice yet → make it from the work, then take the payment
 async function wo3InvoicePay(job){
   await wo3Flush();
   const W = wo3W; if(!W) return;
   if(W.doc && W.doc.kind === 'invoice') return wo3TakePayment();
-  if(typeof generateInvoiceFromWork === 'function'){
-    await generateInvoiceFromWork(job);
-    if(typeof estCurrent !== 'undefined' && estCurrent && estCurrent.doc && estCurrent.doc.kind === 'invoice'){
-      const draft = document.getElementById('estPayDraft');
-      if(estCurrent.doc.status === 'draft' && draft) draft.click(); else if(typeof focusPaymentForm === 'function') focusPaymentForm(true);
-    }
-  }
+  const inv = await wo3Convert(job, true);
+  if(inv) return wo3PayWindow(job, inv);
 }
 
 function wo3Assign(job, ctx){
@@ -446,8 +495,9 @@ function wo3StatusCard(job){
     ${doc ? `<button type="button" class="wo3-box1 wo3-doc" id="wo3OpenDoc">${esc(wo3T(doc.kind === 'invoice' ? 'Invoice' : 'Estimate'))} #<span class="wo3-mono">${esc(doc.doc_number || doc.id)}</span> · ${esc(wo3T(doc.status))}</button>` : `<div class="wo3-box1 wo3-ph">${esc(wo3T('No estimate yet'))}</div>`}
     ${doc && doc.kind === 'estimate' && !locked ? `<button type="button" class="wo3-box1 wo3-conv" id="wo3Convert">${esc(wo3T('Convert to invoice'))} ›</button>` : ''}` : ''}`;
   const sel = document.getElementById('wo3Workflow'); if(sel) sel.onchange = () => { if(typeof roSetStatus === 'function') roSetStatus(job, sel.value); };
-  const od = document.getElementById('wo3OpenDoc'); if(od) od.onclick = async () => { await wo3Flush(); if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(doc.id)); };
-  const cv = document.getElementById('wo3Convert'); if(cv) cv.onclick = async () => { await wo3Flush(); if(typeof generateInvoiceFromWork === 'function') generateInvoiceFromWork(job); };
+  const od = document.getElementById('wo3OpenDoc'); if(od) od.onclick = () => { const w = document.getElementById('wo3Work'); if(w) w.scrollIntoView({ behavior: 'smooth', block: 'start' }); };   // v2.58: its lines are the Services card
+  const cv = document.getElementById('wo3Convert'); if(cv) cv.onclick = () => wo3Convert(job);
+  if(billing) wo3OtherDocs(job, doc);
 }
 
 async function wo3LoadInspection(job, ctx){
@@ -946,5 +996,5 @@ async function wo3LoadPays(doc){
     <div class="wo3-meta">${esc(fmt(p.paid_on || p.created_at))}${p.reference ? ' · ' + esc(wo3T('Ref')) + ': ' + esc(p.reference) : ''}${p.note ? ' · ' + esc(p.note) : ''}</div>
     <div class="wo3-rowx wo3-pay-acts"><button type="button" class="wo3-lnk" data-rcpt="${p.id}">⎙ ${esc(wo3T('Receipt'))}</button><button type="button" class="wo3-lnk" data-payopen="1">✎ ${esc(wo3T('Edit, void or refund'))}</button></div></div>`).join('');
   box.querySelectorAll('[data-rcpt]').forEach(b => b.onclick = () => wo3Receipt(list.find(p => String(p.id) === b.dataset.rcpt)));
-  box.querySelectorAll('[data-payopen]').forEach(b => b.onclick = async () => { await wo3Flush(); if(typeof openEstimateEditor === 'function'){ await openEstimateEditor(Number(doc.id)); if(typeof focusPaymentForm === 'function') focusPaymentForm(false); } });
+  box.querySelectorAll('[data-payopen]').forEach(b => b.onclick = () => wo3PayWindow(wo3W ? wo3W.job : { id: doc.job_id }, Number(doc.id)));
 }

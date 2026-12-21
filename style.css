@@ -4990,3 +4990,7 @@ html[data-theme="dark"] .insp-res{ background:rgba(255,255,255,.08); color:#C9D2
 .wo3-chip-empty{ margin:8px 0 4px; }
 html[data-theme="dark"] .wo3-pp{ background:#1C2A31; border-color:rgba(255,255,255,.12); } html[data-theme="dark"] .wo3-pp-row:hover{ background:rgba(13,92,110,.35); }
 html[data-theme="dark"] .wo3-oldparts{ background:#2E2410; border-color:#5A4416; }
+/* v2.58 — stay on the work order: the payments window and the other documents (wo3.js) */
+.wo3-paywin .wo3-modal-card{ width:min(720px, 100%); } .wo3-paybody{ padding:4px 18px 18px; max-height:72vh; overflow:auto; }
+.wo3-otherdocs{ margin-top:4px; } .wo3-odoc{ display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; margin-top:6px; padding:8px 10px; border-radius:9px; border:1px solid var(--line, #E3E8EC); background:var(--panel, #fff); font:inherit; font-size:12.5px; color:inherit; cursor:pointer; text-align:left; }
+.wo3-odoc:hover{ border-color:rgba(13,92,110,.35); } html[data-theme="dark"] .wo3-odoc{ background:rgba(255,255,255,.03); }

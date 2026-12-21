@@ -32,7 +32,7 @@ async function loadInvoicePayments(doc){
     sb.from('payments').select('id, amount, method, kind, reference, paid_on, note, to_credit, payment_files(id, path, file_name, content_type)').eq('invoice_id', doc.id).order('paid_on').order('id'),
     sb.from('installments').select('id, seq, due_date, amount').eq('invoice_id', doc.id).order('seq'),
     cust ? sb.from('customer_credits').select('amount').eq('customer_id', cust) : Promise.resolve({ data: [] })]);
-  if(typeof estCurrent !== 'undefined' && estCurrent && estCurrent.doc.id !== doc.id) return;   // the editor moved on to another invoice
+  if(!window.wo3PayOpen && typeof estCurrent !== 'undefined' && estCurrent && estCurrent.doc.id !== doc.id) return;   // the editor moved on to another invoice (not when the work order's payments window asked)
   const pays = payRes.data || [], inst = instRes.data || [];
   // the database keeps amount_paid up to date; an invoice read without it is worked out from its payments
   if(doc.amount_paid == null) doc = Object.assign({}, doc, { amount_paid: pays.reduce((t, p) => t + (p.kind === 'refund' ? -1 : (!p.kind || p.kind === 'payment' || p.kind === 'credit_used') ? 1 : 0) * (Number(p.amount) - Number(p.to_credit || 0)), 0),
@@ -120,7 +120,7 @@ function installmentsHtml(doc, inst, open){
 
 function wirePayments(doc, st){
   const err = document.getElementById('payErr');
-  const reopen = () => { if(typeof notifyKick === 'function') notifyKick(); if(typeof afterChange === 'function') afterChange(doc.id); else openEstimateEditor(doc.id); };
+  const reopen = () => { if(typeof notifyKick === 'function') notifyKick(); if(typeof window.payAfterHook === 'function' && window.payAfterHook(doc.id)) return; if(typeof afterChange === 'function') afterChange(doc.id); else openEstimateEditor(doc.id); };   // v2.58: on a work order, back to it
   const fail = (e) => { err.textContent = typeof friendlyError === 'function' ? friendlyError(e).message : (e.message || String(e)); };
   // --- record a payment ---
   let files = [];
