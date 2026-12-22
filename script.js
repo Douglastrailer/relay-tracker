@@ -2177,6 +2177,9 @@ async function populateBillingForm(){
   const tr = document.getElementById('billingTaxRate'); if(tr) tr.value = profile.default_tax_rate != null ? Number(profile.default_tax_rate) : '';
   const lr = document.getElementById('billingLaborRate'); if(lr) lr.value = profile.labor_rate != null ? Number(profile.labor_rate) : '';
   { const ef = document.getElementById('billingEpaFee'), wf = document.getElementById('billingWasteTire');   // v2.52 (0113): EPA and waste tire fee
+    { const sf = document.getElementById('billingSupplies');   // v2.61 (0116): shop supplies %
+      if(sf){ const { data: y, error: ye } = await sb.from('organizations').select('shop_supplies_pct').eq('id', session.orgId).maybeSingle();
+        if(!ye && y){ sf.value = Number(y.shop_supplies_pct) > 0 ? Number(y.shop_supplies_pct) : ''; sf.dataset.ready = '1'; } else { const f = document.getElementById('billingSuppliesField'); if(f) f.classList.add('hidden'); } } }
     if(ef || wf){ const { data: x, error: xe } = await sb.from('organizations').select('epa_fee, waste_tire_fee').eq('id', session.orgId).maybeSingle();
       if(!xe && x){ if(ef){ ef.value = x.epa_fee != null ? Number(x.epa_fee) : ''; ef.dataset.ready = '1'; } if(wf){ wf.value = x.waste_tire_fee != null ? Number(x.waste_tire_fee) : ''; wf.dataset.ready = '1'; } }
       else [document.getElementById('billingEpaField'), document.getElementById('billingWasteTireField')].forEach(f => f && f.classList.add('hidden')); } }
@@ -2263,6 +2266,8 @@ function billingRatesUpdate(){
   const ef = document.getElementById('billingEpaFee'), wf = document.getElementById('billingWasteTire');
   if(ef && ef.dataset.ready === '1'){ const v = parseFloat(ef.value); out.epa_fee = Number.isFinite(v) && v > 0 ? Math.round(Math.min(1000, v) * 100) / 100 : null; }
   if(wf && wf.dataset.ready === '1'){ const v = parseFloat(wf.value); out.waste_tire_fee = Number.isFinite(v) && v > 0 ? Math.round(Math.min(1000, v) * 100) / 100 : null; }
+  const sf = document.getElementById('billingSupplies');
+  if(sf && sf.dataset.ready === '1'){ const v = parseFloat(sf.value); out.shop_supplies_pct = Number.isFinite(v) && v > 0 ? Math.round(Math.min(50, v) * 10) / 10 : 0; }
   return out;
 }
 async function saveBillingProfile(){

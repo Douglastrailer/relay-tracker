@@ -466,3 +466,11 @@ html[data-design="2"] body.in-app .wo3-ls.is-pending{ background-color:#EEF1F3; 
 html[data-design="2"] body.in-app .wo3-ls.is-paused{ background-color:#FEF4E2; color:#B45309; } html[data-design="2"] body.in-app .wo3-ls.is-complete{ background-color:#E8F7EE; color:#15803D; }
 html[data-design="2"][data-theme="dark"] body.in-app .wo3-ls.is-pending{ background-color:rgba(255,255,255,.08); color:#C9D2D8; } html[data-design="2"][data-theme="dark"] body.in-app .wo3-ls.is-in_progress{ background-color:rgba(8,145,178,.25); color:#7FD3DE; }
 html[data-design="2"][data-theme="dark"] body.in-app .wo3-ls.is-paused{ background-color:#3A2A0A; color:#F7C977; } html[data-design="2"][data-theme="dark"] body.in-app .wo3-ls.is-complete{ background-color:#123D2E; color:#6FDDAF; }
+/* v2.61: no blur on the work order's top bar and the board columns (heavy for Safari); the sidebar and top bar keep theirs */
+html[data-design="2"] body.in-app .wo3-top{ backdrop-filter:none; -webkit-backdrop-filter:none; background:#fff; }
+html[data-design="2"][data-theme="dark"] body.in-app .wo3-top{ background:#15232A; }
+html[data-design="2"] body.in-app .wo4-col{ backdrop-filter:none; -webkit-backdrop-filter:none; }
+html[data-design="2"] body.in-app .wo4-grp{ backdrop-filter:none; -webkit-backdrop-filter:none; }
+/* v2.61: the stage colour down the board card's left edge in the glass design (v2.55 cards back) */
+html[data-design="2"] body.in-app .wo4-card{ border-left-color:var(--c); }
+html[data-design="2"] body.in-app .wo4-card.is-req{ border-left-color:#7C3AED; }

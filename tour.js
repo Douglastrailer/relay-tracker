@@ -97,7 +97,7 @@ function maybeStartTour(){
   if(!session || session.role !== 'shop' || session.staffRole !== 'owner') return;
   let done = false; try { done = localStorage.getItem('relay.tour.done.' + session.id) === '1'; } catch(_){ done = true; }
   if(done || document.getElementById('setupGate')) return;
-  setTimeout(() => { if(!document.getElementById('setupGate') && tourIdx < 0) startTour(); }, 1500);
+  return;   // v2.61 (Douglas: things popping up on the dashboard): the tour no longer starts by itself; Help → Take the tour starts it
 }
 
 function initHelpExtras(){

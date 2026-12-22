@@ -168,6 +168,7 @@ function wo3Arrange(job, ctx){
   wo3LoadInspection(job, ctx);
   wo3LoadPhotos(job);
   wo3Flags(job, c);
+  if(typeof wo5Enhance === 'function') wo5Enhance(job, ctx);   // v2.61: the rest of BigShop's work order (wo5.js)
   return true;
 }
 let wo3Ctx = null;
@@ -201,6 +202,13 @@ async function wo3NatDraft(btn){
 async function wo3Convert(job, quiet){
   await wo3Flush();
   const W = wo3W; if(!W || !W.billing) return null;
+  if(typeof w5InvoiceCheck === 'function' && !w5InvoiceCheck(job)) return null;   // v2.61: BigShop's checks before Invoiced
+  if(!['complete', 'invoiced', 'paid'].includes(job.status)){
+    if(!(await relayConfirm({ title: wo3T('The work is not complete'), message: wo3T('Mark the work order Work completed and make the invoice?'), confirmText: wo3T('Complete and invoice') }))) return null;
+    const { error: ce } = await sb.from('jobs').update({ status: 'complete' }).eq('id', job.id);
+    if(ce){ if(typeof relayFail === 'function') relayFail(ce, 'Could not complete the work order'); return null; }
+    job.status = 'complete';
+  }
   let doc = W.doc;
   if(doc && doc.kind === 'invoice') return Number(doc.id);
   if(!doc){
@@ -351,7 +359,7 @@ function wo3Bar(job){
     <details class="row-more wo3-more"><summary class="ghost-btn" aria-label="${esc(wo3T('More work order actions'))}">${esc(wo3T('More'))} ⋯</summary><div class="row-menu" id="wo3MoreMenu"></div></details>
     <button type="button" class="wo3-icon" id="wo3Hist" title="${esc(wo3T('History'))}" aria-label="${esc(wo3T('History'))}">⟲</button>`;
   const old = () => [...document.querySelectorAll('#roBody .wo3-old-acts button')];
-  const pr = document.getElementById('wo3Print'); if(pr) pr.onclick = () => { const o = document.getElementById('woActPrint'); if(o) o.click(); };
+  const pr = document.getElementById('wo3Print'); if(pr) pr.onclick = () => { if(typeof w5Print === 'function') return w5Print(job); const o = document.getElementById('woActPrint'); if(o) o.click(); };   // v2.61: BigShop's Print window
   const sd = document.getElementById('wo3Send'); if(sd) sd.onclick = () => wo3Send();
   const hi = document.getElementById('wo3Hist'); if(hi) hi.onclick = () => { if(typeof showWoTab === 'function') showWoTab('history'); };
   const more = tb.querySelector('.wo3-more');
@@ -537,6 +545,7 @@ function wo3StatusCard(job){
   const od = document.getElementById('wo3OpenDoc'); if(od) od.onclick = () => { const w = document.getElementById('wo3Work'); if(w) w.scrollIntoView({ behavior: 'smooth', block: 'start' }); };   // v2.58: its lines are the Services card
   const cv = document.getElementById('wo3Convert'); if(cv) cv.onclick = () => wo3Convert(job);
   if(billing) wo3OtherDocs(job, doc);
+  if(typeof w5AfterStatus === 'function') w5AfterStatus(job);   // v2.61: Convert from Invoice (wo5.js)
 }
 
 async function wo3LoadInspection(job, ctx){
@@ -767,6 +776,7 @@ function wo3RenderWork(){
     inp.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); inp.blur(); } });
   });
   if(edit && lines.some(l => l.item_type === 'part')) wo3LoadParts();
+  if(typeof wo5AfterRender === 'function') wo5AfterRender();   // v2.61: No Duplicates, service notes, Shop supplies %, drag (wo5.js)
 }
 
 // a labor line's status or technician: while typing it saves with the lines; otherwise straight away (wo_line_set)
@@ -804,6 +814,7 @@ async function wo3SvcAction(a, k){
     W.lines = W.lines.filter(l => l._s !== sv.k); W.svcs = W.svcs.filter(x => x.k !== sv.k);
     wo3RenderWork(); if(has) wo3SaveSoon(0); return;
   }
+  if(a === 'tpl' && typeof w5SaveTemplate === 'function') return w5SaveTemplate(k);   // v2.61: BigShop's Save Service as Template window
   if(a === 'tpl'){
     const lines = W.lines.filter(l => l._s === sv.k && (l.description || '').trim()).map(l => ({ item_type: l.item_type, description: l.description, quantity: Number(l.quantity), unit_price: Number(l.unit_price), taxable: !!l.taxable }));
     const name = (sv.title || '').trim() || wo3T('Saved service');
@@ -951,6 +962,9 @@ async function wo3SaveLines(){
   const bad = W.lines.find(l => (l.description || '').trim() && !(Number(l.quantity) > 0));
   const say = t => { const s = document.getElementById('wo3Saved'); if(s) s.textContent = t; };
   if(bad){ say(wo3T('Each line needs a quantity above 0.')); return; }
+  const n0 = W.lines.length, sup0 = W.lines.filter(l => /^Shop supplies \(/.test(l.description || '')).map(l => l.unit_price + '/' + l._s).join();
+  if(typeof wo5BeforeSave === 'function') await wo5BeforeSave(W);   // v2.61: each service's Shop supplies % line
+  const supChanged = W.lines.length !== n0 || W.lines.filter(l => /^Shop supplies \(/.test(l.description || '')).map(l => l.unit_price + '/' + l._s).join() !== sup0;
   let docId = W.doc && W.doc.id;
   if(!docId){
     if(!W.lines.some(l => (l.description || '').trim())){ say(''); return; }
@@ -972,7 +986,7 @@ async function wo3SaveLines(){
   const { data: doc } = await sb.from('invoices').select('id, kind, status, doc_number, subtotal, tax_amount, tax_rate, discount_amount, total, amount_paid, credited_amount, written_off_amount, customer_email, approval_token').eq('id', docId).maybeSingle();
   if(wo3W !== W) return;
   const first = !W.doc; W.doc = doc || W.doc;
-  if(first) wo3RenderWork();
+  if(first || supChanged) wo3RenderWork();
   say(wo3T('Saved'));
   wo3Money_(W.job, W.doc, W.lines.filter(l => (l.description || '').trim()), W.billing);
 }
