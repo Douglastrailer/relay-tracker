@@ -5387,3 +5387,51 @@ html[data-theme="dark"] .wd-links .is-del{ color:#FF9B8A; } html[data-theme="dar
 @media (max-width:1000px){ .wd-duo, .pg-page #estBody.wd-est{ grid-template-columns:minmax(0,1fr); } .wd-eright{ position:static; margin-top:14px; } .wd-view{ padding:0 10px 80px; } .wd-vbar{ margin:0 -10px 12px; padding:10px; } .wd-vbar .wd-seg, .wd-sheetbar{ display:none; } .wd-duo .wd-wait{ min-height:360px; }
   .wd-duo{ gap:10px; } .wd-duo .wd-rail{ order:-1; position:static; display:grid; grid-template-columns:1fr 1fr; } .wd-rail > .wd-acts, .wd-rail > .wd-rest{ grid-column:1 / -1; } .wd-rail > .wd-card:only-of-type{ grid-column:1 / -1; } .wd-acts{ flex-flow:row wrap; padding:10px; } .wd-acts > button{ flex:1 1 30%; width:auto; } .wd-half{ flex:1 1 40%; } .wd-acts .wd-note{ width:100%; } .wd-links{ width:100%; flex-flow:row wrap; gap:2px 16px; } }
 @media (max-width:480px){ .wd-rail .wd-card, .wd-rail button.wd-card:hover{ grid-template-columns:minmax(0,1fr); } .wd-rail .wd-card :is(.wd-l,.wd-t,.wd-no,.wd-sum){ grid-area:auto / 1; justify-self:start; } }
+
+/* ---------------- v2.67 phone (Douglas 22 Dec 2026, 4 iPhone pictures: "make it more phone friendly") ---------------- */
+@media (max-width:760px){
+  /* an iPhone zooms in when a box smaller than 16px is tapped, and then the page slides sideways */
+  body.in-app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea){ font-size:16px !important; }
+  /* Send: one page that scrolls as a whole: how to send first, the preview under it, Send always at the bottom of the screen */
+  .sd-modal.wp-view{ padding:0 0 calc(84px + env(safe-area-inset-bottom, 0px)); background:#fff; overflow-x:hidden; }
+  .sd-modal.wp-view > .sd-card{ height:auto !important; min-height:100%; background:transparent; border-radius:0; box-shadow:none; display:block; }
+  .sd-modal .sd-head{ padding:12px 14px; } .sd-modal .sd-head h3{ font-size:16px; overflow-wrap:anywhere; }
+  .sd-modal .sd-cols{ display:flex; flex-direction:column; }
+  .sd-modal .sd-how{ order:1; overflow:visible; padding:10px 14px 18px; } .sd-modal .sd-paperwrap{ order:2; min-height:0; border:0; border-top:1px solid var(--line, #E3E8EC); }
+  .sd-modal .sd-paper{ overflow:visible; min-height:0; flex:none; padding:4px 12px 20px; } .sd-modal .sd-paper canvas{ width:100% !important; height:auto !important; } .sd-modal .sd-wait{ padding:40px 0; }
+  .sd-modal .sd-ptools{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; padding:14px 12px 10px; } .sd-modal .sd-ptools > b{ grid-column:1 / 3; font-size:14px; } .sd-modal .sd-pages{ text-align:right; align-self:center; }
+  .sd-modal .sd-tool{ margin:0; min-height:42px; padding:0 6px; justify-content:center; gap:5px; text-align:center; line-height:1.15; }
+  .sd-modal .sd-in{ min-height:46px; } .sd-modal .sd-link{ min-height:40px; } .sd-modal .sd-opt input{ width:22px; height:22px; margin-top:1px; flex:none; }
+  .sd-modal .sd-foot{ position:fixed; left:0; right:0; bottom:0; z-index:3; margin:0; padding:10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background:#fff; border-top:1px solid var(--line, #E3E8EC); box-shadow:0 -10px 20px -18px rgba(13,60,70,.6); }
+  .sd-modal .sd-foot > button{ min-height:48px; flex:1; justify-content:center; } .sd-modal .sd-foot .sd-go{ flex:2; font-size:16px; } html[data-theme="dark"] :is(.sd-modal.wp-view, .sd-modal .sd-foot){ background:#15232A; }
+  body:has(.sd-modal) .assist-fab, body:has(.wo3-more[open]) .assist-fab{ display:none; }
+
+  /* the work order: nothing moves sideways, no handle over the text */
+  #roModal, #roModal .modal-card.ro-card{ overflow-x:clip; } .modal-overlay.ro-overlay > .modal-card.ro-card:has(.wp)::before{ display:none; }
+  .wp .wo3-bar{ position:relative; display:flex; flex-wrap:nowrap; gap:8px; } .wp .wo3-bar > *{ flex:1 1 0; min-width:0; } .wp .wo3-bar > button, .wp .wo3-top .wo3-more > summary{ width:100%; height:44px; min-height:44px; justify-content:center; margin:0; }
+  .wp .wo3-bar details.wo3-more{ position:static !important; } .wp .wo3-bar .wo3-more .row-menu{ left:0 !important; right:0 !important; right:0; top:calc(100% + 6px); min-width:0; width:auto; max-width:none; z-index:60; } .wp .wo3-more .row-menu > *{ min-height:44px; display:flex; align-items:center; width:100%; text-align:left; }
+  /* all five steps at once */
+  .wp .wo3-steps{ overflow:visible; width:100%; } .wp .wo3-steps .wo3-st{ flex:1 1 0; min-width:0; min-height:48px; padding:4px 7px 4px 13px; font-size:10.5px; line-height:1.15; white-space:normal; overflow-wrap:normal; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .wp .wo3-steps .wo3-st:first-child{ padding-left:6px; } .wp .wo3-st small{ margin:2px 0 0; font-size:9.5px; } .wp .wo3-st small::before{ content:none; }
+  /* all six parts at once */
+  .wp .wp-tabs{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; overflow:visible; border:0; } .wp .wp-tabs button, .wp .wp-tabs button:hover{ min-height:44px; padding:4px 6px; font-size:12.5px; line-height:1.15; white-space:normal; text-align:center; border:1px solid var(--line, #DCE5E9); border-radius:10px; background:var(--panel, #fff); }
+  .wp .wp-tabs button.is-on, .wp .wp-tabs button.is-on:hover{ background:#0D5C6E; border-color:#0D5C6E; color:#fff; } .wp .wp-tabs button.is-on i{ background:rgba(255,255,255,.22); }
+  /* services: every labor and part line is a small card, nothing is cut */
+  .wp .wo3-svc-head{ flex-wrap:wrap; } .wp .wo3-svc-head :is(h4, .wo3-svc-title){ flex:1 1 100px; min-width:0; overflow-wrap:anywhere; }
+  .wp .wo3-kt{ margin:8px 6px; overflow:visible; } .wp .wo3-kt .wo3-t, .wp .wo3-kt .wo3-t tbody{ display:block; width:100%; min-width:0; } .wp .wo3-kt .wo3-t thead{ display:none; }
+  .wp .wo3-kt .wo3-t tbody tr[data-i]{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 6px; padding:10px; position:relative; } .wp .wo3-kt .wo3-t tbody tr[data-i] + tr[data-i]{ border-top:1px solid rgba(13,92,110,.16); }
+  .wp .wo3-kt .wo3-t tbody tr[data-i] > td{ display:block; width:auto; min-width:0; max-width:none; padding:0; border:0; } .wp .wo3-kt .wo3-t tbody tr[data-i] > td.wo3-ki{ display:none; }
+  .wp .wo3-kt .wo3-t tbody tr[data-i] > td:nth-child(2){ flex:1 1 100%; font-weight:700; font-size:14.5px; overflow-wrap:anywhere; } .wp .wo3-kt .wo3-t tbody tr[data-i]:has(.wo3-c-x) > td:nth-child(2){ padding-right:46px; }
+  .wp .wo3-kt .wo3-t tbody tr[data-i] > td.wo3-c-x{ position:absolute; top:2px; right:4px; } .wp .wo3-kt td.wo3-c-x .wo3-del{ width:40px; height:40px; }
+  .wp .wo3-kt .wo3-t tbody tr[data-i] > td.wo3-st2{ flex:1 1 100%; display:flex; flex-wrap:wrap; align-items:center; gap:8px; } .wp .wo3-kt td.wo3-st2 > *{ position:static; margin:0; } .wp .wo3-kt td.wo3-st2 select{ flex:1 1 130px; width:auto; max-width:none; min-height:42px; }
+  .wp .wo3-kt .wo3-t tbody tr[data-i] > td.wo3-tech{ flex:1 1 100%; } .wp .wo3-kt td.wo3-tech select{ width:100%; max-width:none; min-height:42px; }
+  .wp .wo3-kt .wo3-t tbody tr[data-i] > td:is(.wo3-pn, .wo3-res){ flex:1 1 40%; } .wp .wo3-kt td.wo3-res:has(.wo3-ph), .wp .wo3-kt td.wo3-res:has(.wo3-ph) + td:empty{ display:none !important; } .wp .wo3-kt td.wo3-res .wo3-resbtn{ min-height:38px; }
+  .wp .wo3-kt .wo3-t tbody tr[data-i] > td.wo3-num{ flex:1 1 0; min-width:46px; text-align:left; align-self:flex-start; } .wp .wo3-kt .wo3-t tbody tr[data-i] > td.wo3-num:has([data-f="unit_price"]){ flex:1.7 1 0; min-width:92px; } .wp .wo3-kt .wo3-t tbody tr[data-i] > td.wo3-tot{ flex:1.4 1 0; } .wp .wo3-kt .wo3-t tbody tr[data-i] > td.wo3-num::before{ display:block; content:attr(data-l); margin:0 0 3px; font:700 10px/1.2 var(--font, inherit); letter-spacing:.05em; text-transform:uppercase; color:var(--ink-soft, #53666E); text-align:left; }
+  .wp .wo3-kt .wo3-t tbody tr[data-i] > td.wo3-tot{ text-align:right; } .wp .wo3-kt .wo3-t tbody tr[data-i] > td.wo3-tot::before{ text-align:right; }
+  .wp .wo3-kt td .wo3-in, .wp .wo3-kt td.wo3-num .wo3-in-n, .wp .wo3-kt td.wo3-num .wo3-in-n[data-f="unit_price"], .wp .k-labor td.wo3-exp .wo3-in-n{ width:100%; min-width:0; min-height:42px; box-sizing:border-box; } .wp .wo3-kt td.wo3-num .wo3-in-n{ padding-left:6px; padding-right:4px; text-align:left; font-family:inherit; border:1px solid var(--line, #DCE5E9); background:#fff; -moz-appearance:textfield; } .wp .wo3-kt .wo3-in-n::-webkit-inner-spin-button{ display:none; } html[data-theme="dark"] .wp .wo3-kt td.wo3-num .wo3-in-n{ background:rgba(255,255,255,.06); }
+  .wp .wo3-kt .wo3-t tbody tr[data-i] > td.wo3-pn{ flex:1 1 48%; } .wp .wo3-kt .wo3-t tbody tr[data-i] > td.wo3-res{ flex:1 1 44%; text-align:right; } .wp .wo3-kt .wo3-t tbody tr[data-i]:not(:has(.wo3-resbtn)) > td.wo3-pn{ flex-basis:100%; }
+  .wp .wo3-kt td.wo3-exp .w6-aihrs{ display:block; margin:6px 0 0; width:36px; height:32px; }
+  .wp .wo3-svc-head{ position:relative; } .wp .wo3-svc-head .wo3-svc-total{ margin-left:auto !important; } .wp .wo3-svc-head .wo3-svc-more .row-menu{ left:auto; right:0; } .wp .wo3-svc-head .wo3-svc-more > summary{ min-width:40px; min-height:36px; } .wp .wo3-svc-more .row-menu > *{ min-height:44px; }
+  .wp .wo3-chiprow .wo3-add, .wp .wp-addmore > summary{ min-height:42px; display:inline-flex; align-items:center; }
+}
+html[data-theme="dark"] .wp .wo3-top :is(a, .wo3-lnk){ color:#7FD0DF; } html[data-theme="dark"] .wp-ai summary{ color:#B9A2FF; } html[data-theme="dark"] .w6-aihrs{ background:rgba(127,208,223,.12); border-color:rgba(127,208,223,.3); color:#7FD0DF; }

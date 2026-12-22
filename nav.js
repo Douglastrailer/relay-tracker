@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.66', date: '2026-12-22', note: 'Estimates and invoices big and easy to read' };
+const RELAY_VERSION = { n: '2.67', date: '2026-12-22', note: 'Made for phones' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.67', '22 Dec 2026', ['Made for phones: the Send page shows the email and text first, the preview under it, and Send always at the bottom. On a work order the menu stays on the screen, all steps and tabs are visible, and every labor and part line is a small card with nothing cut off.']],
   ['2.66', '22 Dec 2026', ['Estimates and invoices are big and easy to read. On a work order the paper has its buttons beside it. On Estimates & invoices, click a row and the paper opens over the whole page, with Whole page and next / previous. A new estimate or invoice opens the work order itself, ready for the work. A payment shows in the list right away. The top of a work order no longer lets the page show through.']],
   ['2.65', '22 Dec 2026', ['One work order has one estimate and one invoice. See both on the new Estimate & invoice tab, exactly as the customer sees them, and change, print or send them there. The Estimates & invoices page shows one row per work order with the paper next to it. Send opens at once. The board shows the hours worked on each job. The status moves by itself, with Undo, and you choose the rules in Settings → Work order status.']],
   ['2.64', '22 Dec 2026', ['The work order is a simple page now, not a pop-up: one status line, tabs (Work, Inspection, Photos & files, Messages, History), one money card and one details card where you change the technician, priority and due date. Send, Print, Record payment, the receipt and edit forms open as pages with a back arrow; questions show next to the button you pressed. Nothing was removed: the rest is under More details, + More and the More menu.']],
