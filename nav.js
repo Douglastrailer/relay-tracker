@@ -7,9 +7,11 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.58', date: '2026-12-21', note: 'Stay on the work order' };
+const RELAY_VERSION = { n: '2.60', date: '2026-12-21', note: 'Send with the paper, customer and vehicle, Rewrite' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.60', '21 Dec 2026', ['Work order: Send shows the real estimate or invoice on the left, as the customer gets it, with Print and Download (also from the estimate and invoice editor). Change the customer and the vehicle on the work order: pick one, or add one with the VIN (Relay fills year, make, model and engine) or Scan it. ✦ Rewrite next to the complaint, findings, cause, correction and service names. ✦ Draft with Natasha adds her suggested work as a new service. No more jumping after Convert or a payment.']],
+  ['2.59', '21 Dec 2026', ['Work order: after Convert or a payment it refreshes in place and stays where you were (no Loading, no jump). Escape in the payments window closes only that window. The payment form opens ready to fill in. The part list stays right under its box.']],
   ['2.58', '21 Dec 2026', ['Work order: Convert to invoice and Invoice + Pay stay on the work order (no jumping to the old page). The estimate’s services and parts become the invoice. Payments open in a window on top of the work order. Other estimates and invoices of the work order are listed under Order status and open as a PDF.']],
   ['2.57', '20 Dec 2026', ['Work order: parts are added in one place, the Services card, and count in the estimate and invoice. Clicking a part line lists your parts (it also works in Safari). Parts taken from stock the old way show in a box with Add to the estimate. A work order with an old empty estimate shows its newest estimate or invoice.']],
   ['2.56', '19 Dec 2026', ['Sidebar and Work orders board cards back as they were; the unit strip on a work order no longer covers the page when you scroll.']],

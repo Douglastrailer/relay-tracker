@@ -156,7 +156,8 @@ function wo3Arrange(job, ctx){
   const viewUnit = () => { if(u && typeof openUnitHistory === 'function') openUnitHistory(u.id); };
   if(cl) cl.onclick = viewCust; if(ul) ul.onclick = viewUnit;
   wrap.querySelectorAll('[data-view]').forEach(b => b.onclick = () => (b.dataset.view === 'cust' ? viewCust() : viewUnit()));
-  wrap.querySelectorAll('[data-change]').forEach(b => b.onclick = () => { if(typeof showWoTab === 'function') showWoTab('overview'); const e = document.getElementById('woEditBtn'); if(e) e.click(); });
+  wrap.querySelectorAll('[data-change]').forEach(b => b.onclick = () => { if(typeof wo3CustVeh === 'function') return wo3CustVeh(job);   // v2.60: pick or add the customer and the vehicle here (VIN lookup / scan)
+    if(typeof showWoTab === 'function') showWoTab('overview'); const e = document.getElementById('woEditBtn'); if(e) e.click(); });
   const ti = document.getElementById('wo3Title');   // v2.52 (0113): the work order name, saved as you leave the box
   if(ti){ ti.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); ti.blur(); } });
     ti.addEventListener('change', async () => { const v = ti.value.trim().slice(0, 200) || null; const { error } = await sb.from('jobs').update({ title: v }).eq('id', job.id);
@@ -170,6 +171,30 @@ function wo3Arrange(job, ctx){
   return true;
 }
 let wo3Ctx = null;
+
+// v2.60: Natasha drafts the work into THIS work order's estimate (a new service with her lines), instead of a separate estimate
+async function wo3NatDraft(btn){
+  const W = wo3W; if(!W || !W.edit) return;
+  btn.disabled = true; const old = btn.textContent; btn.textContent = '✦ ' + wo3T('Natasha is drafting…');
+  const reset = () => { btn.disabled = false; btn.textContent = old; };
+  let data = null, msg = null;
+  try {
+    const r = await sb.functions.invoke('assistant', { body: { mode: 'draft_estimate', job_id: W.job.id } });
+    data = r.data; msg = data && data.error;
+    if(r.error){ msg = r.error.message; try { const b = r.error.context && typeof r.error.context.json === 'function' ? await r.error.context.clone().json() : null; if(b && b.error) msg = b.error; } catch(_){} }
+  } catch(e){ msg = e && e.message ? e.message : String(e); }
+  if(!wo3W || wo3W !== W){ return; }
+  reset();
+  if(msg){ if(typeof relayNotice === 'function') relayNotice(msg, { kind: 'info', title: 'Natasha' }); return; }
+  if(!data || !data.lines || !data.lines.length){ if(typeof relayNotice === 'function') relayNotice(wo3T('Natasha could not suggest lines from this complaint and diagnosis.') + (data && data.note ? '\n\n' + data.note : ''), { kind: 'info', title: 'Natasha' }); return; }
+  const k = 's' + (W.n++); W.svcs.push({ k, title: String(W.job.title || (W.job.complaint || '').split('\n')[0] || wo3T('Work')).slice(0, 120) });
+  data.lines.forEach(l => W.lines.push({ item_type: l.item_type || 'labor', line_kind: null, description: l.description || '', quantity: Number(l.quantity) || 1, unit_price: Number(l.unit_price) || 0,
+    taxable: !!l.taxable, item_id: l.item_id || null, _pn: '', _s: k, line_status: (l.item_type || 'labor') === 'labor' ? 'pending' : null }));
+  W.closed[k] = false;
+  wo3RenderWork(); wo3SaveSoon(0);
+  if(typeof recordsToast === 'function') recordsToast(wo3T('Natasha added her draft as a new service. Check the prices.'));
+  if(data.note && typeof relayNotice === 'function') relayNotice(data.note, { kind: 'info', title: 'Natasha' });
+}
 
 // ---------------- v2.58 (fix plan step 2): stay on the work order ----------------
 // Convert to invoice: the estimate's lines (services, parts with their stock link) become the invoice, and the work order shows it.
@@ -208,13 +233,15 @@ async function wo3PayWindow(job, invId){
   ov.innerHTML = `<div class="wo3-modal-card"><div class="wo3-modal-head"><div><h3>${esc(wo3T('Payments'))} · <span class="wo3-mono">${esc(doc.doc_number || '')}</span></h3><p class="wo3-sub">${esc(doc.customer_name || '')}</p></div><button type="button" class="wo3-icon" data-x aria-label="${esc(wo3T('Close'))}">×</button></div>
     <div class="wo3-paybody"><div id="estPayments"></div></div></div>`;
   document.body.appendChild(ov);
-  const close = (reload) => { ov.remove(); window.payAfterHook = null; document.removeEventListener('keydown', onKey); if(reload && typeof openRepairOrder === 'function') openRepairOrder(job.id); };
-  const onKey = e => { if(e.key === 'Escape') close(true); };
-  document.addEventListener('keydown', onKey);
+  const close = (reload) => { ov.remove(); window.payAfterHook = null; document.removeEventListener('keydown', onKey, true); if(reload && typeof openRepairOrder === 'function') openRepairOrder(job.id); };
+  const onKey = e => { if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(true); } };   // v2.59: only this window, not the work order behind it
+  document.addEventListener('keydown', onKey, true);
   ov.querySelector('[data-x]').onclick = () => close(true);
   window.payAfterHook = () => { close(true); return true; };   // after a payment, refund or write-off: back to the work order, refreshed
   window.wo3PayOpen = true;
   try { if(typeof loadInvoicePayments === 'function') await loadInvoicePayments(doc); } finally { window.wo3PayOpen = false; }
+  const pf = ov.querySelector('#payForm'); if(pf) pf.classList.remove('pay-collapsed');   // v2.59: the glass design folds the form until asked; here it is what you came for
+  const amt = ov.querySelector('#payAmt'); if(amt){ amt.focus(); if(amt.select) amt.select(); }
 }
 // the work order's other estimates and invoices (older ones, converted ones): listed under Order status, viewed as a PDF in place
 async function wo3OtherDocs(job, doc){
@@ -245,6 +272,16 @@ function wo3OldPartsToEstimate(){
   wo3RenderWork(); wo3SaveSoon(0);
 }
 // the part search under a part line's box: your parts by name or part number, with price and stock; or keep what you typed
+// v2.59: the list sits right under its box, on screen (fixed), and follows the box when the work order scrolls
+function wo3PartPlace(inp, pop){
+  if(!inp.isConnected){ wo3PartPopHide(); return; }
+  const r = inp.getBoundingClientRect(), h = window.innerHeight || 800;
+  if(r.bottom < 0 || r.top > h){ pop.style.visibility = 'hidden'; return; }
+  pop.style.visibility = '';
+  const below = h - r.bottom > 240 || r.top < 260;
+  pop.style.left = Math.round(r.left) + 'px'; pop.style.minWidth = Math.max(280, Math.round(r.width)) + 'px';
+  pop.style.top = below ? Math.round(r.bottom + 4) + 'px' : ''; pop.style.bottom = below ? '' : Math.round(h - r.top + 4) + 'px';
+}
 function wo3PartPopHide(){ const p = document.getElementById('wo3PartPop'); if(p) p.remove(); }
 async function wo3PartPop(inp){
   if(!wo3W) return;
@@ -254,8 +291,9 @@ async function wo3PartPop(inp){
   const list = (wo3W.parts || []).filter(p => !q || (p.name + ' ' + (p.part_number || '')).toLowerCase().includes(q)).slice(0, 8);
   let pop = document.getElementById('wo3PartPop');
   if(!pop){ pop = document.createElement('div'); pop.id = 'wo3PartPop'; pop.className = 'wo3-pp'; pop.setAttribute('role', 'listbox'); document.body.appendChild(pop); }
-  const r = inp.getBoundingClientRect();
-  pop.style.left = Math.round(r.left + window.scrollX) + 'px'; pop.style.top = Math.round(r.bottom + window.scrollY + 4) + 'px'; pop.style.minWidth = Math.max(280, Math.round(r.width)) + 'px';
+  wo3PartPlace(inp, pop);
+  if(!pop.dataset.wired){ pop.dataset.wired = '1'; const follow = () => { const p = document.getElementById('wo3PartPop'); if(p && p._inp) wo3PartPlace(p._inp, p); }; window.addEventListener('scroll', follow, true); window.addEventListener('resize', follow); }
+  pop._inp = inp;
   pop.innerHTML = list.map(p => `<button type="button" class="wo3-pp-row" role="option" data-pp="${p.id}"><span><b>${esc(p.name)}</b>${p.part_number ? ` <span class="wo3-mono">${esc(p.part_number)}</span>` : ''}</span><span class="wo3-mono">${wo3Money(p.unit_price)}</span></button>`).join('')
     + (q ? `<div class="wo3-pp-new">${esc(relayFmt('Not in your parts: keep “{t}” as typed', { t: inp.value.trim() }))}</div>` : '')
     + (!list.length && !q ? `<div class="wo3-pp-new">${esc(wo3T('No parts in your inventory yet. Type the part name.'))}</div>` : '');
@@ -338,6 +376,7 @@ async function wo3Send(){
   await wo3Flush();
   const W = wo3W;
   if(!W || !W.doc){ if(typeof relayNotice === 'function') relayNotice(wo3T('Add the work first: the estimate is made from the lines.')); return; }
+  if(typeof relaySendDoc === 'function') return relaySendDoc(Number(W.doc.id), { onDone: () => { if(typeof openRepairOrder === 'function') openRepairOrder(W.job.id); } });   // v2.60: the paper on the left
   const doc = W.doc, isInv = doc.kind === 'invoice', c = (wo3Ctx && wo3Ctx.cust) || null, u = (wo3Ctx && wo3Ctx.unit) || null;
   const live = W.lines.filter(wo3Named);
   const by = k => live.filter(l => wo3KindOf(l) === k).reduce((s, l) => s + wo3LineTotal(l), 0);
@@ -685,7 +724,7 @@ function wo3RenderWork(){
       <div class="wo3-svc-body">${tables || `<p class="wo3-svc-empty">${esc(wo3T('Add the labor, parts and fees for this service.'))}</p>`}${adds}${sumline}</div></section>`;
   }).join('');
   const searchbar = `<div class="wo3-svbar">${edit ? `<div class="wo3-search"><input type="search" id="wo3SvcSearch" placeholder="${esc(wo3T('Search services and templates…'))}" aria-label="${esc(wo3T('Search services and templates'))}" autocomplete="off"><div class="wo3-sres hidden" id="wo3SvcRes" role="listbox"></div></div>
-      <button type="button" class="wo3-plus" id="wo3AddSvcTop" aria-label="${esc(wo3T('+ Add service'))}" title="${esc(wo3T('+ Add service'))}">+</button><button type="button" class="wo3-lnk wo3-tpl" id="wo3Tpl">🔖 ${esc(wo3T('Templates'))}</button>` : `<span class="wo3-h">${esc(wo3T('Services'))}</span>`}
+      <button type="button" class="wo3-plus" id="wo3AddSvcTop" aria-label="${esc(wo3T('+ Add service'))}" title="${esc(wo3T('+ Add service'))}">+</button><button type="button" class="wo3-lnk wo3-tpl" id="wo3Tpl">🔖 ${esc(wo3T('Templates'))}</button><button type="button" class="wo3-lnk wo3-nat" id="wo3Nat" title="${esc(wo3T('Natasha suggests the labor and parts from the complaint and the diagnosis'))}">✦ ${esc(wo3T('Draft with Natasha'))}</button>` : `<span class="wo3-h">${esc(wo3T('Services'))}</span>`}
       <button type="button" class="wo3-lnk wo3-right" id="wo3Act">⟲ ${esc(wo3T('Activity'))}</button></div>`;
   const allClosed = svcs.length && svcs.every(sv => wo3W.closed[sv.k]);
   const tools = svcs.length ? `<div class="wo3-rowx wo3-tools"><button type="button" class="wo3-lnk" id="wo3Collapse">${esc(wo3T(allClosed ? 'Expand all' : 'Collapse all'))}</button>${doc ? `<span class="wo3-pill">${esc(wo3T(doc.kind === 'invoice' ? 'Invoice' : 'Estimate'))} <span class="wo3-mono">${esc(doc.doc_number || '')}</span> · ${esc(wo3T(doc.status))}</span>` : ''}${estOpen && lines.length ? `<button type="button" class="wo3-lnk wo3-right wo3-authall" id="wo3AuthAll">✓ ${esc(wo3T('Authorize all'))}</button>` : ''}</div>` : '';
@@ -715,6 +754,7 @@ function wo3RenderWork(){
   const at = document.getElementById('wo3AddSvcTop'); if(at) at.onclick = () => wo3AddService();
   const act = document.getElementById('wo3Act'); if(act) act.onclick = () => { if(typeof showWoTab === 'function') showWoTab('history'); };
   const tpl = document.getElementById('wo3Tpl'); if(tpl) tpl.onclick = () => wo3TplShow('');
+  const nat = document.getElementById('wo3Nat'); if(nat) nat.onclick = () => wo3NatDraft(nat);
   const srch = document.getElementById('wo3SvcSearch');
   if(srch){ srch.addEventListener('input', () => wo3TplShow(srch.value.trim())); srch.addEventListener('keydown', e => { if(e.key === 'Escape'){ srch.value = ''; wo3TplHide(); } }); }
   work.querySelectorAll('tr[data-i] .wo3-in[data-f="description"]').forEach(inp => {   // v2.57: a part line searches your parts as you click or type

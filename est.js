@@ -615,6 +615,7 @@ function wireEditor(editable){
     if(!(await sendCheckOk(true)) || !estCurrent) return;
     if(!(await saveEstimate())) return;
     if(!estCurrent){ return; }
+    if(typeof relaySendDoc === 'function'){ relaySendDoc(id, { onDone: () => { estEditUnlocked = null; afterChange(id); } }); return; }   // v2.60: the Send window with the paper on the left
     if(!estCurrent.doc.customer_email){ showEstError('Add the customer\'s email first.'); return; }
     if(await emailDoc(id, estCurrent.doc.customer_email)) estEditUnlocked = null;   // sent: back to read-only
     afterChange(id);
@@ -782,6 +783,7 @@ async function sendEstimate(){
   if(!(await sendCheckOk(false)) || !estCurrent) return;   // the editor may have been closed meanwhile
   if(docEditable(estCurrent.doc) && !(await saveEstimate())) return;
   const cur = estCurrent; if(!cur) return;   // saving reloads the editor: use the fresh copy, and stop if it was closed
+  if(typeof relaySendDoc === 'function') return relaySendDoc(id, { onDone: () => afterChange(id) });   // v2.60: the Send window with the paper on the left
   const { data: token, error } = await sb.rpc('send_estimate_for_approval', { p_invoice: id });
   if(error){ showEstError(error.message); return; }
   const emailEl = document.getElementById('estEmail'), email = ((emailEl && emailEl.value) || '').trim();

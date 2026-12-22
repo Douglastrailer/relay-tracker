@@ -103,3 +103,28 @@ async function viewInvoicePdfInApp(invoiceId){
     await showPdfInApp(blob, label, (d.doc_number || ((d.kind || 'invoice') + '-' + invoiceId)) + '.pdf');
   } catch(e){ fail(e.message || String(e)); }
 }
+
+// v2.60 (Send with the paper on the left): the same PDF, fetched and drawn into any box (the Send window's left side)
+async function fetchInvoicePdfBlob(invoiceId){
+  const { data: { session: s } } = await sb.auth.getSession();
+  if(!s) throw new Error('Your session expired. Refresh and sign in again.');
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/get-invoice-pdf?invoiceId=${invoiceId}`, { headers: { Authorization: `Bearer ${s.access_token}`, apikey: SUPABASE_KEY } });
+  if(!res.ok){ const b = await res.json().catch(() => ({})); throw new Error(b.error || res.statusText || 'The PDF could not be made.'); }
+  return res.blob();
+}
+async function renderPdfInto(box, blob, isCurrent){
+  const lib = await loadPdfJs();
+  const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
+  if(isCurrent && !isCurrent()) return 0;
+  box.innerHTML = '';
+  const width = Math.max(280, Math.min(box.clientWidth || 600, 900) - 16), ratio = Math.min(window.devicePixelRatio || 1, 2.5);
+  for(let n = 1; n <= doc.numPages; n++){
+    const page = await doc.getPage(n), base = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: (width / base.width) * ratio });
+    const c = document.createElement('canvas'); c.className = 'pdf-page'; c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    c.style.width = Math.floor(vp.width / ratio) + 'px'; c.setAttribute('aria-label', 'Page ' + n);
+    box.appendChild(c);
+    await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+    if(isCurrent && !isCurrent()) return n;
+  }
+  return doc.numPages;
+}

@@ -288,7 +288,10 @@ async function openRepairOrder(jobId){
   const overlay = document.getElementById('roModal');
   const body = document.getElementById('roBody');
   if(!overlay || !body) return;
-  body.innerHTML = '<div class="meta" style="padding:24px;">Loading work order…</div>';
+  // v2.59: the same work order refreshing (after Convert, a payment …) keeps what is on screen and its place until the new one is ready
+  const same = roLastJobId === jobId && !overlay.classList.contains('hidden') && !!body.querySelector('.wo3, .wo-layout');
+  const keepTop = same ? overlay.scrollTop : 0, keepBody = same ? body.scrollTop : 0;
+  if(!same) body.innerHTML = '<div class="meta" style="padding:24px;">Loading work order…</div>';
   overlay.classList.remove('hidden');
   document.body.classList.add('modal-open');
 
@@ -430,6 +433,7 @@ async function openRepairOrder(jobId){
   document.querySelectorAll('#roBody .wo-tab').forEach(t => t.onclick = () => showWoTab(t.dataset.tab));
   if(typeof showWoTab === 'function') showWoTab(roLastJobId === job.id ? woLastTab : 'overview');
   if(roLastJobId !== job.id){ const rm = document.getElementById('roModal'); if(rm) rm.scrollTop = 0; }   // v2.50: another work order opens at its top (the window kept the last one's place)
+  else if(same){ const rm = document.getElementById('roModal'), back = () => { if(roLastJobId !== job.id) return; if(rm) rm.scrollTop = keepTop; body.scrollTop = keepBody; }; requestAnimationFrame(back); setTimeout(back, 450); }   // v2.59: a refresh stays where you were (again once the work has loaded)
   roLastJobId = job.id;
   if(typeof loadWoSummary === 'function') loadWoSummary(job, { billing });
   if(isShop && typeof renderWoSide === 'function') renderWoSide(job);
