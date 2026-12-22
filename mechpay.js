@@ -146,7 +146,7 @@ function payReportHtml(data, rates, st){
 }
 function wireReport(st, rates){
   const root = document.querySelector('.mp-report'); if(!root) return;
-  root.querySelectorAll('.mp-open').forEach(b => b.onclick = () => { if(typeof closeFormSheet === 'function') closeFormSheet(); if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(b.dataset.inv)); });
+  root.querySelectorAll('.mp-open').forEach(b => b.onclick = () => { if(typeof closeFormSheet === 'function') closeFormSheet(); if(typeof openEstimateEditor === 'function') relayOpenDoc(Number(b.dataset.inv)); });
   const csv = document.getElementById('mpCsv');
   if(csv) csv.onclick = () => {
     const rows = [['Date', 'Invoice', 'Customer', 'Mechanic', 'Hours billed', 'Hours worked', 'Hours to pay', 'Rate', 'Pay']]

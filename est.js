@@ -325,6 +325,7 @@ function renderEstimateEditor(opts){
     <div class="insp-footer est-actions"><span class="est-foot-total">${esc(relayFmt(isEst ? 'Estimated total' : 'Total due'))} <b id="estFootTotal">${money2(t.total)}</b></span>${actionsHtml(doc, editable)}</div>`;
   body.dataset.doc = String(doc.id);
   Object.keys(kept).forEach(id => { const ph = document.getElementById(id); if(ph) ph.replaceWith(kept[id]); else delete kept[id]; });
+  if(typeof wdEst === 'function') wdEst(body, doc);   // v2.66: the same look as the work order (wodocs.js)
   wireEditor(editable);
   estWireSections();
   const load = (id, fn) => { if(!kept[id] && typeof fn === 'function') fn(estCurrent.doc); };
@@ -857,7 +858,7 @@ function closeEstimateEditor(){
 document.addEventListener('click', (e) => {
   if(e.target.id === 'estModal' || e.target.closest('#estClose')) closeEstimateEditor();
   const o = e.target.closest('.inv-open-editor');
-  if(o){ e.preventDefault(); openEstimateEditor(Number(o.dataset.doc)); }
+  if(o){ e.preventDefault(); relayOpenDoc(Number(o.dataset.doc)); }
 });
 document.addEventListener('keydown', (e) => {
   const o = document.getElementById('estModal');

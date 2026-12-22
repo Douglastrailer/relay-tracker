@@ -1997,7 +1997,7 @@ async function convertEstimateToInvoice(estimateId){
   const { data, error } = await sb.rpc('convert_estimate_to_invoice', { p_estimate: estimateId });
   if(error){ relayFail(error, 'Could not create the invoice'); return; }
   refreshInvoices();
-  if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(data));
+  if(typeof openEstimateEditor === 'function') relayOpenDoc(Number(data));
 }
 
 async function sendReviewRequest(invoiceId, email){

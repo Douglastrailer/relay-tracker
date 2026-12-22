@@ -398,7 +398,7 @@ async function w5Side(job){
   const tl = document.getElementById('wo3Time');
   if(tl && !tl.querySelector('#w5Due')){
     const fmt = d => { try { return new Date(d).toLocaleString(typeof relayLocale === 'function' ? relayLocale() : undefined, { month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch(_){ return ''; } };
-    tl.insertAdjacentHTML('beforeend', `<div class="w5-due"><span>◷ ${esc(W5('Due date'))}</span>${job.due_at ? `<b>${esc(fmt(job.due_at))}</b>` : ''}${locked ? '' : `<button type="button" class="w5-inline" id="w5Due">${esc(W5(job.due_at ? 'Change' : 'Add'))}</button>`}</div>`);
+    tl.insertAdjacentHTML('beforeend', `<div class="w5-due"><span>${relayIc('clock')} ${esc(W5('Due date'))}</span>${job.due_at ? `<b>${esc(fmt(job.due_at))}</b>` : ''}${locked ? '' : `<button type="button" class="w5-inline" id="w5Due">${esc(W5(job.due_at ? 'Change' : 'Add'))}</button>`}</div>`);
     const db = tl.querySelector('#w5Due');
     if(db) db.onclick = () => {
       const pad = n => String(n).padStart(2, '0'); const d = job.due_at ? new Date(job.due_at) : new Date(Date.now() + 864e5);
@@ -545,10 +545,10 @@ async function w5Print(job){
   const est = wdPick(docs, 'estimate'), inv = wdPick(docs, 'invoice');   // v2.65: the real one, not an empty newer draft
   const types = [['estimate', 'Estimate', est], ['wo', 'Work Order', est || inv], ['invoice', 'Invoice', inv], ['task', 'Task Sheet', true]].filter(t => t[2]);
   const ov = document.createElement('div'); ov.className = 'wo3-modal w5-modal'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
-  ov.innerHTML = `<div class="wo3-modal-card w5-print"><div class="wo3-modal-head"><div><h3>⎙ ${esc(W5('Print'))}</h3></div><button type="button" class="wo3-icon" data-x>×</button></div>
+  ov.innerHTML = `<div class="wo3-modal-card w5-print"><div class="wo3-modal-head"><div><h3>${relayIc('print')} ${esc(W5('Print'))}</h3></div><button type="button" class="wo3-icon" data-x>×</button></div>
     <div class="w5-print-bar"><label class="w5-f">${esc(W5('Document type'))}<select class="w5-in" id="w5PType">${types.map(([k, l]) => `<option value="${k}"${k === (inv ? 'invoice' : 'estimate') ? ' selected' : ''}>${esc(W5(l))}</option>`).join('')}</select></label></div>
     <div class="w5-print-prev" id="w5PPrev"></div>
-    <div class="wo3-modal-foot"><span class="wo3-right"></span><button type="button" class="ghost-btn" data-x>${esc(W5('Cancel'))}</button><button type="button" class="ghost-btn" id="w5PPdf">⤓ ${esc(W5('PDF'))}</button><button type="button" class="w5-btn is-pri" id="w5PGo">⎙ ${esc(W5('Print'))}</button></div></div>`;
+    <div class="wo3-modal-foot"><span class="wo3-right"></span><button type="button" class="ghost-btn" data-x>${esc(W5('Cancel'))}</button><button type="button" class="ghost-btn" id="w5PPdf">${relayIc('down')} ${esc(W5('PDF'))}</button><button type="button" class="w5-btn is-pri" id="w5PGo">${relayIc('print')} ${esc(W5('Print'))}</button></div></div>`;
   document.body.appendChild(ov);
   const close = () => ov.remove(); ov.querySelectorAll('[data-x]').forEach(b => b.onclick = close);
   const prev = ov.querySelector('#w5PPrev'); let blob = null, html = null, fname = '';

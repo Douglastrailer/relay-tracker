@@ -292,7 +292,7 @@ async function openSearchResult(kind, id){
   closeGlobalSearch();
   if(kind === 'job') return openRepairOrder(id);
   if(kind === 'unit' && typeof openUnitHistory === 'function') return openUnitHistory(id);
-  if(kind === 'doc' && typeof openEstimateEditor === 'function') return openEstimateEditor(id);
+  if(kind === 'doc' && typeof openEstimateEditor === 'function') return relayOpenDoc(id);
   if(kind === 'customer'){ goToPanel('shop-customers'); if(typeof refreshCustomersPage === 'function') await refreshCustomersPage(); if(typeof openCustomerForm === 'function') openCustomerForm(id); return; }
   if(kind === 'part'){ goToPanel('shop-inventory'); const s = document.getElementById('invSearch'); if(s){ const it = await sb.from('inventory_items').select('name').eq('id', id).maybeSingle(); s.value = it.data ? it.data.name : ''; s.dispatchEvent(new Event('input')); } }
 }
@@ -383,14 +383,14 @@ function initShopRedesign(){
 async function generateInvoiceFromWork(job){
   const { data: docs } = await sb.from('invoices').select('doc_number, id, kind, status, total').eq('job_id', job.id).order('created_at');
   const existing = (docs || []).find(d => d.kind === 'invoice' && d.status !== 'void');
-  if(existing){ openEstimateEditor(existing.id); return; }
+  if(existing){ relayOpenDoc(existing.id); return; }
   const approved = (docs || []).filter(d => d.kind === 'estimate' && d.status === 'approved').pop()
     || (docs || []).filter(d => d.kind === 'estimate' && ['draft', 'sent', 'changes_requested'].includes(d.status) && Number(d.total) > 0).pop();   // v2.65: the invoice always comes from the work order's one estimate
   if(approved){
     const { data, error } = await sb.rpc('convert_estimate_to_invoice', { p_estimate: approved.id });
     if(error){ relayFail(error, 'Could not create the invoice'); return; }
     if(typeof notifyKick === 'function') notifyKick();
-    openEstimateEditor(Number(data) || approved.id);
+    relayOpenDoc(Number(data) || approved.id);
     return;
   }
   const [custRes, orgRes, partsRes, timeRes] = await Promise.all([
@@ -420,7 +420,7 @@ async function generateInvoiceFromWork(job){
     const { error: e2 } = await sb.from('invoice_items').insert(lines);
     if(e2) relayFail(e2, 'The invoice was created, but its lines could not be added');
   }
-  openEstimateEditor(inv.id);
+  relayOpenDoc(inv.id);
 }
 
 

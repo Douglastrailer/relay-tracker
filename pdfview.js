@@ -117,7 +117,7 @@ async function renderPdfInto(box, blob, isCurrent){
   const doc = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
   if(isCurrent && !isCurrent()) return 0;
   box.innerHTML = '';
-  const width = Math.max(280, Math.min(box.clientWidth || 600, 900) - 16), ratio = Math.min(window.devicePixelRatio || 1, 2.5);
+  const width = Math.max(280, Math.min(box.clientWidth || 600, 1000) - 16), ratio = Math.min(window.devicePixelRatio || 1, 2.5);
   for(let n = 1; n <= doc.numPages; n++){
     const page = await doc.getPage(n), base = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: (width / base.width) * ratio });
     const c = document.createElement('canvas'); c.className = 'pdf-page'; c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
@@ -128,3 +128,8 @@ async function renderPdfInto(box, blob, isCurrent){
   }
   return doc.numPages;
 }
+
+// v2.66: small pictures for Print, PDF, Send ... (the old signs ⎙ ⤓ were tiny in Safari)
+const RELAY_IC = { print: '<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/>', down: '<path d="M12 3v12M7 11l5 5 5-5M4 21h16"/>', send: '<path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/>',
+  full: '<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', sync: '<path d="M20 11a8 8 0 0 0-14.5-4L3 9M3 4v5h5M4 13a8 8 0 0 0 14.5 4L21 15M21 20v-5h-5"/>', pen: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>', page: '<path d="M6 2h9l5 5v15H6zM14 2v6h6"/>' };
+function relayIc(k){ return `<svg class="r-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${RELAY_IC[k] || ''}</svg>`; }

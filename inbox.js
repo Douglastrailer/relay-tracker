@@ -174,7 +174,7 @@ function ibDrawThread(){
   if(cmp){ cmp.addEventListener('focusin', openCompose); ibWireAttach(cmp); ibWirePeople(cmp); }
   const ap = document.getElementById('ibAddPpl'); if(ap) ap.onclick = () => { const mp = document.getElementById('ibMorePpl'); if(mp) mp.classList.remove('hidden'); ap.remove(); const i = document.getElementById('ibPplIn-to'); if(i) i.focus(); };
   ibWireWide(col);
-  col.querySelectorAll('[data-ibdoc]').forEach(b => b.onclick = () => { if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(b.dataset.ibdoc)); });
+  col.querySelectorAll('[data-ibdoc]').forEach(b => b.onclick = () => { if(typeof openEstimateEditor === 'function') relayOpenDoc(Number(b.dataset.ibdoc)); });
   document.getElementById('ibUnreadBtn').onclick = async () => { const { error } = await sb.rpc(ibFn('inbox_set'), { p_conversation: c.id, p_archived: null, p_unread: true }); if(error){ relayFail(error, 'Could not mark it unread'); return; } ibClose(); ibInit(); };
   document.getElementById('ibArchive').onclick = async () => { const { error } = await sb.rpc(ibFn('inbox_set'), { p_conversation: c.id, p_archived: !c.archived, p_unread: null }); if(error){ relayFail(error, 'Could not do that'); return; }
     if(typeof recordsToast === 'function') recordsToast(c.archived ? 'Moved back to Inbox' : 'Archived'); ibClose(); ibInit(); };

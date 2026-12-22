@@ -41,7 +41,7 @@ async function relaySendDoc(docId, opts){
     <div class="sd-cols">
       <section class="sd-paperwrap" aria-label="${esc(SD_T('What the customer gets'))}">
         <div class="sd-ptools"><b>👁 ${esc(SD_T('Customer preview'))}</b><span class="sd-pages" id="sdPages"></span>
-          <button type="button" class="sd-tool" id="sdPdfToggle">${esc(SD_T('View the PDF'))}</button><button type="button" class="sd-tool" id="sdPrint" disabled>⎙ ${esc(SD_T('Print'))}</button><a class="sd-tool is-off" id="sdDl" aria-disabled="true">⤓ ${esc(SD_T('Download'))}</a></div>
+          <button type="button" class="sd-tool" id="sdPdfToggle">${esc(SD_T('View the PDF'))}</button><button type="button" class="sd-tool" id="sdPrint" disabled>${relayIc('print')} ${esc(SD_T('Print'))}</button><a class="sd-tool is-off" id="sdDl" aria-disabled="true">${relayIc('down')} ${esc(SD_T('Download'))}</a></div>
         <div class="sd-paper" id="sdCardWrap">${lines ? sdPreviewCard(doc, cust, unit, lines) : wait}</div>
         <div class="sd-paper hidden" id="sdPaper"><div class="sd-wait"><span class="scan-spin"></span>${esc(SD_T('Getting the document…'))}</div></div>
       </section>
@@ -64,7 +64,7 @@ async function relaySendDoc(docId, opts){
   document.addEventListener('keydown', onKey, true);
   ov.querySelectorAll('[data-sdx]').forEach(b => b.onclick = close);
   ov.addEventListener('click', e => { if(e.target === ov) close(); });
-  const count = () => { const n = ($('sdEmailOn').checked ? 1 : 0) + ($('sdSmsOn').checked ? 1 : 0); $('sdGo').textContent = '➤ ' + SD_T(n === 2 ? 'Send both' : 'Send'); $('sdGo').disabled = !n; };
+  const count = () => { const n = ($('sdEmailOn').checked ? 1 : 0) + ($('sdSmsOn').checked ? 1 : 0); $('sdGo').innerHTML = relayIc('send') + ' ' + esc(SD_T(n === 2 ? 'Send both' : 'Send')); $('sdGo').disabled = !n; };
   ['sdEmailOn', 'sdSmsOn'].forEach(id => $(id).onchange = count); count();
   $('sdAddEmail').onclick = () => { if(ov.querySelectorAll('.sd-extra').length >= 4) return; $('sdMore').insertAdjacentHTML('beforeend', `<div class="sd-extra"><input type="email" class="sd-in" placeholder="${esc(SD_T('another@example.com'))}" aria-label="${esc(SD_T('Email address'))}"><button type="button" class="sd-x2" aria-label="${esc(SD_T('Remove'))}">×</button></div>`);
     const row = $('sdMore').lastElementChild; row.querySelector('button').onclick = () => row.remove(); row.querySelector('input').focus(); $('sdEmailOn').checked = true; count(); };

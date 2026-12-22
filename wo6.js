@@ -364,7 +364,7 @@ async function w6Qbo(doc){
     ${data.doc_error && data.doc !== 'synced' ? `<p class="wo3-sub w6-bad">${w6Esc(data.doc_error)}</p>` : ''}
     ${doc.kind === 'invoice' ? `<div class="wo3-row"><span>${w6Esc(W6('Payments'))}</span><span class="w6-q is-${pays && ps === pays ? 'ok' : pays ? 'wait' : ''}">${w6Esc(pays ? W6('{a} of {b} synced', { a: ps, b: pays }) : W6('None yet'))}</span></div>` : ''}
     <div class="wo3-row"><span>${w6Esc(W6('Last sync'))}</span><span class="wo3-meta">${w6Esc(data.last_sync ? fmt(data.last_sync) : '—')}</span></div>
-    ${['failed', 'needs_attention'].includes(data.doc) ? `<button type="button" class="w5-btn" id="w6QboRetry">↻ ${w6Esc(W6('Sync now'))}</button>` : ''}`;
+    ${['failed', 'needs_attention'].includes(data.doc) ? `<button type="button" class="w5-btn" id="w6QboRetry">${relayIc('sync')} ${w6Esc(W6('Sync now'))}</button>` : ''}`;
   const rt = card.querySelector('#w6QboRetry');
   if(rt) rt.onclick = async () => { rt.disabled = true; const { error: e } = await sb.rpc('qbo_job_retry', { p_entity: doc.kind, p_relay: Number(doc.id) }); if(e){ rt.disabled = false; if(typeof relayFail === 'function') relayFail(e, 'Could not sync'); return; } card.dataset.key = ''; if(typeof recordsToast === 'function') recordsToast(W6('Sent to QuickBooks again')); w6Qbo(doc); };
 }
@@ -493,7 +493,7 @@ async function w6Receipt(p, ctx){
   ov.innerHTML = `<div class="wo3-modal-card w6-rcpt-card"><div class="wo3-modal-head"><div><h3>✓ ${w6Esc(W6('Payment Receipt Ready'))}</h3><p class="wo3-sub">${w6Money(p.amount)} · ${w6Esc(W.doc.doc_number || '')}</p></div><button type="button" class="wo3-icon" data-x aria-label="${w6Esc(W6('Close'))}">×</button></div>
     <div class="w6-rcpt-body"><iframe class="w6-paper" title="${w6Esc(W6('Payment receipt'))}"></iframe>
       <div class="w6-rcpt-side">
-        <button type="button" class="w5-btn is-ok" id="w6RPrint">⎙ ${w6Esc(W6('Print'))}</button>
+        <button type="button" class="w5-btn is-ok" id="w6RPrint">${relayIc('print')} ${w6Esc(W6('Print'))}</button>
         <label class="w5-f">${w6Esc(W6('Email'))}<input class="w5-in" id="w6REmail" type="email" value="${w6Esc(email)}" placeholder="customer@example.com"></label>
         <button type="button" class="w5-btn" id="w6RMail">✉ ${w6Esc(W6('Email receipt'))}</button>
         <label class="w5-f">${w6Esc(W6('Text message'))}<input class="w5-in" id="w6RPhone" type="tel" value="${w6Esc(phone)}" placeholder="+1 555 000 0000"></label>
@@ -622,7 +622,7 @@ function w6InspReport(){
   ov.classList.add('w6-full');
   const foot = body.querySelector('.insp-footer');
   if(foot && inspCurrent.insp.status === 'completed' && typeof session === 'object' && session && session.role === 'shop' && !foot.querySelector('#w6ISend')){
-    foot.insertAdjacentHTML('beforeend', `<button type="button" class="w5-btn is-ok" id="w6ISend">➤ ${w6Esc(W6('Send to Customer'))}</button>`);
+    foot.insertAdjacentHTML('beforeend', `<button type="button" class="w5-btn is-ok" id="w6ISend">${relayIc('send')} ${w6Esc(W6('Send to Customer'))}</button>`);
     foot.querySelector('#w6ISend').onclick = () => w6InspSend(inspCurrent.insp.id, inspCurrent.job);
   }
 }
@@ -635,12 +635,12 @@ async function w6InspSend(inspId, job){
   if(!cust && job.id){ try { const { data: j } = await sb.from('jobs').select('customer_id').eq('id', job.id).maybeSingle(); if(j && j.customer_id){ const { data: c } = await sb.from('customers').select('company_name, email, billing_email, phone').eq('id', j.customer_id).maybeSingle(); cust = c || null; } } catch(_){} }
   const name = (cust && cust.company_name) || job.customer || '';
   const ov = document.createElement('div'); ov.className = 'wo3-modal w6-modal w6-isend'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
-  ov.innerHTML = `<div class="wo3-modal-card w6-isend-card"><div class="wo3-modal-head"><div><h3>➤ ${w6Esc(W6('Send Inspection to Customer'))}</h3><p class="wo3-sub">${w6Esc(name)}${job.ro_number ? ' · ' + w6Esc(job.ro_number) : ''}</p></div><button type="button" class="wo3-icon" data-x aria-label="${w6Esc(W6('Close'))}">×</button></div>
+  ov.innerHTML = `<div class="wo3-modal-card w6-isend-card"><div class="wo3-modal-head"><div><h3>${relayIc('send')} ${w6Esc(W6('Send Inspection to Customer'))}</h3><p class="wo3-sub">${w6Esc(name)}${job.ro_number ? ' · ' + w6Esc(job.ro_number) : ''}</p></div><button type="button" class="wo3-icon" data-x aria-label="${w6Esc(W6('Close'))}">×</button></div>
     <div class="w6-isend-body"><label class="w5-f">${w6Esc(W6('Message'))}<textarea class="w5-in" id="w6IMsg" rows="4" maxlength="1500">${w6Esc(W6('Hi {n}, here is the inspection report for your vehicle{v}. Tap the link to see each item, the photos and what we recommend.', { n: name || W6('there'), v: job.vehicle ? ' (' + job.vehicle + ')' : '' }))}</textarea></label>
       <label class="sd-opt"><input type="checkbox" id="w6IEmailOn"${cust && (cust.billing_email || cust.email) ? ' checked' : ''}><span><b>✉ ${w6Esc(W6('Email'))}</b></span></label><input class="w5-in" id="w6IEmail" type="email" value="${w6Esc((cust && (cust.billing_email || cust.email)) || '')}" placeholder="customer@example.com">
       <label class="sd-opt"><input type="checkbox" id="w6ISmsOn"><span><b>💬 ${w6Esc(W6('Text message'))}</b><small>${w6Esc(W6('Opens your Messages app with the text and the link'))}</small></span></label><input class="w5-in" id="w6IPhone" type="tel" value="${w6Esc((cust && cust.phone) || '')}" placeholder="+1 555 000 0000">
       <p class="form-error" id="w6ISErr" role="alert"></p><p class="wo3-sub" id="w6ISOk" role="status"></p></div>
-    <div class="wo3-modal-foot"><button type="button" class="w5-btn" id="w6ICopy">🔗 ${w6Esc(W6('Copy Link'))}</button><span class="wo3-right"></span><button type="button" class="ghost-btn" data-x>${w6Esc(W6('Not now'))}</button><button type="button" class="w5-btn is-ok" id="w6IGo">➤ ${w6Esc(W6('Send'))}</button></div></div>`;
+    <div class="wo3-modal-foot"><button type="button" class="w5-btn" id="w6ICopy">🔗 ${w6Esc(W6('Copy Link'))}</button><span class="wo3-right"></span><button type="button" class="ghost-btn" data-x>${w6Esc(W6('Not now'))}</button><button type="button" class="w5-btn is-ok" id="w6IGo">${relayIc('send')} ${w6Esc(W6('Send'))}</button></div></div>`;
   document.body.appendChild(ov);
   const close = () => { ov.remove(); document.removeEventListener('keydown', key, true); };
   const key = e => { if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); } };

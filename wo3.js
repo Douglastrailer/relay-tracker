@@ -381,8 +381,8 @@ function wo3Bar(job){
   const tb = document.getElementById('wo3Bar'); if(!tb) return;
   const W = wo3W, doc = W && W.doc, isInv = doc && doc.kind === 'invoice';
   const billing = W ? W.billing : !!(wo3Ctx && wo3Ctx.billing);
-  tb.innerHTML = `${billing && job.status !== 'cancelled' ? `<button type="button" class="wo3-send" id="wo3Send" title="${esc(wo3T(isInv ? 'Send invoice' : 'Send estimate'))}">➤ ${esc(wo3T('Send'))}</button>` : ''}
-    <button type="button" class="ghost-btn" id="wo3Print">⎙ ${esc(wo3T('Print'))}</button>
+  tb.innerHTML = `${billing && job.status !== 'cancelled' ? `<button type="button" class="wo3-send" id="wo3Send" title="${esc(wo3T(isInv ? 'Send invoice' : 'Send estimate'))}">${relayIc('send')} ${esc(wo3T('Send'))}</button>` : ''}
+    <button type="button" class="ghost-btn" id="wo3Print">${relayIc('print')} ${esc(wo3T('Print'))}</button>
     <details class="row-more wo3-more"><summary class="ghost-btn" aria-label="${esc(wo3T('More work order actions'))}">${esc(wo3T('More'))} ⋯</summary><div class="row-menu" id="wo3MoreMenu"></div></details>
     <button type="button" class="wo3-icon" id="wo3Hist" title="${esc(wo3T('History'))}" aria-label="${esc(wo3T('History'))}">⟲</button>`;
   const old = () => [...document.querySelectorAll('#roBody .wo3-old-acts button')];
@@ -459,7 +459,7 @@ async function wo3Send(){
   document.addEventListener('keydown', onKey);
   ov.querySelectorAll('[data-x]').forEach(b => b.onclick = close);
   ov.addEventListener('click', e => { if(e.target === ov) close(); });
-  const count = () => { const n = ($('wo3SndEmail').checked ? 1 : 0) + ($('wo3SndSms').checked ? 1 : 0); $('wo3SndGo').textContent = '➤ ' + relayFmt('Send ({n})', { n }); $('wo3SndGo').disabled = !n; };
+  const count = () => { const n = ($('wo3SndEmail').checked ? 1 : 0) + ($('wo3SndSms').checked ? 1 : 0); $('wo3SndGo').innerHTML = relayIc('send') + ' ' + esc(relayFmt('Send ({n})', { n })); $('wo3SndGo').disabled = !n; };
   ['wo3SndEmail', 'wo3SndSms'].forEach(id => $(id).onchange = count); count();
   $('wo3SndTo').oninput = () => { if($('wo3SndTo').value.trim()) $('wo3SndEmail').checked = true; count(); };
   $('wo3SndPhone').oninput = () => { if($('wo3SndPhone').value.trim()) $('wo3SndSms').checked = true; count(); };
@@ -573,7 +573,7 @@ function wo3StatusCard(job){
   box.innerHTML = `<div class="wo3-wf"><div class="wo3-lbl">${esc(wo3T('Workflow status'))}</div>
     ${locked ? `<div class="wo3-box1">${esc(wo3T(statusLabel(job.status)))}</div>` : `<select id="wo3Workflow" class="wo3-selx" aria-label="${esc(wo3T('Workflow status'))}">${opts.map(s => `<option value="${s}"${s === job.status ? ' selected' : ''}>${esc(wo3T(statusLabel(s)))}</option>`).join('')}</select>`}</div>
     ${billing ? `<div class="wo3-lbl wo3-mt">${esc(wo3T('Order status'))}</div>
-    ${doc ? `<button type="button" class="wo3-box1 wo3-doc" id="wo3OpenDoc">${esc(wo3T(doc.kind === 'invoice' ? 'Invoice' : 'Estimate'))} #<span class="wo3-mono">${esc(doc.doc_number || doc.id)}</span> · ${esc(wo3T(doc.status))}</button>` : `<div class="wo3-box1 wo3-ph">${esc(wo3T('No estimate yet'))}</div>`}
+    ${doc ? `<button type="button" class="wo3-box1 wo3-doc" id="wo3OpenDoc"><span class="wo3-docl">${esc(wo3T(doc.kind === 'invoice' ? 'Invoice' : 'Estimate'))} <span class="wo3-mono">${esc(doc.doc_number || '#' + doc.id)}</span></span>${typeof wdTag === 'function' ? wdTag(doc) : `<span>${esc(wo3T(doc.status))}</span>`}</button>` : `<div class="wo3-box1 wo3-ph">${esc(wo3T('No estimate yet'))}</div>`}
     ${doc && doc.kind === 'estimate' && !locked ? `<button type="button" class="wo3-box1 wo3-conv" id="wo3Convert">${esc(wo3T('Convert to invoice'))} ›</button>` : ''}` : ''}`;
   const sel = document.getElementById('wo3Workflow'); if(sel) sel.onchange = () => { if(typeof roSetStatus === 'function') roSetStatus(job, sel.value); };
   const od = document.getElementById('wo3OpenDoc'); if(od) od.onclick = () => { if(typeof wpTab === 'function' && typeof wpWrap === 'function' && wpWrap() && wpWrap().querySelector('[data-wptab="docs"]')) return wpTab('docs'); const w = document.getElementById('wo3Work'); if(w) w.scrollIntoView({ behavior: 'smooth', block: 'start' }); };   // v2.58: its lines are the Services card
@@ -1107,7 +1107,7 @@ async function wo3LoadPays(doc){
   const fmt = d => { try { return new Date(d).toLocaleDateString(typeof relayLocale === 'function' ? relayLocale() : undefined); } catch(_){ return ''; } };
   box.innerHTML = `<div class="wo3-lbl wo3-mt">${esc(wo3T('Transaction history'))}</div>` + list.map(p => `<div class="wo3-pay"><div class="wo3-rowx"><b class="wo3-mono">${wo3Money(p.amount)}</b><span class="wo3-chip wo3-right">${esc(p.method || '')}</span></div>
     <div class="wo3-meta">${esc(fmt(p.paid_on || p.created_at))}${p.reference ? ' · ' + esc(wo3T('Ref')) + ': ' + esc(p.reference) : ''}${p.note ? ' · ' + esc(p.note) : ''}</div>
-    <div class="wo3-rowx wo3-pay-acts"><button type="button" class="wo3-lnk" data-rcpt="${p.id}">⎙ ${esc(wo3T('Receipt'))}</button><button type="button" class="wo3-lnk" data-payopen="1">✎ ${esc(wo3T('Edit, void or refund'))}</button></div></div>`).join('');
+    <div class="wo3-rowx wo3-pay-acts"><button type="button" class="wo3-lnk" data-rcpt="${p.id}">${relayIc('print')} ${esc(wo3T('Receipt'))}</button><button type="button" class="wo3-lnk" data-payopen="1">✎ ${esc(wo3T('Edit, void or refund'))}</button></div></div>`).join('');
   box.querySelectorAll('[data-rcpt]').forEach(b => b.onclick = () => wo3Receipt(list.find(p => String(p.id) === b.dataset.rcpt)));
   box.querySelectorAll('[data-payopen]').forEach(b => b.onclick = () => wo3PayWindow(wo3W ? wo3W.job : { id: doc.job_id }, Number(doc.id)));
   if(typeof w6AfterPays === 'function') w6AfterPays(list);   // v2.62: change a payment's date; BigShop's receipt window (wo6.js)

@@ -315,7 +315,7 @@ async function openAnDrill(filter, title){
     <tbody>${rows.map(x => `<tr><td><button type="button" class="text-btn" data-open="${x.id}">${esc(x.doc_number || '#' + x.id)}</button> <span class="meta">${esc(relayFmt(st(x.status)))}</span></td><td>${esc(fmtDate(x.invoice_date))}</td>
       <td>${esc(x.customer || '—')}</td><td>${esc(x.unit_number || '—')}</td><td>${esc(x.mechanic || '—')}</td><td>${anMoney(x.sales)}</td><td>${anMoney(x.tax)}</td><td>${anMoney(x.total)}</td>
       <td>${Number(x.balance) > 0.004 ? `<b class="neg">${anMoney(x.balance)}</b>` : '—'}</td><td>${x.parts_cost != null ? anMoney(x.parts_cost) : Number(x.parts) ? `<span class="meta">${esc(relayFmt('cost unknown'))}</span>` : '—'}</td></tr>`).join('')}</tbody></table></div>`;
-  body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { close(); if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(b.dataset.open)); });
+  body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { close(); if(typeof openEstimateEditor === 'function') relayOpenDoc(Number(b.dataset.open)); });
   const csv = wrap.querySelector('#anDrillCsv'); csv.disabled = !rows.length;
   csv.onclick = () => anCsv('invoices', AN_ROW_HEAD, rows.map(x => [x.doc_number, x.invoice_date, st(x.status), x.customer, x.unit_number, x.mechanic, x.labor, x.parts, x.fees, x.other_fees, x.other, x.discount, x.sales, x.tax, x.total, x.paid, x.balance, x.parts_cost == null ? (Number(x.parts) ? 'unknown' : '') : x.parts_cost]));
 }

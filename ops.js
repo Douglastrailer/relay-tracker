@@ -72,7 +72,7 @@ async function openCustomerProfile(customerId){
   const b = document.getElementById('custBody');
   b.querySelectorAll('.cp-wo').forEach(x => x.onclick = () => openRepairOrder(Number(x.dataset.job)));
   b.querySelectorAll('.cp-unit').forEach(x => x.onclick = () => { if(typeof openUnitHistory === 'function') openUnitHistory(Number(x.dataset.unit)); });
-  b.querySelectorAll('.cp-doc').forEach(x => x.onclick = () => openEstimateEditor(Number(x.dataset.doc)));
+  b.querySelectorAll('.cp-doc').forEach(x => x.onclick = () => relayOpenDoc(Number(x.dataset.doc)));
   document.getElementById('cpEdit').onclick = () => { closeCustomerProfile(); if(typeof openCustomerForm === 'function') openCustomerForm(c.id); };
   document.getElementById('cpNewWo').onclick = () => {
     closeCustomerProfile();

@@ -215,7 +215,7 @@ async function wo2DecorateOrder(job, opts){
   if(edit) edit.onclick = async () => {
     const { data: id, error } = await sb.rpc('wo_document', { p_job: job.id, p_create: true });
     if(error || !id){ if(typeof relayFail === 'function') relayFail(error || { message: 'Could not open the lines.' }, 'Could not open the lines'); return; }
-    if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(id));
+    if(typeof openEstimateEditor === 'function') relayOpenDoc(Number(id));
   };
   const inv = document.getElementById('wo2InvoiceIt');
   if(inv){
@@ -226,7 +226,7 @@ async function wo2DecorateOrder(job, opts){
       inv.disabled = false; inv.classList.remove('d2-busy'); inv.textContent = wo2T('Invoice it');
       if(error || !id){ if(typeof relayFail === 'function') relayFail(error || { message: 'No invoice was made.' }, 'Could not make the invoice'); return; }
       if(typeof relayDone === 'function') await relayDone(box, wo2T('Invoice ready to check and send'));
-      if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(id));
+      if(typeof openEstimateEditor === 'function') relayOpenDoc(Number(id));
       if(relayWo2.view === 'board') wo2Load();
     };
   }
@@ -246,13 +246,13 @@ async function wo2NewInvoice(){
   const custs = typeof relayCustomers === 'function' ? await relayCustomers() : [];   // v2.12: any name can be typed (custpick.js)
   const f = document.createElement('div'); f.className = 'rec-form wo2-newinv';
   f.innerHTML = `<div class="field"><label>${esc(wo2T('What do you want to make?'))}</label>
-      <div class="kind-toggle wo2-kind" role="group" aria-label="${esc(wo2T('Estimate or invoice'))}">
-        <button type="button" class="kind-toggle-btn" data-wo2kind="estimate" aria-pressed="false">${esc(wo2T('Estimate'))}</button>
-        <button type="button" class="kind-toggle-btn active" data-wo2kind="invoice" aria-pressed="true">${esc(wo2T('Invoice'))}</button>
+      <div class="kind-toggle wo2-kind nj-type-pick" role="group" aria-label="${esc(wo2T('Estimate or invoice'))}">
+        <button type="button" class="kind-toggle-btn" data-wo2kind="estimate" aria-pressed="false"><b>${esc(wo2T('Estimate'))}</b><span>${esc(wo2T('The customer approves the price first'))}</span></button>
+        <button type="button" class="kind-toggle-btn active" data-wo2kind="invoice" aria-pressed="true"><b>${esc(wo2T('Invoice'))}</b><span>${esc(wo2T('The work is done, send the bill'))}</span></button>
       </div></div>
     <p class="meta" id="wo2NiHelp">${esc(wo2T('Relay keeps a work order behind every invoice, so the unit\'s history and your reports stay complete.'))}</p>
-    ${relayCustomerFieldHtml('wo2NiCust', wo2T('Customer'), '')}
-    <div class="field"><label for="wo2NiUnit">${esc(wo2T('Unit (optional)'))}</label><input id="wo2NiUnit" list="wo2NiUnitList" autocomplete="off" maxlength="60" placeholder="${esc(wo2T('Unit number: pick one or type a new one'))}"><datalist id="wo2NiUnitList"></datalist></div>
+    <div class="wo2-ni2"><div>${relayCustomerFieldHtml('wo2NiCust', wo2T('Customer'), '')}</div>
+    <div class="field"><label for="wo2NiUnit">${esc(wo2T('Unit (optional)'))}</label><input id="wo2NiUnit" list="wo2NiUnitList" autocomplete="off" maxlength="60" placeholder="${esc(wo2T('Unit number: pick one or type a new one'))}"><datalist id="wo2NiUnitList"></datalist></div></div>
     <div class="field"><label for="wo2NiNote">${esc(wo2T('What was done (optional)'))}</label><input id="wo2NiNote" maxlength="500" placeholder="${esc(wo2T('e.g. Tire repair at the yard'))}"></div>
     <p class="form-error" id="wo2NiErr" role="alert"></p>
     <div class="job-actions"><button type="button" class="btn-primary" id="wo2NiGo">${esc(wo2T('Make the invoice'))}</button></div>`;
@@ -287,7 +287,8 @@ async function wo2NewInvoice(){
     go.disabled = false; go.classList.remove('d2-busy');
     if(error || !data){ err.textContent = (error && error.message) || wo2T(kind === 'estimate' ? 'The estimate could not be made.' : 'The invoice could not be made.'); return; }
     if(typeof closeFormSheet === 'function') closeFormSheet();
-    if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(data.invoice_id));
+    if(typeof wdFresh === 'function' && data.job_id && wpOn()) await wdFresh(Number(data.job_id));   // v2.66: the work order itself, ready to type in
+    else if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(data.invoice_id));
     if(kind === 'estimate' && typeof refreshDocsTable === 'function') refreshDocsTable(true);
   };
   return true;

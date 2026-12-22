@@ -173,7 +173,7 @@ function notifAction(n){
   const panel = t => () => { const x = document.querySelector(`.dash-tab[data-target="${t}"]`); if(x) x.click(); };
   if(n.kind === 'new_request') return { label:'Open requests', go: panel('shop-requests') };
   if(['estimate_approved','estimate_declined','estimate_changes_requested','invoice_paid'].includes(n.kind) && n.invoice_id && typeof openEstimateEditor === 'function')
-    return { label: n.kind === 'invoice_paid' ? 'Open invoice' : 'Open work order', go: () => (n.job_id ? openRepairOrder(n.job_id) : openEstimateEditor(n.invoice_id)) };
+    return { label: n.kind === 'invoice_paid' ? 'Open invoice' : 'Open work order', go: () => (n.job_id ? openRepairOrder(n.job_id) : relayOpenDoc(n.invoice_id)) };
   if(['low_stock','parts_received'].includes(n.kind)) return { label:'Open inventory', go: panel('shop-inventory') };
   if(n.kind === 'job_declined') return { label:'Reassign in Dispatch', go: () => { dispatchSel = n.job_id; panel('shop-dispatch')(); } };
   if(n.kind === 'job_assigned' && typeof openWorkScreen === 'function') return { label:'Open job', go: () => openWorkScreen(n.job_id) };

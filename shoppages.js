@@ -190,7 +190,7 @@ function pgDrawOrders(X){
   pgRows(box, 'tr.cp-wo', r => pgOpenOrder(Number(r.dataset.job) || null, Number(r.dataset.doc) || null));
 }
 function pgOpenOrder(job, doc){
-  if(job) openRepairOrder(job); else if(doc && typeof openEstimateEditor === 'function') openEstimateEditor(doc);
+  if(job) openRepairOrder(job); else if(doc && typeof openEstimateEditor === 'function') relayOpenDoc(doc);
 }
 function pgCustomer(X){
   if(!pgShopSide()) return;

@@ -113,7 +113,7 @@ async function finOverview(){
     const rows = (a.invoices || []).filter(i => i.bucket === btn.dataset.age);
     const list = document.getElementById('finAgeList'); if(!list) return;   // the overview was redrawn meanwhile
     list.innerHTML = rows.map(i => `<div class="ro-inv"><button type="button" class="text-btn" data-inv="${i.id}">${esc(i.doc_number || '#' + i.id)}</button><span>${esc(i.customer || '')}</span><span class="meta">${relayFmt('{n} days', { n: i.age })}</span><b>${finMoney(i.owed)}</b></div>`).join('') || '<p class="meta">Nothing here.</p>';
-    document.querySelectorAll('#finAgeList [data-inv]').forEach(x => x.onclick = () => { if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(x.dataset.inv)); });
+    document.querySelectorAll('#finAgeList [data-inv]').forEach(x => x.onclick = () => { if(typeof openEstimateEditor === 'function') relayOpenDoc(Number(x.dataset.inv)); });
   });
 }
 function finLocPicker(){
@@ -247,7 +247,7 @@ async function finDrill(r, sec, line, label){
     let inv = x.src === 'invoice' ? x.src_id : null;
     if(x.src === 'payment') inv = ((await sb.from('payments').select('invoice_id').eq('id', x.src_id).maybeSingle()).data || {}).invoice_id;
     if(x.src === 'credit_note') inv = ((await sb.from('credit_notes').select('invoice_id').eq('id', x.src_id).maybeSingle()).data || {}).invoice_id;
-    if(inv && typeof openEstimateEditor === 'function'){ if(typeof closeFormSheet === 'function') closeFormSheet(); openEstimateEditor(Number(inv)); }
+    if(inv && typeof openEstimateEditor === 'function'){ if(typeof closeFormSheet === 'function') closeFormSheet(); relayOpenDoc(Number(inv)); }
   });
 }
 function finPnlCsv(){
@@ -594,7 +594,7 @@ async function finReport(kind, r){
     box.innerHTML = `<h4 class="fin-h">Money not yet received (today)</h4><table class="fin-table"><thead><tr><th>Invoice</th><th>Customer</th><th>Invoice date</th><th class="num">Days</th><th class="num">Owed</th></tr></thead>
       <tbody>${inv.map(i => `<tr><td><button type="button" class="text-btn" data-inv="${i.id}">${esc(i.doc_number || '#' + i.id)}</button></td><td>${esc(i.customer || '')}</td><td>${esc(fmtDate(i.invoice_date))}</td><td class="num">${i.age}</td><td class="num">${finMoney(i.owed)}</td></tr>`).join('') || '<tr><td colspan="5" class="meta">Nothing is owed.</td></tr>'}</tbody>
       <tfoot><tr><td colspan="4"><b>Total</b></td><td class="num"><b>${finMoney(data && data.total)}</b></td></tr></tfoot></table><button type="button" class="ghost-btn" id="finAgeCsv">CSV</button>`;
-    box.querySelectorAll('[data-inv]').forEach(b => b.onclick = () => { if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(b.dataset.inv)); });
+    box.querySelectorAll('[data-inv]').forEach(b => b.onclick = () => { if(typeof openEstimateEditor === 'function') relayOpenDoc(Number(b.dataset.inv)); });
     document.getElementById('finAgeCsv').onclick = () => csv('relay-money-not-yet-received.csv', [['Invoice', 'Customer', 'Invoice date', 'Days', 'Owed']].concat(inv.map(i => [i.doc_number || i.id, i.customer || '', i.invoice_date, i.age, Number(i.owed).toFixed(2)])));
     return;
   }
