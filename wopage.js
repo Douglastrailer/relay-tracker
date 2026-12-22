@@ -13,7 +13,8 @@ let wp = { job: null, tab: 'work', full: false, search: false, near: null };
 const wpOn = () => typeof pgShopSide === 'function' && pgShopSide();
 const wpWrap = () => document.querySelector('#roBody .wo3.wp');
 
-const WP_TABS = [['work', 'Work'], ['insp', 'Inspection'], ['photos', 'Photos & files'], ['msgs', 'Messages'], ['history', 'History']];
+const WP_ALLTABS = [['work', 'Work'], ['docs', 'Estimate & invoice'], ['insp', 'Inspection'], ['photos', 'Photos & files'], ['msgs', 'Messages'], ['history', 'History']];
+let WP_TABS = WP_ALLTABS;   // without Estimate & invoice for people who do not see money (wpArrange)
 const WP_OF = { overview: 'work', diagnosis: 'work', labor: 'work', inspection: 'insp', photos: 'photos', messages: 'msgs', history: 'history' };
 
 // called at the end of wo3Arrange: the pieces go to their tab
@@ -22,6 +23,7 @@ function wpArrange(job, ctx){
   const wrap = document.querySelector('#roBody .wo3'); if(!wrap || wrap.classList.contains('wp')) return;
   if(wp.job !== job.id) wp = Object.assign(wp, { job: job.id, tab: 'work', full: false, search: false });
   wrap.classList.add('wp');
+  WP_TABS = WP_ALLTABS.filter(([k]) => k !== 'docs' || (ctx && ctx.billing && typeof wdTab === 'function'));
   const $ = s => wrap.querySelector(s), top = $('.wo3-top'), left = $('.wo3-main'), right = $('.wo3-side'), ttl = $('.wo3-ttl');
   // the top: ← number · name ✎, customer · unit · VIN · labels · warnings
   top.insertAdjacentHTML('afterbegin', `<button type="button" class="pg-back" id="wpBack" aria-label="${esc(WP('Back'))}" title="${esc(WP('Back'))}">←</button>`);
@@ -65,10 +67,13 @@ function wpTab(k){
   wp.tab = k;
   w.querySelectorAll('[data-wptab]').forEach(b => { const on = b.dataset.wptab === k; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); });
   w.querySelectorAll('[data-wppane]').forEach(p => p.classList.toggle('hidden', p.dataset.wppane !== k));
+  w.classList.toggle('wp-wide', k === 'docs');   // the paper gets the whole width
+  if(k === 'docs' && typeof wdTab === 'function') wdTab(roCurrentJob);
 }
 // showWoTab / wo3ShowFold: "open that part" = its tab
 function wpShow(tab){
   const w = wpWrap(); if(!w) return false;
+  if(tab === 'billing' && WP_TABS.some(t => t[0] === 'docs')){ if(!(typeof wo3Opening !== 'undefined' && wo3Opening)) wpTab('docs'); return true; }
   if(tab === 'billing' || tab === 'parts'){ wpTab('work'); return true; }
   if(!WP_OF[tab]) return false;
   if(typeof wo3Opening !== 'undefined' && wo3Opening) return true;

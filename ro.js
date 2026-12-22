@@ -256,25 +256,28 @@ async function openRepairOrder(jobId){
   if(typeof pgPlacePage === 'function' && pgShopSide()) pgPlacePage('roModal');   // v2.64: a page beside the menu (shoppages.js, wopage.js)
   document.body.classList.add('modal-open');
 
+  { const shop = session.role === 'shop' || session.role === 'admin'; if(shop && typeof wo3Prefetch === 'function' && (typeof can !== 'function' || can('billing'))) wo3Pre = wo3Prefetch(jobId, true); }   // v2.65: starts now, not after the page is drawn
   const { data: job, error } = await sb.from('jobs').select(JOB_COLUMNS).eq('id', jobId).maybeSingle();
   if(error || !job){ body.innerHTML = '<div class="form-error" style="padding:24px;">This work order could not be loaded. It may have been deleted, or you may not have access to it.</div>'; return; }
   roCurrentJob = job;
   const isShop = session.role === 'shop' || session.role === 'admin';
   const isAssignedMech = session.role === 'mechanic' && job.mechanic_id === session.id;
 
-  const [cust, unit, hist, invs, audit] = await Promise.all([
+  const [cust, unit, hist, invs, audit, team] = await Promise.all([
     job.customer_id ? sb.from('customers').select('company_name, contact_name, phone, email, payment_terms').eq('id', job.customer_id).maybeSingle() : Promise.resolve({ data:null }),
     job.unit_id ? sb.from('units').select('unit_number, unit_type, vin, year, make, model, engine, trailer_type, plate, plate_state, odometer').eq('id', job.unit_id).maybeSingle() : Promise.resolve({ data:null }),
     sb.from('job_status_history').select('from_status, to_status, changed_by, changed_at').eq('job_id', jobId).order('changed_at', { ascending:true }).limit(200),
     Promise.resolve({ data:[] }),   // estimates and invoices are loaded by est.js
-    isShop ? sb.from('audit_log').select('action, details, actor_id, created_at').eq('entity', 'job').eq('entity_id', String(jobId)).order('created_at', { ascending:true }).limit(200) : Promise.resolve({ data:[] })
+    isShop ? sb.from('audit_log').select('action, details, actor_id, created_at').eq('entity', 'job').eq('entity_id', String(jobId)).order('created_at', { ascending:true }).limit(200) : Promise.resolve({ data:[] }),
+    isShop ? sb.from('profiles').select('id, name').eq('org_id', job.org_id).limit(300) : Promise.resolve({ data:[] })   // v2.65: at the same time, not after
   ]);
   const c = cust.data, u = unit.data;
   // Names for the timeline ("who did it"), in one small lookup.
   const actorIds = [...new Set([job.mechanic_id, ...(hist.data || []).map(h => h.changed_by), ...(audit.data || []).flatMap(a => [a.actor_id, a.details && a.details.to])].filter(Boolean))];
-  const names = {};
-  if(actorIds.length){
-    const { data: ppl } = await sb.from('profiles').select('id, name').in('id', actorIds);
+  const names = {}; ((team && team.data) || []).forEach(p => names[p.id] = p.name);
+  const unknown = actorIds.filter(id => !(id in names));
+  if(unknown.length){
+    const { data: ppl } = await sb.from('profiles').select('id, name').in('id', unknown);
     (ppl || []).forEach(p => names[p.id] = p.name);
   }
   const statusOptions = isShop ? STATUS_ORDER : (isAssignedMech ? MECHANIC_STATUSES.concat(MECHANIC_STATUSES.includes(job.status) ? [] : [job.status]) : [job.status]);
@@ -535,6 +538,7 @@ function closeRepairOrder(){
   const overlay = document.getElementById('roModal');
   if(overlay) overlay.classList.add('hidden');
   document.body.classList.remove('modal-open');
+  if(typeof wo3Unlock !== 'undefined') wo3Unlock = null;   // v2.65: an invoice opened for changes is locked again
   roCurrentJob = null;
 }
 

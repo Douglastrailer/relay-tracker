@@ -78,6 +78,17 @@ async function loadRoEstimates(job, opts){
 }
 
 async function newEstimateForJob(job, opts){   // opts.open === false: create the draft and return its id (Natasha)
+  {   // v2.65 (Douglas: "one work order, one estimate, one invoice"): the one that is there is opened and changed, never a second one
+    let { data: has } = await sb.rpc('wo_document', { p_job: job.id, p_create: false });
+    if(has){
+      const { data: d0 } = await sb.from('invoices').select('status').eq('id', has).maybeSingle();
+      if(d0 && d0.status === 'void'){ const n = await sb.rpc('wo_document', { p_job: job.id, p_create: true }); if(n.error || !n.data){ relayFail(n.error || {}, 'Could not start an estimate'); return null; } if(opts && opts.open === false) return Number(n.data); if(typeof wpOn === 'function' && wpOn()){ await openRepairOrder(job.id); wpTab('work'); } else openEstimateEditor(Number(n.data)); return Number(n.data); }   // only a voided invoice: a new estimate
+      if(opts && opts.open === false) return Number(has);
+      if(typeof recordsToast === 'function') recordsToast(relayFmt('This work order already has one. Change it here.'));
+      if(typeof wpOn === 'function' && wpOn() && typeof openRepairOrder === 'function'){ await openRepairOrder(job.id); if(typeof wpTab === 'function') wpTab('work'); return Number(has); }
+      openEstimateEditor(Number(has)); return Number(has);
+    }
+  }
   const [custRes, orgRes] = await Promise.all([
     job.customer_id ? sb.from('customers').select('company_name, email, billing_email, billing_address, payment_terms, tax_exempt').eq('id', job.customer_id).maybeSingle() : Promise.resolve({ data:null }),
     sb.from('organizations').select('default_tax_rate').eq('id', session.orgId).maybeSingle()

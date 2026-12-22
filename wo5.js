@@ -541,8 +541,8 @@ async function w5SaveTemplate(k){
 
 // ---------------- Print (BigShop: Estimate · Work Order · Invoice · Task Sheet) ----------------
 async function w5Print(job){
-  const { data: docs } = await sb.from('invoices').select('id, kind, status, doc_number').eq('job_id', job.id).neq('status', 'void').order('id');
-  const est = (docs || []).filter(d => d.kind === 'estimate').pop(), inv = (docs || []).filter(d => d.kind === 'invoice').pop();
+  const { data: docs } = await sb.from('invoices').select('id, kind, status, doc_number, total').eq('job_id', job.id).neq('status', 'void').order('id');
+  const est = wdPick(docs, 'estimate'), inv = wdPick(docs, 'invoice');   // v2.65: the real one, not an empty newer draft
   const types = [['estimate', 'Estimate', est], ['wo', 'Work Order', est || inv], ['invoice', 'Invoice', inv], ['task', 'Task Sheet', true]].filter(t => t[2]);
   const ov = document.createElement('div'); ov.className = 'wo3-modal w5-modal'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
   ov.innerHTML = `<div class="wo3-modal-card w5-print"><div class="wo3-modal-head"><div><h3>⎙ ${esc(W5('Print'))}</h3></div><button type="button" class="wo3-icon" data-x>×</button></div>

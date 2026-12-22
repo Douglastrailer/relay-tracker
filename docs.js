@@ -44,6 +44,7 @@ async function refreshDocsTable(mode){
   const body = document.getElementById('invoiceList'); if(!body) return;
   if(!docWired && document.getElementById('docTabs')) return initDocsTable();   // however the table is first drawn, connect its tabs, search, buttons and row clicks first
   if(mode === undefined) mode = true;
+  if(typeof wdPage === 'function' && await wdPage(mode)) return;   // v2.65: one row per work order, the paper on the right (wodocs.js); false = the old table
   const quiet = mode === 'quiet', reset = mode === true || quiet;
   const startAt = reset ? 0 : docState.offset, size = quiet ? Math.max(FIND_PAGE, docState.offset) : FIND_PAGE;
   const mySeq = ++docState.seq;

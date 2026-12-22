@@ -381,10 +381,11 @@ function initShopRedesign(){
 // Approved estimate → becomes the invoice (approved lines only). Otherwise a
 // draft invoice is filled from the parts used and the tracked labor.
 async function generateInvoiceFromWork(job){
-  const { data: docs } = await sb.from('invoices').select('doc_number, id, kind, status').eq('job_id', job.id).order('created_at');
-  const existing = (docs || []).find(d => d.kind === 'invoice');
+  const { data: docs } = await sb.from('invoices').select('doc_number, id, kind, status, total').eq('job_id', job.id).order('created_at');
+  const existing = (docs || []).find(d => d.kind === 'invoice' && d.status !== 'void');
   if(existing){ openEstimateEditor(existing.id); return; }
-  const approved = (docs || []).filter(d => d.kind === 'estimate' && d.status === 'approved').pop();
+  const approved = (docs || []).filter(d => d.kind === 'estimate' && d.status === 'approved').pop()
+    || (docs || []).filter(d => d.kind === 'estimate' && ['draft', 'sent', 'changes_requested'].includes(d.status) && Number(d.total) > 0).pop();   // v2.65: the invoice always comes from the work order's one estimate
   if(approved){
     const { data, error } = await sb.rpc('convert_estimate_to_invoice', { p_estimate: approved.id });
     if(error){ relayFail(error, 'Could not create the invoice'); return; }

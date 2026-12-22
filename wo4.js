@@ -12,7 +12,7 @@ const wo4T = s => (typeof relayFmt === 'function' ? relayFmt(s) : s);
 const WO4_COLS = [['req', 'Service requests', '#7C3AED'], ['estimate', 'Estimate', '#94A3B8'], ['approved', 'Approved', '#F59E0B'],
   ['progress', 'In progress', '#14B8C8'], ['completed', 'Work completed', '#16A34A'], ['invoiced', 'Invoiced', '#0D5C6E']];
 const WO4_PCT = { estimate: 10, approved: 30, progress: 60, completed: 90, invoiced: 100 };
-let wo4 = { view: null, chip: '', reqs: null, reqsAt: 0, hours: {}, hoursAt: {}, closed: {}, busy: false };
+let wo4 = { view: null, chip: '', reqs: null, reqsAt: 0, hours: {}, hoursAt: {}, time: {}, closed: {}, busy: false };
 function wo4View(){
   if(!wo4.view){ try { wo4.view = localStorage.getItem('relay.woView') || 'board'; } catch(_){ wo4.view = 'board'; } }
   return wo4.view;
@@ -57,14 +57,46 @@ function wo4Jobs(){
   return rows;
 }
 
+// v2.65 (Douglas: "shop board should show how many hours the job taking on in progress jobs"): worked of planned, counting while someone works
+function wo4Secs(id){ const t = wo4.time[id]; return t ? t.s + t.run * Math.max(0, (Date.now() - t.at) / 1000) : 0; }
+const wo4Clock = s => { s = Math.floor(s); return Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const wo4Hm = s => { const m = Math.floor(s / 60); return m >= 60 ? relayFmt('{h}h {m}m', { h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') }) : relayFmt('{m}m', { m }); };
+const wo4H1 = x => (Math.round(x * 10) / 10).toFixed(1);
+function wo4Over(id){ const t = wo4.time[id]; return t && t.x > 0 ? Math.max(0, wo4Secs(id) - t.x * 3600) : 0; }
+function wo4TimeHtml(j, k){
+  const t = wo4.time[j.id], s = wo4Secs(j.id); if(!t || !['progress', 'completed'].includes(k) || (!s && !t.x && !t.run)) return '';
+  const over = wo4Over(j.id) >= 60, cls = over ? 'is-over' : k === 'completed' ? 'is-done' : t.run ? 'is-run' : 'is-stop';
+  return `<div class="wo4-time ${cls}" data-wo4time="${j.id}"><b><span aria-hidden="true">${k === 'completed' ? '' : t.run ? '●' : '❚❚'}</span> <span data-wo4clock>${k === 'completed' ? wo4Hm(s) : wo4Clock(s)}</span>${t.x > 0 ? ' ' + esc(relayFmt('of {h} h', { h: wo4H1(t.x) })) : ''}</b>
+    ${t.x > 0 ? `<div class="wo4-pb"><i style="width:${Math.min(100, Math.round(s / (t.x * 36)))}%"></i></div>` : ''}</div>`;
+}
+function wo4TimePill(j, k){
+  const t = wo4.time[j.id]; if(!t || !['progress', 'completed'].includes(k)) return '';
+  const over = wo4Over(j.id);
+  if(over >= 60) return ` <span class="wo4-b is-bad" data-wo4over="${j.id}">${esc(relayFmt('{t} over', { t: wo4Hm(over) }))}</span>`;
+  return t.run && k === 'progress' ? ` <span class="wo4-b is-good">${esc(wo4T(t.run > 1 ? relayFmt('{n} working now', { n: t.run }) : 'Working now'))}</span>` : '';
+}
+setInterval(() => {   // counts on by itself; every half minute the real numbers are asked again
+  const out = document.getElementById('wo4Out'); if(!out || out.classList.contains('hidden') || !out.offsetParent) return;
+  let run = false;
+  out.querySelectorAll('.wo4-time.is-run, .wo4-time.is-over').forEach(el => { const id = Number(el.dataset.wo4time), t = wo4.time[id]; if(!t || !t.run) return; run = true;
+    const s = wo4Secs(id), c = el.querySelector('[data-wo4clock]'), i = el.querySelector('.wo4-pb i'); if(c) c.textContent = wo4Clock(s); if(i && t.x > 0) i.style.width = Math.min(100, Math.round(s / (t.x * 36))) + '%'; });
+  const sum = out.querySelector('[data-wo4sum]'); if(sum && run) sum.textContent = wo4SumText(sum.dataset.wo4sum.split(',').map(Number));
+  const old = Object.values(wo4.hoursAt); if(!document.hidden && run && old.length && Date.now() - Math.min(...old) > 60000) wo4LoadExtras(wo4Jobs());
+}, 1000);
+const wo4SumText = ids => relayFmt('{t} worked', { t: wo4Hm(ids.reduce((a, id) => a + wo4Secs(id), 0)) });
+
 async function wo4LoadExtras(jobs){
   if(wo4.busy) return; wo4.busy = true;
   const now = Date.now(), tasks = [];
   if(!wo4.reqs || now - wo4.reqsAt > 60000) tasks.push(sb.from('work_requests').select('id, customer_name, company_name, customer_phone, vehicle, issue_description, urgency, created_at, job_type')
     .eq('org_id', session.orgId).eq('status', 'pending').order('created_at', { ascending: false }).limit(50).then(r => { wo4.reqs = r.error ? [] : (r.data || []); wo4.reqsAt = now; }));
-  const need = jobs.map(j => j.id).filter(id => !wo4.hoursAt[id] || now - wo4.hoursAt[id] > 60000).slice(0, 300);
-  if(need.length) tasks.push(sb.from('job_time_summary').select('job_id, labor_minutes').in('job_id', need).then(r => {
-    need.forEach(id => { wo4.hoursAt[id] = now; wo4.hours[id] = 0; }); (r.data || []).forEach(x => { wo4.hours[x.job_id] = Number(x.labor_minutes || 0) / 60; }); }));
+  const need = jobs.map(j => j.id).filter(id => !wo4.hoursAt[id] || now - wo4.hoursAt[id] > 30000).slice(0, 300);
+  // v2.65 (0120 wo_hours): the mechanic's clock and the labor line timers, who works now, and the hours planned
+  if(need.length) tasks.push(sb.rpc('wo_hours', { p_jobs: need }).then(async r => {
+    let rows = !r.error && Array.isArray(r.data) && r.data.length ? r.data : null;
+    if(!rows){ const o = await sb.from('job_time_summary').select('job_id, labor_minutes').in('job_id', need); rows = (o.data || []).map(x => ({ job_id: x.job_id, seconds: Number(x.labor_minutes || 0) * 60 })); }
+    const at = Date.now(); need.forEach(id => { wo4.hoursAt[id] = at; wo4.hours[id] = 0; delete wo4.time[id]; });
+    rows.forEach(x => { wo4.time[x.job_id] = { s: Number(x.seconds || 0), run: Number(x.running || 0), x: Number(x.expected_hours || 0), at }; wo4.hours[x.job_id] = Number(x.seconds || 0) / 3600; }); }));
   const changed = tasks.length > 0;
   await Promise.all(tasks);
   wo4.busy = false;
@@ -100,7 +132,7 @@ function wo4Render(){
       const list = k === 'req' ? reqs : by[k];
       const total = k === 'req' ? 0 : list.reduce((s, j) => s + amt(j), 0);
       const cards = k === 'req' ? list.map(wo4ReqCard).join('') : list.map(j => wo4Card(j, k, names, money)).join('');
-      return `<section class="wo4-col" style="--c:${color}" aria-label="${esc(wo4T(label))}"><h3>${esc(wo4T(label))} <span class="wo4-n">${list.length}</span>${['req', 'estimate'].includes(k) ? `<button type="button" class="wo4-add" data-wo4add="${k}" aria-label="${esc(wo4T(k === 'req' ? 'See requests' : '+ New work order'))}">+</button>` : ''}</h3>
+      return `<section class="wo4-col" style="--c:${color}" aria-label="${esc(wo4T(label))}"><h3>${esc(wo4T(label))} <span class="wo4-n">${list.length}</span>${k === 'progress' && list.some(j => wo4Secs(j.id) >= 60) ? `<span class="wo4-sum" data-wo4sum="${list.map(j => j.id).join()}">${esc(wo4SumText(list.map(j => j.id)))}</span>` : ''}${['req', 'estimate'].includes(k) ? `<button type="button" class="wo4-add" data-wo4add="${k}" aria-label="${esc(wo4T(k === 'req' ? 'See requests' : '+ New work order'))}">+</button>` : ''}</h3>
         <div class="wo4-stats"><span># <b>${list.length}</b></span><span>⏱ <b>${k === 'req' ? '0' : Math.round(hrs(list) * 10) / 10}h</b></span>${money ? `<span>$ <b>${k === 'req' ? '0' : wo4Money0(total)}</b></span>` : ''}</div>
         <div class="wo4-cards">${cards || `<p class="wo4-empty">${esc(wo4T('Nothing here'))}</p>`}</div></section>`;
     }).join('')}</div>`;
@@ -140,13 +172,13 @@ function wo4VehIco(v){
 function wo4Card(j, k, names, money){
   const a = WO_AMT.byJob[j.id], h = wo4.hours[j.id] || 0, pct = WO4_PCT[k] || 0;
   return `<article class="wo4-card" data-job="${j.id}" tabindex="0" role="button" aria-label="${esc(relayFmt('Open {wo}', { wo: j.ro_number || '#' + j.id }))}">
-    <div class="wo4-top"><span class="wo4-num">${esc(j.ro_number || '#' + j.id)}</span><span class="wo4-pills">${wo4Badges(j, k)}</span></div>
+    <div class="wo4-top"><span class="wo4-num">${esc(j.ro_number || '#' + j.id)}</span><span class="wo4-pills">${wo4TimePill(j, k)}${wo4Badges(j, k)}</span></div>
     ${j.vehicle ? `<div class="wo4-veh"><span class="wo4-vi" aria-hidden="true">${wo4VehIco(j.vehicle)}</span><span class="wo4-unit">${esc(j.vehicle)}</span></div>` : ''}
     <div class="wo4-ttl">${esc(j.title || j.complaint || wo4T('No name'))}</div>
     <div class="wo4-meta">${esc(j.customer || '')}</div>
     <div class="wo4-tech">${j.mechanic_id ? `<span class="wo4-av" style="background:${wo4AvColor(j.mechanic_id)}" aria-hidden="true">${esc(wo4Initials(names[j.mechanic_id] || '?'))}</span><span>${esc(names[j.mechanic_id] || '')}</span>` : `<span class="wo4-av is-none" aria-hidden="true">–</span><span class="wo4-none">${esc(wo4T('Unassigned'))}</span>`}</div>
-    <div class="wo4-prog"><div class="wo4-pr"><span>${esc(typeof statusLabel === 'function' ? wo4T(statusLabel(j.status)) : j.status)}</span><span>${pct}%</span></div><div class="wo4-pb"><i style="width:${pct}%"></i></div></div>
-    <div class="wo4-foot">${h ? `<span>⏱ ${Math.round(h * 10) / 10}h</span>` : ''}${money && a && Number(a.total) > 0 ? `<span class="wo4-amt">${wo4Money(a.total)}</span>${a.kind === 'invoice' ? `<span class="wo4-due">${esc(relayFmt('Due {m}', { m: wo4Money(a.total) }))}</span>` : `<span class="wo4-est">${esc(wo4T('Estimate'))}</span>`}` : ''}${k === 'completed' ? `<span class="wo4-due is-go">${esc(wo4T('Ready to invoice'))} ›</span>` : ''}</div>
+    ${wo4TimeHtml(j, k)}<div class="wo4-prog${wo4TimeHtml(j, k) ? ' is-slim' : ''}"><div class="wo4-pr"><span>${esc(typeof statusLabel === 'function' ? wo4T(statusLabel(j.status)) : j.status)}</span><span>${pct}%</span></div><div class="wo4-pb"><i style="width:${pct}%"></i></div></div>
+    <div class="wo4-foot">${wo4TimeHtml(j, k) ? '' : h ? `<span>⏱ ${wo4Hm(h * 3600)}</span>` : (wo4.time[j.id] || {}).x > 0 && ['estimate', 'approved'].includes(k) ? `<span>⏱ ${esc(relayFmt('{h} h planned', { h: wo4H1(wo4.time[j.id].x) }))}</span>` : ''}${money && a && Number(a.total) > 0 ? `<span class="wo4-amt">${wo4Money(a.total)}</span>${a.kind === 'invoice' ? `<span class="wo4-due">${esc(relayFmt('Due {m}', { m: wo4Money(a.total) }))}</span>` : `<span class="wo4-est">${esc(wo4T('Estimate'))}</span>`}` : ''}${k === 'completed' ? `<span class="wo4-due is-go">${esc(wo4T('Ready to invoice'))} ›</span>` : ''}</div>
   </article>`;
 }
 function wo4ReqCard(r){

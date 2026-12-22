@@ -109,8 +109,8 @@ function woDraftRestore(){
 // Settings as tabs: one section at a time instead of one long page.
 // The sections themselves are drawn by other files; this only groups them and shows one.
 // ============================================================
-const SETTINGS_TABS = [['company', 'Company & rates'], ['style', 'Document style'], ['plan', 'Plan & billing'], ['locations', 'Locations'], ['updates', 'Customer updates'], ['jobs', 'Standard jobs'], ['costs', 'Technician costs'], ['bays', 'Shop bays'], ['phone', 'AI phone line']];
-const SETTINGS_GROUP = { planBox:'plan', exportBox:'plan', mfaBox:'plan', locSettings:'locations', notifySettings:'updates', techCostBox:'costs', baySettings:'bays', voiceSettings:'phone', docStyleBox:'style', reminderSettings:'updates', summarySettings:'updates', stdJobsBox:'jobs', tvLinkBox:'bays' };
+const SETTINGS_TABS = [['company', 'Company & rates'], ['style', 'Document style'], ['plan', 'Plan & billing'], ['locations', 'Locations'], ['updates', 'Customer updates'], ['jobs', 'Standard jobs'], ['costs', 'Technician costs'], ['bays', 'Shop bays'], ['status', 'Work order status'], ['phone', 'AI phone line']];
+const SETTINGS_GROUP = { planBox:'plan', exportBox:'plan', mfaBox:'plan', locSettings:'locations', notifySettings:'updates', techCostBox:'costs', baySettings:'bays', voiceSettings:'phone', docStyleBox:'style', reminderSettings:'updates', summarySettings:'updates', stdJobsBox:'jobs', tvLinkBox:'bays', woStatusBox:'status' };
 function uxSettingsTabs(){
   const panel = document.getElementById('shop-billing'); if(!panel) return;
   const kids = [...panel.children].filter(c => !c.classList.contains('settings-tabs'));
@@ -136,7 +136,7 @@ function uxSettingsTabs(){
   if(typeof renderNavSubs === 'function') renderNavSubs();   // the same sections in the sidebar
 }
 // v2.11 (BigShop's Settings): the sections in groups, as a list on the left of the page (a row of buttons on phones)
-const SETTINGS_SET_GROUPS = [['Your shop', ['company', 'locations', 'bays']], ['Customers & documents', ['style', 'updates', 'jobs']],
+const SETTINGS_SET_GROUPS = [['Your shop', ['company', 'locations', 'bays', 'status']], ['Customers & documents', ['style', 'updates', 'jobs']],
   ['Team & money', ['costs', 'plan']], ['Connections', ['phone', 'integrations']]];
 function setListHtml(present, active, onIntegrations){
   const T = s => (typeof relayFmt === 'function' ? relayFmt(s) : s);

@@ -280,6 +280,7 @@ async function wo3PayWindow(job, invId, back){   // back (v2.63): opened from th
 // the work order's other estimates and invoices (older ones, converted ones): listed under Order status, viewed as a PDF in place
 async function wo3OtherDocs(job, doc){
   const box = document.getElementById('wo3Status'); if(!box) return;
+  if(typeof wpOn === 'function' && wpOn()) return;   // v2.65: they are on the Estimate & invoice tab
   const { data } = await sb.from('invoices').select('id, kind, status, doc_number, total').eq('job_id', job.id).order('id');
   const others = (data || []).filter(x => !doc || x.id !== doc.id);
   if(!others.length || !document.getElementById('wo3Status')) return;
@@ -408,6 +409,12 @@ async function wo3Flush(){ if(wo3W && wo3W.timer){ clearTimeout(wo3W.timer); wo3
 // Email goes through Relay's own email (send-invoice-email, as the editor does); a text opens your own Messages app with the
 // text and the link filled in (Relay has no texting service). Copy link gives the estimate's approval link.
 async function wo3Send(){
+  // v2.65: the window opens at once with what is already on this page; the last typing is saved and checked behind it (Send waits for that)
+  if(wo3W && wo3W.doc && wo3W.doc.id && typeof relaySendDoc === 'function'){
+    const W = wo3W;
+    return relaySendDoc(Number(W.doc.id), { before: wo3Flush, have: { doc: W.doc, cust: (wo3Ctx && wo3Ctx.cust) || null, unit: (wo3Ctx && wo3Ctx.unit) || null, lines: W.lines.filter(wo3Named).map(l => { const sv = W.svcs.find(s => s.k === l._s); return Object.assign({}, l, { service_title: sv ? sv.title : l.service_title }); }) },
+      onDone: () => { if(typeof openRepairOrder === 'function') openRepairOrder(W.job.id); } });
+  }
   await wo3Flush();
   const W = wo3W;
   if(!W || !W.doc){ if(typeof relayNotice === 'function') relayNotice(wo3T('Add the work first: the estimate is made from the lines.')); return; }
@@ -569,7 +576,7 @@ function wo3StatusCard(job){
     ${doc ? `<button type="button" class="wo3-box1 wo3-doc" id="wo3OpenDoc">${esc(wo3T(doc.kind === 'invoice' ? 'Invoice' : 'Estimate'))} #<span class="wo3-mono">${esc(doc.doc_number || doc.id)}</span> · ${esc(wo3T(doc.status))}</button>` : `<div class="wo3-box1 wo3-ph">${esc(wo3T('No estimate yet'))}</div>`}
     ${doc && doc.kind === 'estimate' && !locked ? `<button type="button" class="wo3-box1 wo3-conv" id="wo3Convert">${esc(wo3T('Convert to invoice'))} ›</button>` : ''}` : ''}`;
   const sel = document.getElementById('wo3Workflow'); if(sel) sel.onchange = () => { if(typeof roSetStatus === 'function') roSetStatus(job, sel.value); };
-  const od = document.getElementById('wo3OpenDoc'); if(od) od.onclick = () => { const w = document.getElementById('wo3Work'); if(w) w.scrollIntoView({ behavior: 'smooth', block: 'start' }); };   // v2.58: its lines are the Services card
+  const od = document.getElementById('wo3OpenDoc'); if(od) od.onclick = () => { if(typeof wpTab === 'function' && typeof wpWrap === 'function' && wpWrap() && wpWrap().querySelector('[data-wptab="docs"]')) return wpTab('docs'); const w = document.getElementById('wo3Work'); if(w) w.scrollIntoView({ behavior: 'smooth', block: 'start' }); };   // v2.58: its lines are the Services card
   const cv = document.getElementById('wo3Convert'); if(cv) cv.onclick = () => wo3Convert(job);
   if(billing) wo3OtherDocs(job, doc);
   if(typeof w5AfterStatus === 'function') w5AfterStatus(job);   // v2.61: Convert from Invoice (wo5.js)
@@ -627,40 +634,51 @@ const WO3_ADD = { labor: { item_type: 'labor' }, part: { item_type: 'part', taxa
   mileage: { item_type: 'mileage', description: 'Mileage' }, epa: { item_type: 'fee', description: 'EPA fee' } };
 const WO3_LINE_STATUS = [['pending', 'Pending'], ['in_progress', 'In progress'], ['paused', 'Paused'], ['complete', 'Complete']];
 
+// v2.65: the work order's document and its lines, asked for as soon as the work order is clicked (ro.js), while the rest of the page loads
+let wo3Pre = null, wo3Unlock = null;
+const WO3_DOC_COLS = 'id, kind, status, doc_number, subtotal, tax_amount, tax_rate, discount_amount, total, amount_paid, credited_amount, written_off_amount, customer_name, customer_email, approval_token, invoice_date, shop_supplies_pct';
+function wo3Prefetch(jobId, billing){
+  const p = !billing ? Promise.resolve(null) : (async () => {
+    const { data: id } = await sb.rpc('wo_document', { p_job: jobId, p_create: false }); if(!id) return { id: null, doc: null, lines: [] };
+    const [d, it] = await Promise.all([sb.from('invoices').select(WO3_DOC_COLS).eq('id', id).maybeSingle(),
+      sb.from('invoice_items').select('*').eq('invoice_id', id).order('sort_order').order('id')]);   // '*': service_title (0112), line_status … (0113)
+    return { id, doc: d.data, lines: it.data || [] };
+  })();
+  p.catch(() => {});
+  return { id: jobId, p };
+}
 async function wo3LoadWork(job, ctx){
   const work = document.getElementById('wo3Work'); if(!work) return;
   const billing = ctx.billing;
-  const { data: docId } = billing ? await sb.rpc('wo_document', { p_job: job.id, p_create: false }) : { data: null };
+  // v2.65: these do not wait for each other (they were seven steps one after another); the document may be on its way already (wo3Prefetch)
+  const pre = wo3Pre && wo3Pre.id === job.id ? wo3Pre : wo3Prefetch(job.id, billing); wo3Pre = null;
+  const orgP = !billing ? Promise.resolve({ data: {} }) : sb.from('organizations').select('labor_rate, epa_fee, waste_tire_fee').eq('id', job.org_id).maybeSingle()
+    .then(r => r.error ? sb.from('organizations').select('labor_rate').eq('id', job.org_id).maybeSingle() : r);   // before migration 0113
+  const resP = billing ? sb.rpc('wo_reservations', { p_job: job.id }).then(r => r) : Promise.resolve({ data: [] });
+  const mechP = sb.from('profiles').select('id, name').eq('org_id', job.org_id).eq('role', 'mechanic').order('name').then(r => r);
+  const usedP = billing ? sb.from('job_parts').select('id, item_id, qty, returned_qty, unit_price, invoice_id').eq('job_id', job.id).then(r => r) : Promise.resolve({ data: [] });
+  const got = billing ? await pre.p : null, docId = got && got.id;
   let doc = null, lines = [], rate = 0, org = {};
-  if(docId){
-    const [d, it] = await Promise.all([
-      sb.from('invoices').select('id, kind, status, doc_number, subtotal, tax_amount, tax_rate, discount_amount, total, amount_paid, credited_amount, written_off_amount, customer_email, approval_token, invoice_date, shop_supplies_pct').eq('id', docId).maybeSingle(),
-      sb.from('invoice_items').select('*').eq('invoice_id', docId).order('sort_order').order('id')]);   // '*': service_title (0112), line_status … (0113)
-    doc = d.data; lines = it.data || [];
-  }
+  if(docId){ doc = got.doc; lines = got.lines; }
   const ids = [...new Set(lines.map(l => l.item_id).filter(Boolean))], pn = {};
   if(ids.length){ const { data: inv } = await sb.from('inventory_items').select('id, part_number, cost').in('id', ids); (inv || []).forEach(p => pn[p.id] = p); }
   lines.forEach(l => { const p = l.item_id ? pn[l.item_id] : null; l._pn = p ? p.part_number || '' : ''; l._cost = p && p.cost != null ? Number(p.cost) : null; });
   const svcs = [], byT = {};
   lines.forEach(l => { if(l.card_fee_pct != null){ l._s = null; return; } const t = (l.service_title || '').trim(); if(!(t in byT)){ byT[t] = 's' + svcs.length; svcs.push({ k: byT[t], title: t }); } l._s = byT[t]; });
-  const docOpen = !doc || (doc.kind === 'estimate' ? ['draft', 'changes_requested'].includes(doc.status) : doc.status === 'draft');
-  const edit = !!billing && docOpen && !['invoiced', 'paid', 'cancelled'].includes(job.status) && !lines.some(l => l.invoice_unit_id);
+  const unlocked = !!doc && doc.kind === 'invoice' && ['unpaid', 'sent'].includes(doc.status) && wo3Unlock === Number(doc.id);   // v2.65: "Change the invoice" changes it right here
+  const docOpen = !doc || unlocked || (doc.kind === 'estimate' ? ['draft', 'changes_requested'].includes(doc.status) : doc.status === 'draft');
+  const edit = !!billing && docOpen && !(unlocked ? ['cancelled'] : ['invoiced', 'paid', 'cancelled']).includes(job.status) && !lines.some(l => l.invoice_unit_id);
   if(billing){
-    let r = await sb.from('organizations').select('labor_rate, epa_fee, waste_tire_fee').eq('id', job.org_id).maybeSingle();
-    if(r.error) r = await sb.from('organizations').select('labor_rate').eq('id', job.org_id).maybeSingle();   // before migration 0113
-    org = r.data || {};
+    org = ((await orgP) || {}).data || {};
     const lr = typeof locRate === 'function' ? locRate(job.location_id, 'labor_rate') : null;
     rate = Number(lr != null ? lr : org.labor_rate || 0);
   }
-  const [rs, ms] = await Promise.all([
-    billing ? sb.rpc('wo_reservations', { p_job: job.id }) : Promise.resolve({ data: [] }),
-    sb.from('profiles').select('id, name').eq('org_id', job.org_id).eq('role', 'mechanic').order('name')]);
+  const [rs, ms, jp] = await Promise.all([resP, mechP, usedP]);
   const res = {}; (Array.isArray(rs.data) ? rs.data : []).forEach(x => { res[x.item_id] = Number(x.qty); });
   if(!document.getElementById('wo3Work')) return;
   // v2.57: parts taken from stock on this work order (the old "Parts used", or a mechanic's phone) that are not on its estimate yet
   let old = [];
   if(billing && !(doc && doc.kind === 'invoice')){
-    const jp = await sb.from('job_parts').select('id, item_id, qty, returned_qty, unit_price, invoice_id').eq('job_id', job.id);
     const J = (jp.data || []).filter(x => x.invoice_id == null && Number(x.qty) - Number(x.returned_qty || 0) > 0);
     if(J.length){
       const ids2 = [...new Set(J.map(x => x.item_id))];
@@ -765,6 +783,7 @@ function wo3RenderWork(){
   const allClosed = svcs.length && svcs.every(sv => wo3W.closed[sv.k]);
   const tools = svcs.length ? `<div class="wo3-rowx wo3-tools"><button type="button" class="wo3-lnk" id="wo3Collapse">${esc(wo3T(allClosed ? 'Expand all' : 'Collapse all'))}</button>${doc ? `<span class="wo3-pill">${esc(wo3T(doc.kind === 'invoice' ? 'Invoice' : 'Estimate'))} <span class="wo3-mono">${esc(doc.doc_number || '')}</span> · ${esc(wo3T(doc.status))}</span>` : ''}${estOpen && lines.length ? `<button type="button" class="wo3-lnk wo3-right wo3-authall" id="wo3AuthAll">✓ ${esc(wo3T('Authorize all'))}</button>` : ''}</div>` : '';
   const foot = edit ? `<button type="button" class="wo3-add-svc" id="wo3AddSvc">+ ${esc(wo3T('Add service'))}</button>`
+    : billing && doc && doc.status === 'void' && wo3W.job.status !== 'cancelled' ? `<p class="wo3-sub wo3-mt">${esc(wo3T('This invoice was voided.'))} <button type="button" class="wo3-lnk" id="wo3NewEst">+ ${esc(wo3T('Start a new estimate'))}</button></p>`
     : billing && doc && !['paid', 'void'].includes(doc.status) && !['cancelled'].includes(wo3W.job.status) ? `<p class="wo3-sub wo3-mt">${esc(wo3T(doc.kind === 'invoice' ? 'This invoice is final, so its lines are locked.' : 'The estimate is with the customer, so its lines are locked.'))} <button type="button" class="wo3-lnk" id="wo3ChangeDoc">✎ ${esc(wo3T(doc.kind === 'invoice' ? 'Change the invoice' : 'Change the estimate'))}</button></p>` : '';
   work.innerHTML = `${searchbar}${tools}
     ${!cards && edit ? `<div class="wo3-chiprow wo3-chip-empty">${chips.filter(([k]) => k !== 'epa').map(([k, l]) => `<button type="button" class="wo3-add k-${k}" data-wo3add="${k}" data-svc="">${esc(wo3T(l))}</button>`).join('')}</div>` : ''}
@@ -786,7 +805,8 @@ function wo3RenderWork(){
     inp.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); inp.blur(); } });
   });
   const as = document.getElementById('wo3AddSvc'); if(as) as.onclick = () => wo3AddService();
-  const chg = document.getElementById('wo3ChangeDoc'); if(chg) chg.onclick = () => { if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(doc.id)); };   // v2.64: the text said "press Edit" and there was no such button
+  { const ne = document.getElementById('wo3NewEst'); if(ne) ne.onclick = () => newEstimateForJob(wo3W.job); }
+  const chg = document.getElementById('wo3ChangeDoc'); if(chg) chg.onclick = () => { if(typeof wdChange === 'function') return wdChange(wo3W.job, doc); if(typeof openEstimateEditor === 'function') openEstimateEditor(Number(doc.id)); };   // v2.64: the text said "press Edit" and there was no such button
   const op = document.getElementById('wo3OldPartsAdd'); if(op) op.onclick = () => wo3OldPartsToEstimate();
   const at = document.getElementById('wo3AddSvcTop'); if(at) at.onclick = () => wo3AddService();
   const act = document.getElementById('wo3Act'); if(act) act.onclick = () => { if(typeof showWoTab === 'function') showWoTab('history'); };

@@ -11,32 +11,38 @@ const sdMoney = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFract
 
 async function relaySendDoc(docId, opts){
   opts = opts || {};
-  const { data: doc, error } = await sb.from('invoices').select('*').eq('id', docId).maybeSingle();
-  if(error || !doc){ if(typeof relayFail === 'function') relayFail(error || {}, 'Could not open the document'); return; }
-  let cust = null;
-  if(doc.job_id){
-    const { data: j } = await sb.from('jobs').select('customer_id').eq('id', doc.job_id).maybeSingle();
-    if(j && j.customer_id){ const { data: c } = await sb.from('customers').select('company_name, email, billing_email, phone').eq('id', j.customer_id).maybeSingle(); cust = c || null; }
-  }
-  let unit = null, lines = [];
-  try {
-    const [li, jr] = await Promise.all([sb.from('invoice_items').select('description, quantity, unit_price, item_type, service_title, line_kind, customer_decision, card_fee_pct').eq('invoice_id', doc.id).order('sort_order').order('id'),
-      doc.job_id ? sb.from('jobs').select('unit_id, vehicle').eq('id', doc.job_id).maybeSingle() : Promise.resolve({ data: null })]);
-    lines = (li.data || []).filter(l => l.customer_decision !== 'declined');
-    if(jr.data && jr.data.unit_id){ const { data: u } = await sb.from('units').select('unit_number, vin, year, make, model').eq('id', jr.data.unit_id).maybeSingle(); unit = u || null; }
-  } catch(_){}
+  // v2.65 (Douglas: "send button is working very slow, once its hit, should wait seconds"): opts.have = what the page already knows,
+  // shown at once; the saved document is read behind it and Send waits for that. opts.before = save the last typing first.
+  const load = async () => {
+    if(typeof opts.before === 'function') await opts.before();
+    const [d, li] = await Promise.all([sb.from('invoices').select('*').eq('id', docId).maybeSingle(),
+      sb.from('invoice_items').select('description, quantity, unit_price, item_type, service_title, line_kind, customer_decision, card_fee_pct').eq('invoice_id', docId).order('sort_order').order('id')]);
+    if(d.error || !d.data) throw (d.error || { message: '' });
+    const out = { doc: d.data, cust: null, unit: null, lines: (li.data || []).filter(l => l.customer_decision !== 'declined') };
+    if(out.doc.job_id) try {
+      const { data: j } = await sb.from('jobs').select('customer_id, unit_id').eq('id', out.doc.job_id).maybeSingle();
+      const [c, u] = await Promise.all([j && j.customer_id ? sb.from('customers').select('company_name, email, billing_email, phone').eq('id', j.customer_id).maybeSingle() : { data: null },
+        j && j.unit_id ? sb.from('units').select('unit_number, vin, year, make, model').eq('id', j.unit_id).maybeSingle() : { data: null }]);
+      out.cust = c.data || null; out.unit = u.data || null;
+    } catch(_){}
+    return out;
+  };
+  let ready = !opts.have, fresh = load(), doc, cust, unit, lines;
+  if(opts.have){ doc = Object.assign({}, opts.have.doc); cust = opts.have.cust || null; unit = opts.have.unit || null; lines = opts.have.lines || null; fresh.catch(() => {}); }
+  else { try { ({ doc, cust, unit, lines } = await fresh); } catch(e){ if(typeof relayFail === 'function') relayFail(e || {}, 'Could not open the document'); return; } }
   const isInv = doc.kind === 'invoice', no = doc.doc_number || ('#' + doc.id);
   const email = doc.customer_email || (cust && (cust.billing_email || cust.email)) || '', phone = (cust && cust.phone) || '';
+  const wait = `<div class="sd-wait"><span class="scan-spin"></span>${esc(SD_T('Getting the document…'))}</div>`;
   document.querySelectorAll('.sd-modal').forEach(x => x.remove());
   const ov = document.createElement('div'); ov.className = 'sd-modal'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', SD_T('Send to customer'));
   ov.innerHTML = `<div class="sd-card">
-    <div class="sd-head"><div><h3>${esc(SD_T(isInv ? 'Send the invoice' : 'Send the estimate'))} <span class="sd-mono">${esc(no)}</span></h3><p>${esc(doc.customer_name || '')} · ${esc(sdMoney(doc.total))}</p></div>
+    <div class="sd-head"><div><h3>${esc(SD_T(isInv ? 'Send the invoice' : 'Send the estimate'))} <span class="sd-mono">${esc(no)}</span></h3><p id="sdWho">${esc(doc.customer_name || (cust && cust.company_name) || '')} · ${esc(sdMoney(doc.total))}</p></div>
       <button type="button" class="sd-x" data-sdx aria-label="${esc(SD_T('Close'))}">×</button></div>
     <div class="sd-cols">
       <section class="sd-paperwrap" aria-label="${esc(SD_T('What the customer gets'))}">
         <div class="sd-ptools"><b>👁 ${esc(SD_T('Customer preview'))}</b><span class="sd-pages" id="sdPages"></span>
           <button type="button" class="sd-tool" id="sdPdfToggle">${esc(SD_T('View the PDF'))}</button><button type="button" class="sd-tool" id="sdPrint" disabled>⎙ ${esc(SD_T('Print'))}</button><a class="sd-tool is-off" id="sdDl" aria-disabled="true">⤓ ${esc(SD_T('Download'))}</a></div>
-        <div class="sd-paper" id="sdCardWrap">${sdPreviewCard(doc, cust, unit, lines)}</div>
+        <div class="sd-paper" id="sdCardWrap">${lines ? sdPreviewCard(doc, cust, unit, lines) : wait}</div>
         <div class="sd-paper hidden" id="sdPaper"><div class="sd-wait"><span class="scan-spin"></span>${esc(SD_T('Getting the document…'))}</div></div>
       </section>
       <section class="sd-how">
@@ -65,11 +71,22 @@ async function relaySendDoc(docId, opts){
   $('sdPdfToggle').onclick = () => { const pdf = $('sdPaper').classList.toggle('hidden'); $('sdCardWrap').classList.toggle('hidden', !pdf); $('sdPdfToggle').textContent = SD_T(pdf ? 'View the PDF' : 'Customer preview'); };
   $('sdTo').oninput = () => { if($('sdTo').value.trim()) $('sdEmailOn').checked = true; count(); };
   $('sdPhone').oninput = () => { if($('sdPhone').value.trim()) $('sdSmsOn').checked = true; count(); };
+  // the saved document arrived: the page shows it (what you typed here stays)
+  if(!ready) fresh.then(f => {
+    ready = true; if(!open) return;
+    Object.assign(doc, f.doc); cust = f.cust || cust; unit = f.unit || unit; lines = f.lines;
+    $('sdCardWrap').innerHTML = sdPreviewCard(doc, cust, unit, lines);
+    $('sdWho').textContent = `${doc.customer_name || (cust && cust.company_name) || ''} · ${sdMoney(doc.total)}`;
+    const em = doc.customer_email || (cust && (cust.billing_email || cust.email)) || '';
+    if(em && $('sdTo').value === email && em !== email){ $('sdTo').value = em; $('sdEmailOn').checked = true; count(); }
+    if(!$('sdPhone').value && cust && cust.phone) $('sdPhone').value = cust.phone;
+  }, e => { if(open) $('sdErr').textContent = SD_T('Could not open the document') + (e && e.message ? ': ' + e.message : ''); });
   // the paper (the PDF), behind View the PDF
   let pdfLoaded = false;
   const loadPdf = async () => { if(pdfLoaded) return; pdfLoaded = true; await (async () => {
     const box = $('sdPaper');
     try {
+      await fresh;   // the last typing is saved first, so the paper is the current one
       const blob = typeof fetchInvoicePdfBlob === 'function' ? await fetchInvoicePdfBlob(doc.id) : null;
       if(!open || !blob) return;
       url = URL.createObjectURL(blob);
@@ -87,6 +104,7 @@ async function relaySendDoc(docId, opts){
   // an estimate's approval link (sending it marks the estimate as sent, as before)
   const token = async () => {
     if(isInv) return null;
+    try { await fresh; } catch(e){ $('sdErr').textContent = SD_T('Could not open the document'); return null; }
     if(doc.status === 'sent' && doc.approval_token) return doc.approval_token;
     const { data, error: e } = await sb.rpc('send_estimate_for_approval', { p_invoice: doc.id });
     if(e){ $('sdErr').textContent = e.message; return null; }
@@ -102,6 +120,9 @@ async function relaySendDoc(docId, opts){
     const extra = [...ov.querySelectorAll('.sd-extra input')].map(i => i.value.trim()).filter(Boolean);
     const badX = extra.find(x => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)); if(wantEmail && badX){ err.textContent = SD_T('Check this email address: {e}', { e: badX }); return; }
     if(wantSms && ph.replace(/\D/g, '').length < 7){ err.textContent = SD_T('Enter the customer’s phone number.'); $('sdPhone').focus(); return; }
+    { const g0 = $('sdGo'); g0.disabled = true; g0.classList.add('d2-busy');
+      try { await fresh; } catch(e){ err.textContent = SD_T('Could not open the document'); return; } finally { g0.disabled = false; g0.classList.remove('d2-busy'); } }
+    if(!open) return;
     if(!(Number(doc.total) > 0)){ err.textContent = SD_T('The total is $0. Add the work first.'); return; }
     const go = $('sdGo'); go.disabled = true; go.classList.add('d2-busy');
     const done = () => { go.disabled = false; go.classList.remove('d2-busy'); };

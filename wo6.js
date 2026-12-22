@@ -53,6 +53,7 @@ async function w6Timer(l, action, seconds){
   l.line_status = d.status || l.line_status; l.timer_started_at = d.started_at || null; l.timer_seconds = Number(d.seconds || 0);
   if(action === 'pause') l.pause_reason = d.reason || reason; else if(action !== 'set') l.pause_reason = null;
   if(wo3W === W){ wo3RenderWork(); wo3Money_(W.job, W.doc, W.lines.filter(x => (x.description || '').trim()), W.billing); }
+  if(typeof wdAuto === 'function') wdAuto(W.job, action);   // v2.65: the work order's status follows (wodocs.js)
   return true;
 }
 // the status list on a labor line uses the timer for In progress / Paused / Complete (BigShop: a running clock, Pause asks why)
