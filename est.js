@@ -763,7 +763,10 @@ async function saveEstimate(){
     ({ error: e2 } = await sb.rpc('replace_invoice_items', { p_invoice: d.id, p_items: cur.lines.map(l => ({ ...(uids && l._uk && uids[l._uk] ? { invoice_unit_id: uids[l._uk] } : {}),
       description: l.description, quantity: l.quantity, unit_price: l.unit_price, item_type: l.item_type, taxable: !!l.taxable, recommended_repair_id: l.recommended_repair_id || null,
       ...(l.card_fee_pct != null ? { card_fee_pct: l.card_fee_pct, ...(l.fee_id ? { fee_id: l.fee_id } : {}) } : {}), ...(l.item_id ? { item_id: l.item_id } : {}),
-      ...(l.service_title && l.card_fee_pct == null ? { service_title: l.service_title } : {}) })) }));   // v2.50 (0112): the work order's services stay
+      ...(l.service_title && l.card_fee_pct == null ? { service_title: l.service_title } : {}),
+      ...(l.line_kind ? { line_kind: l.line_kind } : {}), ...(l.item_type === 'labor' && l.line_status ? { line_status: l.line_status } : {}),   // v2.62: status, technician, hours and timer stay
+      ...(l.item_type === 'labor' && l.mechanic_id ? { mechanic_id: l.mechanic_id } : {}), ...(l.item_type === 'labor' && l.expected_hours != null ? { expected_hours: l.expected_hours } : {}),
+      ...(l.item_type === 'labor' && (l.timer_seconds || l.timer_started_at) ? { timer_started_at: l.timer_started_at || null, timer_seconds: Number(l.timer_seconds || 0), pause_reason: l.pause_reason || null } : {}) })) }));   // v2.50 (0112): the work order's services stay
   }
   if(btn) btn.disabled = false;
   if(e1 || e2){ showEstError('Could not save: ' + (e1 || e2).message); return false; }

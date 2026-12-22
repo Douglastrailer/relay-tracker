@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" data-page="inspection">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Inspection report · RelayFleet</title>
+<!-- v2.62: the report the shop sends with "Send Inspection to Customer" (BigShop). Read-only; the link is a token the shop made
+     (create_inspection_share, 60 days). The database gives the report only: no prices, no contact details of others, no internal notes. -->
+<style>
+  :root{ --ink:#1B2430; --soft:#566172; --line:#E1DDD3; --bg:#F4F1EA; --card:#FFFFFF; --accent:#0D5C6E; --ok:#177A50; --bad:#B42318; --warn:#8A5A00; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 -apple-system, "Segoe UI", Roboto, Inter, Arial, sans-serif; padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0); }
+  main{ max-width:720px; margin:0 auto; padding:16px; }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:14px; }
+  .shop{ display:flex; gap:14px; align-items:center; }
+  .shop img{ width:52px; height:52px; object-fit:contain; border-radius:10px; background:#fff; }
+  .shop h1{ font-size:19px; margin:0; }
+  .meta{ color:var(--soft); font-size:14px; }
+  h2{ font-size:22px; margin:0 0 4px; }
+  h3{ font-size:13px; letter-spacing:.06em; text-transform:uppercase; color:var(--soft); margin:0 0 6px; }
+  .counts{ display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+  .pill{ border-radius:999px; padding:4px 12px; font-weight:700; font-size:14px; }
+  .pill.good{ background:#E7F5EF; color:var(--ok); } .pill.monitor{ background:#FFF4D6; color:var(--warn); } .pill.repair{ background:#FDE2DE; color:var(--bad); }
+  .item{ display:flex; gap:12px; align-items:flex-start; padding:10px 0; border-top:1px solid var(--line); }
+  .item:first-of-type{ border-top:0; }
+  .item .lbl{ flex:1; min-width:0; overflow-wrap:anywhere; }
+  .res{ font-weight:800; font-size:13px; border-radius:8px; padding:2px 8px; white-space:nowrap; }
+  .res.good{ color:var(--ok); background:#E7F5EF; } .res.monitor{ color:var(--warn); background:#FFF4D6; } .res.repair{ color:var(--bad); background:#FDE2DE; } .res.na, .res.blank{ color:var(--soft); background:#EFEDE7; }
+  .find{ border-left:4px solid var(--bad); padding:10px 12px; background:#FFF8F6; border-radius:8px; margin-top:10px; }
+  .find.monitor{ border-color:#C98A00; background:#FFFBEE; }
+  .find p{ margin:4px 0 0; }
+  .contact a{ color:var(--accent); font-weight:600; text-decoration:none; margin-right:16px; display:inline-block; padding:6px 0; }
+  footer{ text-align:center; color:var(--soft); font-size:13px; padding:10px 0 30px; }
+  button{ font:inherit; font-weight:700; border-radius:12px; min-height:44px; padding:10px 16px; cursor:pointer; border:1px solid var(--line); background:#fff; color:var(--ink); }
+  @media print{ body{ background:#fff; } .noprint{ display:none !important; } .card{ border:0; padding:8px 0; } }
+</style>
+</head>
+<body>
+<main id="app"><div class="card">Loading the inspection report…</div></main>
+<footer>Inspection report by RelayFleet</footer>
+<script src="vendor-supabase-2.119.0.js"></script>
+<script>
+(function(){
+  const SUPABASE_URL = 'https://okcogufppsubntrchfuf.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_Z8qgdFjVetqSOfmZKhxkpQ_XX2tYHDp';
+  const LABEL = { good: 'Good', monitor: 'Monitor', repair: 'Repair required', na: 'N/A' };
+  const app = document.getElementById('app');
+  const token = new URLSearchParams(location.search).get('t') || '';
+  // Build elements with textContent only, so nothing from the database can run as code.
+  function el(tag, attrs, ...kids){
+    const n = document.createElement(tag);
+    Object.entries(attrs || {}).forEach(([k, v]) => { if(k === 'class') n.className = v; else if(k === 'text') n.textContent = v; else n.setAttribute(k, v); });
+    kids.flat().forEach(k => { if(k != null) n.append(k.nodeType ? k : document.createTextNode(String(k))); });
+    return n;
+  }
+  const fmt = d => { try { return d ? new Date(d).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; } catch(_){ return ''; } };
+  function fail(msg){ app.replaceChildren(el('div', { class: 'card' }, el('h2', { text: 'This link can’t be opened' }), el('p', { class: 'meta', text: msg }))); }
+  async function load(){
+    if(!/^[0-9a-f-]{36}$/i.test(token)) return fail('The report link is incomplete. Please use the full link the shop sent you.');
+    let sb;
+    try { sb = (window.__relayTestSb) || window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } }); }
+    catch(e){ return fail('Please check your internet connection and try again.'); }
+    const { data, error } = await sb.rpc('get_inspection_report', { p_token: token });
+    if(error) return fail('Please check your internet connection and try again.');
+    if(!data) return fail('This report is no longer available. Please ask the shop for a new link.');
+    render(data);
+  }
+  function render(d){
+    const items = Array.isArray(d.items) ? d.items : [];
+    const n = r => items.filter(i => i.result === r).length;
+    const logo = d.logo_path ? el('img', { src: SUPABASE_URL + '/storage/v1/object/public/shop-logos/' + encodeURI(d.logo_path), alt: '' }) : null;
+    const shop = el('div', { class: 'card' }, el('div', { class: 'shop' }, logo, el('div', {}, el('h1', { text: d.shop || 'Your service shop' }), d.address ? el('div', { class: 'meta', text: d.address }) : null)),
+      el('div', { class: 'contact noprint' }, d.phone ? el('a', { href: 'tel:' + String(d.phone).replace(/[^\d+]/g, ''), text: 'Call ' + d.phone }) : null, d.email ? el('a', { href: 'mailto:' + d.email, text: 'Email the shop' }) : null));
+    const veh = [d.year, d.make, d.model].filter(Boolean).join(' ');
+    const head = el('div', { class: 'card' },
+      el('div', { class: 'meta', text: [d.work_order, d.completed_at ? 'Completed ' + fmt(d.completed_at) : ''].filter(Boolean).join(' · ') }),
+      el('h2', { text: d.template || 'Inspection' }),
+      el('div', { class: 'meta', text: [d.customer, veh || d.vehicle, d.unit ? 'Unit ' + d.unit : '', d.vin ? 'VIN ' + d.vin : '', d.odometer != null ? Number(d.odometer).toLocaleString() + ' mi' : ''].filter(Boolean).join(' · ') }),
+      el('div', { class: 'counts' }, el('span', { class: 'pill good', text: '✓ ' + n('good') + ' good' }), el('span', { class: 'pill monitor', text: '⚠ ' + n('monitor') + ' to watch' }), el('span', { class: 'pill repair', text: '✗ ' + n('repair') + ' need repair' })),
+      el('div', { class: 'noprint', style: 'margin-top:12px' }, (() => { const b = el('button', { type: 'button', text: 'Print or save as PDF' }); b.onclick = () => window.print(); return b; })()));
+    const finds = items.filter(i => i.result === 'repair').concat(items.filter(i => i.result === 'monitor'));
+    const findCard = el('div', { class: 'card' }, el('h3', { text: 'What we found' }),
+      finds.length ? finds.map(i => el('div', { class: 'find' + (i.result === 'monitor' ? ' monitor' : '') }, el('b', { text: (i.section ? i.section + ': ' : '') + i.label }), ' ', el('span', { class: 'res ' + i.result, text: LABEL[i.result] }),
+        i.notes ? el('p', { text: i.notes }) : null, i.repair_status ? el('p', { class: 'meta', text: 'Repair: ' + String(i.repair_status).replace(/_/g, ' ') }) : null))
+      : el('p', { class: 'meta', text: 'No problems found.' }));
+    const groups = [];
+    items.forEach(i => { const k = i.section || 'Items'; let g = groups.find(x => x.k === k); if(!g){ g = { k, items: [] }; groups.push(g); } g.items.push(i); });
+    const all = groups.map(g => el('div', { class: 'card' }, el('h3', { text: g.k }), g.items.map(i => el('div', { class: 'item' }, el('span', { class: 'lbl', text: i.label }), el('span', { class: 'res ' + (i.result || 'blank'), text: i.result ? LABEL[i.result] : '—' })))));
+    const notes = d.notes ? el('div', { class: 'card' }, el('h3', { text: 'Notes' }), el('p', { text: d.notes })) : null;
+    const sign = d.signed_name ? el('div', { class: 'card' }, el('h3', { text: 'Inspected by' }), el('p', { text: d.signed_name + (d.signed_at ? ' · ' + fmt(d.signed_at) : '') })) : null;
+    app.replaceChildren(shop, head, findCard, ...all, notes || '', sign || '');
+  }
+  window.__relayInspLoad = load;
+  if(!window.__relayTestNoAuto) load();
+})();
+</script>
+</body>
+</html>

@@ -175,6 +175,7 @@ function renderInspectionEditor(){
   document.getElementById('inspRestGood').onclick = markRestGood;
   document.getElementById('inspComplete').onclick = completeInspection;
   updateInspProgress();
+  if(typeof w6InspEditor === 'function') w6InspEditor();   // v2.62: full screen like BigShop (wo6.js)
 }
 
 function itemEditorHtml(it){
@@ -246,6 +247,7 @@ function updateInspProgress(){
   if(btn) btn.disabled = done < total;
   const rest = document.getElementById('inspRestGood');
   if(rest) rest.disabled = done === total;
+  if(typeof w6InspCounts === 'function') w6InspCounts();
 }
 
 async function saveInspectionField(fields){
@@ -272,8 +274,9 @@ async function completeInspection(){
   if(error){ updateInspProgress(); relayFail(error.message); return; }
   const n = Number(data) || 0;
   recordsToast(n ? `Inspection complete — ${n} recommended repair${n === 1 ? '' : 's'} added` : 'Inspection complete');
-  const jobId = inspCurrent.job.id;
+  const jobId = inspCurrent.job.id, done = { id: inspCurrent.insp.id, job: inspCurrent.job };
   closeInspection();
+  if(typeof w6AfterInspComplete === 'function') w6AfterInspComplete(done.id, done.job);   // v2.62: Send Inspection to Customer (wo6.js)
   if(typeof openRepairOrder === 'function' && document.getElementById('roModal') && !document.getElementById('roModal').classList.contains('hidden')) openRepairOrder(jobId);
   if(typeof refreshInspectionsPage === 'function') refreshInspectionsPage();
 }
@@ -364,6 +367,7 @@ function renderInspectionReport(){
     if(error){ relayFail(error, 'Could not reopen'); return; }
     openInspection(insp.id);
   };
+  if(typeof w6InspReport === 'function') w6InspReport();   // v2.62: Send to Customer (wo6.js)
 }
 
 function closeInspection(){

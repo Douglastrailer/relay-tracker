@@ -411,7 +411,8 @@ async function w5Side(job){
 }
 
 // ---------------- services: after each redraw of the Services card ----------------
-async function w5Supplies(){ if(w5.suppliesPct != null) return w5.suppliesPct;
+async function w5Supplies(){ if(typeof wo3W === 'object' && wo3W && wo3W.doc && wo3W.doc.shop_supplies_pct != null) return Number(wo3W.doc.shop_supplies_pct);   // v2.62 (0117): this document's own %
+  if(w5.suppliesPct != null) return w5.suppliesPct;
   try { const { data } = await sb.from('organizations').select('shop_supplies_pct').eq('id', (w5.job && w5.job.org_id) || session.orgId).maybeSingle(); w5.suppliesPct = Number(data && data.shop_supplies_pct) || 0; } catch(_){ w5.suppliesPct = 0; }
   return w5.suppliesPct; }
 async function w5LoadNotes(){

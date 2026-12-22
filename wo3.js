@@ -248,7 +248,8 @@ async function wo3PayWindow(job, invId){
   window.payAfterHook = () => { close(true); return true; };   // after a payment, refund or write-off: back to the work order, refreshed
   window.wo3PayOpen = true;
   try { if(typeof loadInvoicePayments === 'function') await loadInvoicePayments(doc); } finally { window.wo3PayOpen = false; }
-  const pf = ov.querySelector('#payForm'); if(pf) pf.classList.remove('pay-collapsed');   // v2.59: the glass design folds the form until asked; here it is what you came for
+  const pf = ov.querySelector('#payForm'); if(pf) pf.classList.remove('pay-collapsed');
+  if(typeof w6PayDecorate === 'function') w6PayDecorate(ov, doc);   // v2.62: BigShop's Record Payment (Full Balance, method cards) (wo6.js)   // v2.59: the glass design folds the form until asked; here it is what you came for
   const amt = ov.querySelector('#payAmt'); if(amt){ amt.focus(); if(amt.select) amt.select(); }
 }
 // the work order's other estimates and invoices (older ones, converted ones): listed under Order status, viewed as a PDF in place
@@ -607,7 +608,7 @@ async function wo3LoadWork(job, ctx){
   let doc = null, lines = [], rate = 0, org = {};
   if(docId){
     const [d, it] = await Promise.all([
-      sb.from('invoices').select('id, kind, status, doc_number, subtotal, tax_amount, tax_rate, discount_amount, total, amount_paid, credited_amount, written_off_amount, customer_email, approval_token').eq('id', docId).maybeSingle(),
+      sb.from('invoices').select('id, kind, status, doc_number, subtotal, tax_amount, tax_rate, discount_amount, total, amount_paid, credited_amount, written_off_amount, customer_email, approval_token, invoice_date, shop_supplies_pct').eq('id', docId).maybeSingle(),
       sb.from('invoice_items').select('*').eq('invoice_id', docId).order('sort_order').order('id')]);   // '*': service_title (0112), line_status … (0113)
     doc = d.data; lines = it.data || [];
   }
@@ -777,11 +778,13 @@ function wo3RenderWork(){
   });
   if(edit && lines.some(l => l.item_type === 'part')) wo3LoadParts();
   if(typeof wo5AfterRender === 'function') wo5AfterRender();   // v2.61: No Duplicates, service notes, Shop supplies %, drag (wo5.js)
+  if(typeof wo6AfterRender === 'function') wo6AfterRender();   // v2.62: labor timers, AI hours, rate list (wo6.js)
 }
 
 // a labor line's status or technician: while typing it saves with the lines; otherwise straight away (wo_line_set)
 async function wo3LineSet(sel){
   const W = wo3W; if(!W) return;
+  if(typeof w6StatusChange === 'function' && await w6StatusChange(sel)) return;   // v2.62: In progress / Paused / Complete run the labor timer (wo6.js)
   const l = W.lines[Number(sel.dataset.i)]; if(!l) return;
   const f = sel.dataset.f, v = sel.value || null;
   if(W.edit){ l[f] = v; wo3SaveSoon(200); return; }
@@ -978,12 +981,19 @@ async function wo3SaveLines(){
     ...(l.card_fee_pct == null && title(l._s) ? { service_title: title(l._s) } : {}),
     ...(l.line_kind ? { line_kind: l.line_kind } : {}), ...(l.item_type === 'labor' && l.line_status ? { line_status: l.line_status } : {}),
     ...(l.item_type === 'labor' && l.mechanic_id ? { mechanic_id: l.mechanic_id } : {}), ...(l.item_type === 'labor' && l.expected_hours != null ? { expected_hours: l.expected_hours } : {}),
+    ...(l.item_type === 'labor' ? { timer_started_at: l.timer_started_at || null, timer_seconds: Number(l.timer_seconds || 0), pause_reason: l.pause_reason || null } : {}),   // v2.62 (0117)
     taxable: !!l.taxable, recommended_repair_id: l.recommended_repair_id || null, ...(l.card_fee_pct != null ? { card_fee_pct: l.card_fee_pct, ...(l.fee_id ? { fee_id: l.fee_id } : {}) } : {}),
     ...(l.item_id ? { item_id: l.item_id } : {}) }));
   const { error } = await sb.rpc('replace_invoice_items', { p_invoice: docId, p_items: items });
   if(wo3W !== W) return;
   if(error){ say(''); if(typeof relayFail === 'function') relayFail(error, 'Could not save the line'); return; }
-  const { data: doc } = await sb.from('invoices').select('id, kind, status, doc_number, subtotal, tax_amount, tax_rate, discount_amount, total, amount_paid, credited_amount, written_off_amount, customer_email, approval_token').eq('id', docId).maybeSingle();
+  {   // v2.62: the saved lines get new ids; the page's lines take them (same order, same text), so a timer can start right away
+    const kept = ordered.filter(l => (l.description || '').trim());
+    const { data: rows } = await sb.from('invoice_items').select('id, description').eq('invoice_id', docId).order('sort_order').order('id');
+    if(wo3W !== W) return;
+    if(Array.isArray(rows) && rows.length === kept.length && rows.every((r, n) => (r.description || '').trim() === kept[n].description.trim().slice(0, 500))) kept.forEach((l, n) => { l.id = rows[n].id; });
+  }
+  const { data: doc } = await sb.from('invoices').select('id, kind, status, doc_number, subtotal, tax_amount, tax_rate, discount_amount, total, amount_paid, credited_amount, written_off_amount, customer_email, approval_token, invoice_date, shop_supplies_pct').eq('id', docId).maybeSingle();
   if(wo3W !== W) return;
   const first = !W.doc; W.doc = doc || W.doc;
   if(first || supChanged) wo3RenderWork();
@@ -1035,6 +1045,7 @@ function wo3Money_(job, doc, lines, billing){
     <div class="wo3-row"><span>${esc(wo3T('Card surcharge'))}</span><span>${esc(wo3T(fees ? 'On' : 'Off'))}</span></div>
     <div class="wo3-row"><span>${esc(wo3T('Discount'))}</span><span class="wo3-mono">${doc && Number(doc.discount_amount) > 0 ? '−' + wo3Money(doc.discount_amount) : esc(wo3T('Off'))}</span></div>
     <div class="wo3-row"><span>${esc(wo3T('Tax'))}</span><span>${doc ? esc(Number(doc.tax_rate || 0) + '%') : '—'}</span></div>`;
+  if(typeof wo6Money === 'function') wo6Money(job, doc, lines, billing);   // v2.62: BigShop's breakdown with ✎, Tax On/Off, dates, QuickBooks box, tiles (wo6.js)
 }
 
 // the payments of the invoice, inside the Balance due card (BigShop's "Transaction history"): print a receipt, or open the
@@ -1051,4 +1062,5 @@ async function wo3LoadPays(doc){
     <div class="wo3-rowx wo3-pay-acts"><button type="button" class="wo3-lnk" data-rcpt="${p.id}">⎙ ${esc(wo3T('Receipt'))}</button><button type="button" class="wo3-lnk" data-payopen="1">✎ ${esc(wo3T('Edit, void or refund'))}</button></div></div>`).join('');
   box.querySelectorAll('[data-rcpt]').forEach(b => b.onclick = () => wo3Receipt(list.find(p => String(p.id) === b.dataset.rcpt)));
   box.querySelectorAll('[data-payopen]').forEach(b => b.onclick = () => wo3PayWindow(wo3W ? wo3W.job : { id: doc.job_id }, Number(doc.id)));
+  if(typeof w6AfterPays === 'function') w6AfterPays(list);   // v2.62: change a payment's date; BigShop's receipt window (wo6.js)
 }
