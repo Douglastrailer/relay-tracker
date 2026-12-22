@@ -37,7 +37,7 @@ function recordsToast(msg){
 // ---------------- data ----------------
 async function fetchCustomers(){
   const { data, error } = await sb.from('customers')
-    .select('id, company_name, contact_name, phone, email, billing_email, billing_address, payment_terms, tax_exempt, fleet_profile_id, notes, active, created_at, notify_email, notify_sms')
+    .select('id, company_name, contact_name, phone, email, billing_email, billing_address, payment_terms, tax_exempt, fleet_profile_id, notes, active, created_at, notify_email, notify_sms, dot_number')
     .eq('org_id', session.orgId).order('company_name').limit(1000);
   if(error){ console.error('fetchCustomers', error); return []; }
   return data || [];
@@ -57,33 +57,9 @@ async function refreshCustomersPage(){
   if(!box) return;
   [recordsCustomers, recordsUnits] = await Promise.all([fetchCustomers(), fetchUnits()]);
   renderCustomersList();
+  if(typeof pgCustLoad === 'function') pgCustLoad();   // balance, open work, last visit
 }
-function renderCustomersList(){
-  const box = document.getElementById('customersList');
-  const q = (document.getElementById('customersSearch').value || '').trim().toLowerCase();
-  const showInactive = document.getElementById('customersShowInactive').checked;
-  const rows = recordsCustomers.filter(c => (showInactive || c.active) &&
-    (!q || [c.company_name, c.contact_name, c.phone, c.email].some(v => v && v.toLowerCase().includes(q))));
-  document.getElementById('customersCount').textContent = rows.length + (rows.length === 1 ? ' customer' : ' customers');
-  if(rows.length === 0){
-    box.innerHTML = `<div class="empty-note">${recordsCustomers.length ? 'No customers match your search.' : '<b>No customers yet.</b> <span class="empty-acts"><button type="button" class="ghost-btn" data-click="addCustomerBtn">Add customer</button><button type="button" class="ghost-btn" data-import>Import</button></span> They are added automatically when you create a job, or add one here.'}</div>`;
-    return;
-  }
-  box.innerHTML = rows.map(c => {
-    const unitCount = recordsUnits.filter(u => u.customer_id === c.id && u.active).length;
-    return `<button type="button" class="rec-row${c.active ? '' : ' is-inactive'}" data-customer="${c.id}">
-      <div class="rec-main"><b>${esc(c.company_name)}</b>
-        <div class="meta">${[c.contact_name, c.phone, c.email].filter(Boolean).map(esc).join(' · ') || 'No contact details yet'}</div></div>
-      <div class="rec-side">
-        <span class="rec-tag">${esc(TERMS_LABELS[c.payment_terms] || c.payment_terms)}</span>
-        ${c.tax_exempt ? '<span class="rec-tag">Tax exempt</span>' : ''}
-        ${c.fleet_profile_id ? '<span class="rec-tag rec-tag-fleet">Fleet portal</span>' : ''}
-        <span class="meta">${unitCount} unit${unitCount === 1 ? '' : 's'}</span>
-        ${c.active ? '' : '<span class="rec-tag">Inactive</span>'}
-      </div></button>`;
-  }).join('');
-  box.querySelectorAll('[data-customer]').forEach(b => b.onclick = () => (typeof openCustomerProfile === 'function' ? openCustomerProfile : openCustomerForm)(Number(b.dataset.customer)));
-}
+function renderCustomersList(){ if(typeof pgCustomers === 'function') pgCustomers(); }   // v2.63: the table (shoppages.js)
 
 async function openCustomerForm(id){
   const c = id ? recordsCustomers.find(x => x.id === id) : null;
@@ -98,6 +74,7 @@ async function openCustomerForm(id){
         <div class="field"><label>Phone</label><input id="cfPhone" type="tel" maxlength="40" value="${c ? esc(c.phone || '') : ''}"></div>
         <div class="field"><label>Email</label><input id="cfEmail" type="email" maxlength="200" value="${c ? esc(c.email || '') : ''}"></div>
         <div class="field"><label>Billing email (invoices go here)</label><input id="cfBillEmail" type="email" maxlength="200" value="${c ? esc(c.billing_email || '') : ''}"></div>
+        <div class="field"><label for="cfDot">DOT number</label><input id="cfDot" maxlength="20" inputmode="numeric" value="${c ? esc(c.dot_number || '') : ''}"></div>
         <div class="field"><label>Payment terms</label><select id="cfTerms">${Object.keys(TERMS_LABELS).map(k => `<option value="${k}" ${c && c.payment_terms === k ? 'selected' : ''}>${TERMS_LABELS[k]}</option>`).join('')}</select></div>
         <div class="field rec-span"><label>Billing address</label><textarea id="cfAddress" rows="2" maxlength="400">${c ? esc(c.billing_address || '') : ''}</textarea></div>
         <div class="field rec-span"><label>Fleet portal account</label>
@@ -133,6 +110,7 @@ async function saveCustomer(existing){
     email: nullIfBlank(document.getElementById('cfEmail').value),
     billing_email: nullIfBlank(document.getElementById('cfBillEmail').value),
     billing_address: nullIfBlank(document.getElementById('cfAddress').value),
+    dot_number: nullIfBlank(document.getElementById('cfDot').value),
     payment_terms: document.getElementById('cfTerms').value,
     tax_exempt: document.getElementById('cfTaxExempt').checked,
     fleet_profile_id: document.getElementById('cfFleet').value || null,
@@ -162,27 +140,9 @@ async function refreshUnitsPage(){
   if(!box) return;
   [recordsCustomers, recordsUnits] = await Promise.all([fetchCustomers(), fetchUnits()]);
   renderUnitsList();
+  if(typeof pgUnitLoad === 'function') pgUnitLoad();   // service due, last visit, open work orders
 }
-function renderUnitsList(){
-  const box = document.getElementById('unitsList');
-  const q = (document.getElementById('unitsSearch').value || '').trim().toLowerCase();
-  const showInactive = document.getElementById('unitsShowInactive').checked;
-  const rows = recordsUnits.filter(u => (showInactive || u.active) &&
-    (!q || [u.unit_number, u.vin, u.plate, u.make, u.model, u.trailer_type, customerName(u.customer_id)].some(v => v && String(v).toLowerCase().includes(q))
-        || (typeof unitSearchExtraIds !== 'undefined' && unitSearchExtraIds.includes(u.id))));
-  document.getElementById('unitsCount').textContent = rows.length + (rows.length === 1 ? ' unit' : ' units');
-  if(rows.length === 0){
-    box.innerHTML = `<div class="empty-note">${recordsUnits.length ? 'No units match your search.' : '<b>No units yet.</b> <span class="empty-acts"><button type="button" class="ghost-btn" data-click="addUnitBtn">Add unit</button><button type="button" class="ghost-btn" data-import>Import</button></span> They are added automatically when you create a job, or add one here.'}</div>`;
-    return;
-  }
-  box.innerHTML = rows.map(u => `<button type="button" class="rec-row${u.active ? '' : ' is-inactive'}" data-unit="${u.id}">
-      <div class="rec-main"><b>${esc(UNIT_TYPE_LABELS[u.unit_type] || '')} ${esc(u.unit_number)}</b>
-        <div class="meta">${[customerName(u.customer_id) || 'No customer', [u.year, u.make, u.model].filter(Boolean).join(' '), u.trailer_type].filter(Boolean).map(esc).join(' · ')}</div></div>
-      <div class="rec-side">${u.vin ? `<span class="rec-tag mono">${esc(u.vin)}</span>` : '<span class="meta">No VIN</span>'}${u.active ? '' : '<span class="rec-tag">Inactive</span>'}</div>
-    </button>`).join('');
-  // A unit opens its full history (Phase 6); Edit is on that page.
-  box.querySelectorAll('[data-unit]').forEach(b => b.onclick = () => (typeof openUnitHistory === 'function' ? openUnitHistory : openUnitForm)(Number(b.dataset.unit)));
-}
+function renderUnitsList(){ if(typeof pgUnits === 'function') pgUnits(); }   // v2.63: the table (shoppages.js); a unit opens its full history, Edit is on that page
 
 function openUnitForm(id){
   const u = id ? recordsUnits.find(x => x.id === id) : null;
@@ -293,6 +253,7 @@ async function openRepairOrder(jobId){
   const keepTop = same ? overlay.scrollTop : 0, keepBody = same ? body.scrollTop : 0;
   if(!same) body.innerHTML = '<div class="meta" style="padding:24px;">Loading work order…</div>';
   overlay.classList.remove('hidden');
+  if(typeof pgPlacePage === 'function' && pgShopSide()) pgPlacePage('roModal');   // v2.64: a page beside the menu (shoppages.js, wopage.js)
   document.body.classList.add('modal-open');
 
   const { data: job, error } = await sb.from('jobs').select(JOB_COLUMNS).eq('id', jobId).maybeSingle();
@@ -582,14 +543,13 @@ function initRecordsUI(){
   const cs = document.getElementById('customersSearch');
   if(cs){
     cs.oninput = renderCustomersList;
-    document.getElementById('customersShowInactive').onchange = renderCustomersList;
+    { const x = document.getElementById('customersCsv'); if(x) x.onclick = () => pgCustExport(); }   // v2.63
     document.getElementById('addCustomerBtn').onclick = () => openCustomerForm(null);
     refreshCustomersPage();
   }
   const us = document.getElementById('unitsSearch');
   if(us){
     us.oninput = renderUnitsList;
-    document.getElementById('unitsShowInactive').onchange = renderUnitsList;
     document.getElementById('addUnitBtn').onclick = () => openUnitForm(null);
     refreshUnitsPage();
   }

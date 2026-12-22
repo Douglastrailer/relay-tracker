@@ -28,6 +28,8 @@ function openFormSheet(title, nodes, onClose){
   const o = sheetEl(), body = document.getElementById('formSheetBody');
   const opener = document.activeElement;   // focus returns here when the sheet closes
   document.getElementById('formSheetTitle').textContent = title;
+  if(typeof pgGeometry === 'function') pgGeometry();
+  delete o.dataset.wpDirty;   // v2.64: nothing typed yet (wopage.js asks before the menu leaves a form with something in it)
   // existing forms are moved in and put back on close; new content (e.g. the scanner) has no home and is just removed
   const moved = nodes.filter(Boolean).map(node => { let marker = null; if(node.parentNode){ marker = document.createComment('sheet-home'); node.parentNode.insertBefore(marker, node); } body.appendChild(node); return { node, marker }; });
   formSheet = { nodes: moved, onClose, opener };

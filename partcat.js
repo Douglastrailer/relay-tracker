@@ -88,11 +88,11 @@ function pcStock(i){
     : i.low ? `<span class="pc-stock low"><i></i>${esc(relayFmt('Only {n} left', { n: qtyFmt(n) }))}</span>`
     : `<span class="pc-stock"><i></i>${esc(relayFmt('{n} in stock', { n: qtyFmt(n) }))}</span>`;
 }
-const PC_FILTERS = [['all', 'All'], ['part', 'Parts'], ['service', 'Services'], ['low', 'Low stock'], ['negative', 'Below zero'], ['nostock', 'None on hand']];
+const PC_FILTERS = [['all', 'All'], ['part', 'Parts'], ['service', 'Services'], ['low', 'Low stock'], ['negative', 'Below zero'], ['nostock', 'None on hand'], ['way', 'On the way'], ['noshelf', 'No shelf']];
 function pcMatchFilter(i, f){
   const svc = itemKind(i) === 'service', n = Number(i.on_hand || 0);
   return f === 'part' ? !svc : f === 'service' ? svc : f === 'low' ? !!(i.track_stock && i.low) : f === 'negative' ? !!(i.track_stock && n < 0)
-    : f === 'nostock' ? !!(i.track_stock && n === 0) : true;
+    : f === 'nostock' ? !!(i.track_stock && n === 0) : f === 'way' ? pgOnWay().has(i.id) : f === 'noshelf' ? !!(i.track_stock && !pgHasShelf(i)) : true;   // v2.63
 }
 
 // The Parts & prices screen.
@@ -107,8 +107,8 @@ async function renderPartsCatalog(panel){
       <button type="button" class="ghost-btn" id="invPrices">Change prices</button>
       <button type="button" id="invAdd">Add part or service</button></div>
     <div id="invNegWarn"></div>
-    <div class="fd-dates" id="invFilters"></div>
-    <div class="meta" id="invSummary"></div>
+    <div class="pg-chips" id="invFilters"></div>
+    <div class="skel-sr" id="invSummary"></div>
     <div id="pcBody"><div class="skel-wrap" role="status" aria-busy="true"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span></div><div class="skel-row"><span class="skel w40"></span></div></div></div>`;
   const $id = (x) => document.getElementById(x);
   $id('invAdd').onclick = () => openItemForm(null);
@@ -142,8 +142,7 @@ function pcHeader(){
   if(warn) warn.innerHTML = neg > 0 && pcState.filter !== 'negative'
     ? `<div class="inv-warn">⚠ ${esc(pcN(neg, '{n} part is below zero.', '{n} parts are below zero.'))} ${esc(pcT('That usually means parts were used without being received first.'))} <button type="button" class="link" data-pfilter="negative">${esc(pcT('Show them'))}</button></div>` : '';
   const chips = document.getElementById('invFilters');
-  if(chips) chips.innerHTML = PC_FILTERS.map(([k, l]) => [k, l, count(k)]).filter(([k, , n]) => k === 'all' || k === pcState.filter || n > 0)
-    .map(([k, l, n]) => `<button type="button" class="fd-chip${pcState.filter === k ? ' active' : ''}" data-pfilter="${k}">${esc(pcT(l))} (${n})</button>`).join('');
+  if(chips) chips.innerHTML = pgPartChips(items, t, count);   // v2.63 (shoppages.js): each chip shows only those parts
   const sum = document.getElementById('invSummary');
   if(sum) sum.textContent = items.length ? pcN(items.length, '{n} item', '{n} items') + (t.stock_value != null ? ' · ' + relayFmt('stock on hand is worth {v}', { v: invMoney(t.stock_value) }) : '') : '';
 }

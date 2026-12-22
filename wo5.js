@@ -281,6 +281,7 @@ function w5Description(job){
 }
 async function w5SaveDesc(job, v, quiet){
   v = String(v || '').trim().slice(0, 4000);
+  { const old = document.getElementById('roComplaint'); if(old) old.value = v; }   // v2.64: "Save work order" (More details) writes that box too: it must never hold an older text
   if(v === (job.complaint || '').trim()) return;
   const { error } = await sb.from('jobs').update({ complaint: v || null }).eq('id', job.id);
   if(error){ if(typeof relayFail === 'function') relayFail(error, 'Could not save the description'); return; }
@@ -408,6 +409,7 @@ async function w5Side(job){
       if(pop.querySelector('#w5DueClear')) pop.querySelector('#w5DueClear').onclick = () => save(null);
     };
   }
+  if(typeof wpSide === 'function') wpSide(job);   // v2.64: technician, priority and due date on the details card
 }
 
 // ---------------- services: after each redraw of the Services card ----------------

@@ -57,6 +57,7 @@ function relayNotice(text, opts){
     const close = () => { document.removeEventListener('keydown', onKey); wrap.remove(); resolve(); };
     const onKey = (e) => { if(e.key === 'Escape' || e.key === 'Enter') close(); };
     ok.onclick = close; document.addEventListener('keydown', onKey); ok.focus();
+    if(typeof wpDialog === 'function') wpDialog(wrap, opts);   // v2.64: next to the button (wopage.js)
   });
 }
 
@@ -81,6 +82,7 @@ function relayConfirm(opts){
     wrap.querySelector('.relay-dlg-no').onclick = () => done(false);
     wrap.querySelector('.relay-dlg-yes').onclick = () => done(true);
     document.addEventListener('keydown', onKey);
+    if(typeof wpDialog === 'function') wpDialog(wrap, opts);   // v2.64
     wrap.querySelector('.relay-dlg-no').focus();   // the safe choice is focused, so Enter does not delete anything
   });
 }
@@ -113,6 +115,7 @@ function relayAsk(opts){
       done(v);
     };
     document.addEventListener('keydown', onKey);
+    if(typeof wpDialog === 'function') wpDialog(wrap, opts);   // v2.64
     input.focus();
   });
 }

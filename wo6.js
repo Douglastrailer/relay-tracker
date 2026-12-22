@@ -197,6 +197,7 @@ function wo6Money(job, doc, lines, billing){
   w6Timeline(job);
   w6Qbo(doc);
   w6Tiles(job);
+  if(typeof wpMoney === 'function') wpMoney();   // v2.64
 }
 async function w6ReloadDoc(){
   const W = wo3W; if(!W || !W.doc) return;
@@ -452,8 +453,10 @@ function w6AfterPays(list){
   box.querySelectorAll('[data-w6pd]').forEach(b => b.onclick = () => w6EditDate('paid', b, list.find(p => String(p.id) === b.dataset.w6pd)));
   if(window.__w6Rcpt === Number(W.doc.id) && list.length){ window.__w6Rcpt = null; w6Receipt(list.reduce((a, p) => (Number(p.id) > Number(a.id) ? p : a), list[0])); }
 }
-function w6ReceiptHtml(p){
-  const W = wo3W, doc = W.doc, c = wo3Ctx && wo3Ctx.cust, u = wo3Ctx && wo3Ctx.unit;
+// what the receipt is about: the open work order, or (v2.63, Take payment on the customer page) what was handed over
+const w6RcOf = ctx => ctx || (wo3W && wo3W.doc ? { doc: wo3W.doc, job: wo3W.job, cust: wo3Ctx && wo3Ctx.cust, unit: wo3Ctx && wo3Ctx.unit } : null);
+function w6ReceiptHtml(p, ctx){
+  const W = w6RcOf(ctx), doc = W.doc, c = W.cust, u = W.unit;
   const e = w6Esc, shop = w6.shopName || '';
   const due = Math.max(0, Number(doc.total || 0) - Number(doc.amount_paid || 0) - Number(doc.credited_amount || 0) - Number(doc.written_off_amount || 0));
   const meth = (typeof PAY_METHODS !== 'undefined' && PAY_METHODS[p.method]) || p.method || '';
@@ -469,20 +472,21 @@ function w6ReceiptHtml(p){
     <div class="r"><span>${e(W6('Invoice'))} #${e(doc.doc_number || '')}</span><span>${w6Money(doc.total)}</span></div><div class="r"><span>${e(W6('This payment'))}</span><span>−${w6Money(p.amount)}</span></div>
     <div class="r t"><span>${e(W6('Balance due'))}</span><span>${w6Money(due)}</span></div>${p.note ? `<p class="m">${e(p.note)}</p>` : ''}<p class="m">${e(W6('Thank you for your business.'))}</p></body></html>`;
 }
-function w6ReceiptText(p){
-  const W = wo3W, doc = W.doc;
+function w6ReceiptText(p, ctx){
+  const W = w6RcOf(ctx), doc = W.doc;
   const due = Math.max(0, Number(doc.total || 0) - Number(doc.amount_paid || 0) - Number(doc.credited_amount || 0) - Number(doc.written_off_amount || 0));
   const meth = (typeof PAY_METHODS !== 'undefined' && PAY_METHODS[p.method]) || p.method || '';
   return [W6('Payment receipt'), W6('Invoice') + ' #' + (doc.doc_number || doc.id) + (W.job.ro_number ? ' · ' + W.job.ro_number : ''),
     W6('Date') + ': ' + (p.paid_on || ''), W6('Amount paid') + ': ' + w6Money(p.amount) + ' (' + W6(meth) + (p.reference ? ', ' + p.reference : '') + ')',
     W6('Invoice total') + ': ' + w6Money(doc.total), W6('Balance due') + ': ' + w6Money(due), '', W6('Thank you for your business.')].join('\n');
 }
-async function w6Receipt(p){
-  const W = wo3W; if(!W || !W.doc || !p) return;
+async function w6Receipt(p, ctx){
+  const w0 = wo3W, W = w6RcOf(ctx); if(!W || !p) return;
+  ctx = W;
   if(w6.shopName == null){ w6.shopName = ''; try { const { data } = await sb.from('organizations').select('name').eq('id', W.job.org_id).maybeSingle(); w6.shopName = (data && data.name) || ''; } catch(_){} }
-  if(wo3W !== W) return;
+  if(wo3W !== w0) return;
   document.querySelectorAll('.w6-rcpt').forEach(x => x.remove());
-  const c = wo3Ctx && wo3Ctx.cust;
+  const c = W.cust;
   const email = (W.doc.customer_email || (c && (c.billing_email || c.email)) || '').trim(), phone = (c && c.phone) || '';
   const ov = document.createElement('div'); ov.className = 'wo3-modal w6-modal w6-rcpt'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
   ov.innerHTML = `<div class="wo3-modal-card w6-rcpt-card"><div class="wo3-modal-head"><div><h3>✓ ${w6Esc(W6('Payment Receipt Ready'))}</h3><p class="wo3-sub">${w6Money(p.amount)} · ${w6Esc(W.doc.doc_number || '')}</p></div><button type="button" class="wo3-icon" data-x aria-label="${w6Esc(W6('Close'))}">×</button></div>
@@ -495,7 +499,7 @@ async function w6Receipt(p){
         <button type="button" class="w5-btn" id="w6RSms">💬 ${w6Esc(W6('Text receipt'))}</button>
         <p class="form-error" id="w6RErr" role="alert"></p><p class="wo3-sub" id="w6ROk" role="status"></p></div></div></div>`;
   document.body.appendChild(ov);
-  const fr = ov.querySelector('.w6-paper'); fr.setAttribute('srcdoc', w6ReceiptHtml(p));
+  const fr = ov.querySelector('.w6-paper'); fr.setAttribute('srcdoc', w6ReceiptHtml(p, ctx));
   const close = () => { ov.remove(); document.removeEventListener('keydown', key, true); };
   const key = e => { if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); } };
   document.addEventListener('keydown', key, true);
@@ -510,7 +514,7 @@ async function w6Receipt(p){
     const { data: conv, error } = await sb.rpc('inbox_start', { p_email: to, p_name: (c && c.company_name) || null });
     let msg = error ? (typeof friendlyError === 'function' ? friendlyError(error).message : error.message) : '';
     if(!msg){
-      const { data, error: e2 } = await sb.functions.invoke('inbox-send', { body: { conversationId: Number(conv), body: w6ReceiptText(p), subject: W6('Payment receipt') + ' · ' + (W.doc.doc_number || ''), files: [] } });
+      const { data, error: e2 } = await sb.functions.invoke('inbox-send', { body: { conversationId: Number(conv), body: w6ReceiptText(p, ctx), subject: W6('Payment receipt') + ' · ' + (W.doc.doc_number || ''), files: [] } });
       msg = (e2 && (e2.message || String(e2))) || (data && data.error && !data.message ? data.error : '');
     }
     b.disabled = false;
@@ -521,7 +525,7 @@ async function w6Receipt(p){
     err.textContent = '';
     const ph = ov.querySelector('#w6RPhone').value.trim();
     if(ph.replace(/\D/g, '').length < 7){ err.textContent = W6('Enter the customer’s phone number.'); return; }
-    location.href = 'sms:' + encodeURIComponent(ph) + '?&body=' + encodeURIComponent(w6ReceiptText(p));
+    location.href = 'sms:' + encodeURIComponent(ph) + '?&body=' + encodeURIComponent(w6ReceiptText(p, ctx));
   };
 }
 

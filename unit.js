@@ -102,14 +102,14 @@ function renderUnitHistory(){
     </div>
 
     <div class="ro-grid">
-      <section class="ro-sec"><h4>Service</h4>
+      <section class="ro-sec" data-pg="service"><h4>Service</h4>
         <p>${last ? `Last service <b>${fmtDate(last.completed_at)}</b>${last.odometer != null ? ' at ' + Number(last.odometer).toLocaleString() + ' mi' : ''} · ${esc(last.ro_number || '')}` : '<span class="meta">No completed service yet.</span>'}</p>
         <p>${serviceDueHtml(u, last)}</p>
         ${isShop ? `<div class="uh-interval"><label>Every <input type="number" id="uhDays" min="1" max="3650" value="${u.service_interval_days || ''}" placeholder="days"> days</label>
           <label>or <input type="number" id="uhMiles" min="1" max="1000000" value="${u.service_interval_miles || ''}" placeholder="miles"> miles</label>
           <button type="button" class="ghost-btn" id="uhSaveInterval">Save</button></div>` : ''}
       </section>
-      <section class="ro-sec"><h4>Warranty</h4>
+      <section class="ro-sec" data-pg="warranty"><h4>Warranty</h4>
         ${warranties.length ? warranties.map(({ j, w }) => `<div class="uh-warranty"><b>${esc(j.ro_number || '')}</b> ${esc(j.complaint || '')}
           <div class="meta">${esc(warrantyTermsText(j))}</div>
           <div class="meta">Covered${w.until ? ' until ' + fmtDate(w.until) : ''}${w.untilMiles ? (w.until ? ' or ' : ' up to ') + w.untilMiles.toLocaleString() + ' mi' : ''}${w.milesLeft != null ? ' · ' + w.milesLeft.toLocaleString() + ' mi left' : ''}</div></div>`).join('')
@@ -124,23 +124,23 @@ function renderUnitHistory(){
         <span class="meta">${fmtDate(j.completed_at || j.created_at)}${invByJob[j.id] ? ' · ' + unitMoney(invByJob[j.id]) : ''}</span>${jobStatusBadge(j.status)}</button>`).join('') : '<span class="meta">No repairs yet.</span>'}</div>
     </section>
 
-    <section class="ro-sec"><h4>Inspections (${insps.length})</h4>
+    <section class="ro-sec" data-pg="insp"><h4>Inspections (${insps.length})</h4>
       ${insps.length ? insps.map(i => { const c = { repair:0, monitor:0 }; (i.inspection_items || []).forEach(x => { if(c[x.result] != null) c[x.result]++; });
         return `<div class="insp-row"><div class="insp-row-main"><b>${esc(i.template_name)}</b><div class="meta">${i.status === 'completed' ? fmtDate(i.completed_at) : 'In progress'} · ${c.repair} repair · ${c.monitor} monitor</div></div>
           <button type="button" class="ghost-btn uh-insp" data-insp="${i.id}">${i.status === 'completed' ? 'View report' : 'Open'}</button></div>`; }).join('') : '<p class="meta">No inspections yet.</p>'}
     </section>
 
-    <section class="ro-sec"><h4>Invoices &amp; estimates (${docs.length})</h4>
+    <section class="ro-sec" data-pg="docs"><h4>Invoices &amp; estimates (${docs.length})</h4>
       ${docs.length ? docs.map(d => `<div class="ro-inv"><span>${d.kind === 'estimate' ? 'Estimate' : 'Invoice'} ${esc(docNo(d))}</span><span class="meta">${fmtDate(d.created_at)}${d.multi ? ' · ' + esc(relayFmt('with other trailers')) + (d.trailer_spot ? ' · ' + esc(relayFmt('Spot {s}', { s: d.trailer_spot })) : '') : ''}</span>
         <span class="rec-tag">${esc(String(d.status).replace(/_/g, ' '))}</span><b>${unitMoney(d.total)}</b><button type="button" class="text-btn" data-pdf="${d.id}">PDF</button></div>`).join('') : '<p class="meta">None yet.</p>'}
     </section>
 
-    <section class="ro-sec"><h4>Parts &amp; labor</h4>
+    <section class="ro-sec" data-pg="lines"><h4>Parts &amp; labor</h4>
       <div class="time-stats"><div><span>Parts</span><b>${unitMoney(partsTotal)}</b></div><div><span>Labor</span><b>${unitMoney(laborTotal)}</b></div><div><span>Labor hours</span><b>${laborHours.toLocaleString(undefined, { maximumFractionDigits:2 })}</b></div></div>
       ${lines.length ? `<div class="uh-lines">${lines.filter(l => l.item_type === 'part' || l.item_type === 'labor').slice(0, 40).map(l => `<div><span class="rec-tag">${esc(l.item_type === 'part' ? 'Part' : 'Labor')}</span><span>${esc(l.description)}</span><span class="meta">${fmtDate(l.date)}</span><b>${unitMoney(l.quantity * l.unit_price)}</b></div>`).join('')}</div>` : '<p class="meta">No billed parts or labor yet.</p>'}
     </section>
 
-    <section class="ro-sec"><h4>Photos (${photos.length})</h4>
+    <section class="ro-sec" data-pg="photos"><h4>Photos (${photos.length})</h4>
       <div class="uh-photos" id="uhPhotos">${photos.length ? '<span class="meta">Loading photos…</span>' : '<span class="meta">No photos yet.</span>'}</div>
     </section>`;
   const body = document.getElementById('unitBody');
@@ -162,6 +162,7 @@ function renderUnitHistory(){
   };
   body.querySelectorAll('.uh-insp').forEach(b => b.onclick = () => openInspection(Number(b.dataset.insp)));
   body.querySelectorAll('[data-pdf]').forEach(b => b.onclick = () => viewInvoicePdf(Number(b.dataset.pdf)));
+  if(typeof pgUnit === 'function') pgUnit();   // v2.63: a page with tabs (shoppages.js)
   if(photos.length) loadUnitPhotos(photos);
 }
 

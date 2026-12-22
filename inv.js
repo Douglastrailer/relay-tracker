@@ -196,32 +196,28 @@ async function reorderLowStock(){
 }
 
 // ---------------- Purchase orders ----------------
-function renderPOs(){
-  const panel = document.getElementById('invPanel');
-  panel.innerHTML = `<div class="rec-toolbar"><span class="meta">Receiving a purchase order adds the parts to stock and updates their cost.</span><button type="button" id="poNew">New purchase order</button></div>
-    <div class="rec-list">${invState.pos.length ? invState.pos.map(po => { const ls = po.purchase_order_lines || [];
-      const total = ls.reduce((s, l) => s + Number(l.qty_ordered) * Number(l.unit_cost || 0), 0);
-      return `<button type="button" class="rec-row" data-po="${po.id}"><div class="rec-main"><b>${esc(po.po_number)}</b><div class="meta">${esc(vendorName(po.vendor_id) || 'No vendor')} · ${ls.length} line${ls.length === 1 ? '' : 's'} · ${fmtDate(po.created_at)}${po.expected_at ? ' · expected ' + fmtDate(po.expected_at) : ''}</div></div>
-        <div class="rec-side"><b>${invMoney(total)}</b><span class="rec-tag">${esc(PO_STATUS[po.status])}</span></div></button>`; }).join('') : '<div class="empty-note">No purchase orders yet.</div>'}</div>`;
-  document.getElementById('poNew').onclick = () => openPO(null);
-  panel.querySelectorAll('[data-po]').forEach(b => b.onclick = () => openPO(Number(b.dataset.po)));
-}
-function openPO(id){
+function renderPOs(){ pgPOs(); }   // v2.63: chips, tabs, search and a table (shoppages.js)
+function openPO(id, tried){
+  if(!tried && !invState.items.length && typeof pcLoad === 'function'){ pgItems().then(() => openPO(id, true)); return; }   // v2.63: the part names, when Parts & prices was not opened yet
   const po = id ? invState.pos.find(x => x.id === id) : null;
   const editable = !po || po.status === 'draft';
   const receivable = po && ['ordered','partial'].includes(po.status);
   const lines = po ? (po.purchase_order_lines || []) : [];
-  const box = invForm(`<div class="rec-form-head"><h3>${po ? esc(po.po_number) + ' · ' + esc(PO_STATUS[po.status]) : 'New purchase order'}</h3><button type="button" class="ghost inv-close">Close</button></div>
+  const box = invForm(`<div class="rec-form-head"><h3>${po ? esc(po.po_number) + ' · ' + esc(PG(PO_STATUS[po.status])) : esc(PG('New purchase order'))}</h3><button type="button" class="ghost inv-close">Close</button></div>
     <div class="rec-grid">
       <div class="field"><label>Vendor</label><select id="poVendor" ${editable ? '' : 'disabled'}><option value="">—</option>${invState.vendors.map(v => `<option value="${v.id}" ${po && po.vendor_id === v.id ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
       <div class="field"><label>Receive into</label><select id="poLoc" ${editable ? '' : 'disabled'}>${locOptions(po ? po.location_id : null)}</select></div>
       <div class="field"><label>Expected</label><input type="date" id="poExp" value="${po && po.expected_at ? po.expected_at : ''}" ${editable || receivable ? '' : 'disabled'}></div>
       <div class="field"><label>Notes</label><input id="poNotes" maxlength="1000" value="${po ? esc(po.notes || '') : ''}"></div>
     </div>
-    <div class="po-lines">${lines.map(l => `<div class="po-line"><span>${esc(itemName(l.item_id))}</span><span>${qtyFmt(l.qty_received)} / ${qtyFmt(l.qty_ordered)} received</span><span>${l.unit_cost != null ? invMoney(l.unit_cost) + ' ea' : ''}</span>
-        ${receivable && Number(l.qty_received) < Number(l.qty_ordered) ? `<span class="po-recv"><input type="number" aria-label="Quantity received" min="1" max="${Number(l.qty_ordered) - Number(l.qty_received)}" step="1" value="${Number(l.qty_ordered) - Number(l.qty_received)}" data-rq="${l.id}" aria-label="Quantity to receive"><input type="number" min="0" step="0.01" value="${l.unit_cost != null ? Number(l.unit_cost) : ''}" placeholder="cost" data-rc="${l.id}" aria-label="Unit cost"><button type="button" class="ghost-btn" data-recv="${l.id}">Receive</button></span>` : ''}
-        ${editable ? `<button type="button" class="text-btn danger" data-rmline="${l.id}">Remove</button>` : ''}</div>`).join('') || '<p class="meta">No lines yet.</p>'}</div>
+    <div class="po-lines pg">${pgTable(['Part #', 'Part', '>Received / ordered'].concat(receivable ? ['Receive now'] : [], ['>Unit cost', '>Total'], editable ? [''] : []), lines.map(l => {
+      const it = invState.items.find(x => x.id === l.item_id) || {}, left = Number(l.qty_ordered) - Number(l.qty_received);
+      return { attrs: 'class="po-tr"', cells: [`<span class="pg-mono">${esc(it.part_number || '—')}</span>`, `<b>${esc(it.name || PG('Part'))}</b>`, `<b class="${left > 0 ? 'pg-neg' : 'pg-pos'}">${qtyFmt(l.qty_received)}</b> / ${qtyFmt(l.qty_ordered)}`]
+        .concat(receivable ? [left > 0 ? `<span class="po-recv"><input type="number" min="1" max="${left}" step="1" value="${left}" data-rq="${l.id}" aria-label="${esc(PG('Quantity to receive'))}"><input type="number" min="0" step="0.01" value="${l.unit_cost != null ? Number(l.unit_cost) : ''}" placeholder="${esc(PG('cost'))}" data-rc="${l.id}" aria-label="${esc(PG('Unit cost'))}"><button type="button" class="pg-b is-s is-g" data-recv="${l.id}">${esc(PG('Receive'))}</button></span>` : pgTag('gr', PG('All in'))] : [],
+          [l.unit_cost != null ? invMoney(l.unit_cost) : '—', invMoney(Number(l.qty_ordered) * Number(l.unit_cost || 0))], editable ? [`<button type="button" class="text-btn danger" data-rmline="${l.id}">Remove</button>`] : []) };
+    }), esc(PG('No lines yet.')))}</div>
     ${editable ? `<div class="insp-start"><select id="poItem"><option value="">Add a part…</option>${invState.items.filter(i => i.track_stock || i.part_number).map(i => `<option value="${i.id}">${esc(itemName(i.id))}</option>`).join('')}</select><input id="poQty" type="number" min="1" step="1" value="1" style="max-width:90px"><button type="button" id="poAddLine">Add line</button></div>` : ''}
+    ${po ? `<div class="pg po-foot"><button type="button" class="pg-b" id="poEmail">✉ ${esc(PG('Email vendor'))}</button><span class="pg-sp"></span><span>${esc(PG('Total cost'))} <b class="pg-mono">${invMoney(pgPoTotal(po))}</b></span>${receivable ? `<button type="button" class="pg-b is-g" id="poRecvAll">✓ ${esc(PG('Receive everything'))}</button>` : ''}</div>` : ''}
     <p class="form-error" id="invErr"></p>
     <div class="job-actions">${editable ? `<button type="button" id="poSave">${po ? 'Save' : 'Create'}</button>` : ''}${po && po.status === 'draft' ? '<button type="button" id="poOrdered">Mark ordered</button>' : ''}${po && ['draft','ordered'].includes(po.status) && lines.every(l => !Number(l.qty_received)) ? '<button type="button" class="ghost-btn" id="poCancel">Cancel PO</button>' : ''}</div>`);
   const header = () => ({ vendor_id: Number(document.getElementById('poVendor').value) || null, location_id: Number(document.getElementById('poLoc').value) || null,
@@ -233,6 +229,8 @@ function openPO(id){
   };
   const reopen = async () => { await refreshInventoryV2(); openPO(id); };
   const on = (sel, fn) => { const el = box.querySelector(sel); if(el) el.onclick = fn; };
+  on('#poEmail', () => pgPoEmail(po));   // v2.63
+  on('#poRecvAll', () => pgReceiveAll(po, box, reopen));
   on('#poSave', async () => { const e = await saveHeader(); if(e){ invErr(e.message); return; } recordsToast('Saved'); reopen(); });
   on('#poAddLine', async () => {
     const item = Number(document.getElementById('poItem').value), qty = parseFloat(document.getElementById('poQty').value);
@@ -257,13 +255,7 @@ function openPO(id){
 }
 
 // ---------------- Vendors and locations ----------------
-function renderVendors(){
-  const panel = document.getElementById('invPanel');
-  panel.innerHTML = `<div class="rec-toolbar"><span class="meta">Where you buy parts.</span><button type="button" id="vNew">Add vendor</button></div>
-    <div class="rec-list">${invState.vendors.length ? invState.vendors.map(v => `<button type="button" class="rec-row${v.active ? '' : ' is-inactive'}" data-v="${v.id}"><div class="rec-main"><b>${esc(v.name)}</b><div class="meta">${[v.contact_name, v.phone, v.email].filter(Boolean).map(esc).join(' · ') || 'No contact details'}</div></div><div class="rec-side">${v.active ? '' : '<span class="rec-tag">Inactive</span>'}</div></button>`).join('') : '<div class="empty-note">No vendors yet.</div>'}</div>`;
-  document.getElementById('vNew').onclick = () => openVendor(null);
-  panel.querySelectorAll('[data-v]').forEach(b => b.onclick = () => openVendor(Number(b.dataset.v)));
-}
+function renderVendors(){ pgVendors(); }   // v2.63: a table, and a page per vendor (shoppages.js)
 function openVendor(id){
   const v = id ? invState.vendors.find(x => x.id === id) : null;
   const val = k => v && v[k] ? esc(v[k]) : '';

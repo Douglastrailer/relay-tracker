@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="vendor-leaflet-1.9.4.css?v=1eb6360632"/>
 <script src="look.js?v=0465e61215"></script>
 <script src="design2.js?v=1c00e19cc6"></script>
-<link rel="stylesheet" href="style.css?v=5976d71e11"/>
+<link rel="stylesheet" href="style.css?v=1fdbc3895a"/>
 <link rel="stylesheet" href="admin-v3.css?v=4f5a5f8b8b">
 <link rel="stylesheet" href="fmcsa.css?v=4ce216b70d">
 <link rel="stylesheet" href="glass.css?v=9a1209bb09">
@@ -889,24 +889,24 @@
     </div>
 
     <div class="dash-panel hidden" id="shop-customers">
-      <div class="rec-toolbar">
-        <input type="search" id="customersSearch" placeholder="Search by name, contact, phone, email" aria-label="Search customers">
-        <label class="rec-check"><input type="checkbox" id="customersShowInactive"> Show inactive</label>
-        <span class="meta" id="customersCount"></span>
+      <div class="pg-bar">
+        <span class="pg-seg" id="custSeg"></span><span class="meta" id="customersCount"></span><span class="pg-sp"></span>
+        <button type="button" class="ghost-btn" data-import>Import</button>
+        <button type="button" class="ghost-btn" id="customersCsv">Export</button>
         <button type="button" id="addCustomerBtn">Add customer</button>
       </div>
+      <input type="search" class="pg-search is-wide" id="customersSearch" placeholder="Search name, contact, phone, email, DOT number" aria-label="Search customers">
       <div id="customerFormBox" class="hidden"></div>
       <div class="rec-list" id="customersList"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w50"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w65"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div></div></div>
     </div>
 
     <div class="dash-panel hidden" id="shop-units">
-      <div class="rec-toolbar">
-        <input type="search" id="unitsSearch" placeholder="Search by unit, VIN, plate, customer, RO or invoice number" aria-label="Search units">
-        <label class="rec-check"><input type="checkbox" id="unitsShowInactive"> Show inactive</label>
-        <span class="meta" id="unitsCount"></span>
+      <div class="pg-bar">
+        <span class="pg-seg" id="unitSeg"></span><span class="meta" id="unitsCount"></span><span class="pg-sp"></span>
         <button type="button" class="ghost-btn" id="unitsQrBtn">QR stickers</button>
         <button type="button" id="addUnitBtn">Add unit</button>
       </div>
+      <input type="search" class="pg-search is-wide" id="unitsSearch" placeholder="Search by unit, VIN, plate, customer, RO or invoice number" aria-label="Search units">
       <div id="dueBox" class="fc-due"></div>
       <div id="unitFormBox" class="hidden"></div>
       <div class="rec-list" id="unitsList"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w50"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w65"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div></div></div>
@@ -1329,7 +1329,7 @@
     <div id="unitBody"></div>
   </div>
 </div>
-<script src="ui-dialogs.js?v=a83937e3f0" defer></script>
+<script src="ui-dialogs.js?v=b02322702a" defer></script>
 <script src="dom-patch.js?v=e2d340749d" defer></script>
 <script src="schedule.js?v=434487356b" defer></script>
 <script src="live.js?v=d14d2a574d" defer></script>
@@ -1355,23 +1355,25 @@
 <script src="nav-subs.js?v=2be83ed5ea" defer></script>
 <script src="route.js?v=df3522a548" defer></script>
 <script src="script.js?v=6b2e14cf28" defer></script>
-<script src="ro.js?v=c44856f8da" defer></script>
-<script src="wo3.js?v=55763c5c74" defer></script>
+<script src="ro.js?v=d5b4016427" defer></script>
+<script src="wo3.js?v=a2689f9202" defer></script>
 <script src="wo3cv.js?v=5b73922bd3" defer></script>
 <script src="rewrite.js?v=61c9e97b1a" defer></script>
-<script src="wo5.js?v=70b8832678" defer></script>
-<script src="wo6.js?v=11c12cc20b" defer></script>
+<script src="wo5.js?v=83613da5b4" defer></script>
+<script src="wo6.js?v=f4217a504f" defer></script>
+<script src="shoppages.js?v=63b0360c97" defer></script>
+<script src="wopage.js?v=7c3f19460a" defer></script>
 <script src="wo4.js?v=75809051a9" defer></script>
 <script src="wo2.js?v=e6a544f628" defer></script>
 <script src="insp.js?v=f8e9cc9293" defer></script>
-<script src="est.js?v=1f0f3dc9c8" defer></script>
+<script src="est.js?v=fab7f7102b" defer></script>
 <script src="multi.js?v=38fe8f87c9" defer></script>
 <script src="credit.js?v=68829a97f5" defer></script>
 <script src="tech.js?v=8fc5618b28" defer></script>
 <script src="fleet.js?v=4c40e61bcd" defer></script>
-<script src="unit.js?v=a7ad463000" defer></script>
-<script src="inv.js?v=0d697fab9a" defer></script>
-<script src="partcat.js?v=d8085f5cf6" defer></script>
+<script src="unit.js?v=125fc898c1" defer></script>
+<script src="inv.js?v=c21911e86d" defer></script>
+<script src="partcat.js?v=55839d14ed" defer></script>
 <script src="analytics.js?v=ff888a4b45" defer></script>
 <script src="comms.js?v=4e847f1787" defer></script>
 <script src="roles.js?v=afaa48e502" defer></script>
@@ -1388,7 +1390,7 @@
 <script src="sale.js?v=a180c8e205" defer></script>
 <script src="navrail.js?v=2599923de9" defer></script>
 <script src="custpick.js?v=4a98229bce" defer></script>
-<script src="ops.js?v=6c3904d826" defer></script>
+<script src="ops.js?v=e6996c0f74" defer></script>
 <script src="pay.js?v=7f6c439ec9" defer></script>
 <script src="mechpay.js?v=7e16b86339" defer></script>
 <script src="story.js?v=01d79daf88" defer></script>
@@ -1429,14 +1431,14 @@
 <script src="pdfview.js?v=ec47454bc7" defer></script>
 <script src="senddoc.js?v=823538ffbf" defer></script>
 <script src="map.js?v=0cd2bd894c" defer></script>
-<script src="sheet.js?v=a06a81f102" defer></script>
+<script src="sheet.js?v=35e4c58fe7" defer></script>
 <script src="parts.js?v=78cb99fa19" defer></script>
 <script src="vin.js?v=c2fe2bff8f" defer></script>
 <script src="migrate.js?v=acd66e88ae" defer></script>
 <script src="training.js?v=13bdd37312" defer></script>
 <script src="ux.js?v=93aab6546a" defer></script>
 <script src="subs.js?v=6abde4f6ef" defer></script>
-<script src="nav.js?v=49b30309a0" defer></script>
+<script src="nav.js?v=cd49d3b98e" defer></script>
 <script src="safety.js?v=59cbe0a228" defer></script>
 <script src="offline.js?v=59b2632a55" defer></script>
 <script src="account.js?v=8b08c5fd91" defer></script>

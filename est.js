@@ -105,6 +105,7 @@ async function openEstimateEditor(docId, suggestRecs){
   const again = !overlay.classList.contains('hidden') && body.dataset.doc === String(docId);
   if(!again){ body.dataset.doc = ''; body.innerHTML = '<div style="padding:24px;">' + skelRows(6, { wide: true }) + '</div>'; }
   overlay.classList.remove('hidden'); document.body.classList.add('modal-open');
+  delete overlay.dataset.wpDirty; if(typeof pgPlacePage === 'function' && pgShopSide()) pgPlacePage('estModal');   // v2.64: a page beside the menu
   const { data: doc, error } = await sb.from('invoices').select('*').eq('id', docId).maybeSingle();
   if(error || !doc){ body.dataset.doc = ''; body.innerHTML = '<div class="form-error" style="padding:24px;">Could not load this document.</div>'; return; }
   const [linesRes, jobRes, orgRes, priceRes] = await Promise.all([
@@ -839,6 +840,7 @@ function closeEstimateEditor(){
   if(!ro || ro.classList.contains('hidden')) document.body.classList.remove('modal-open');
   estCurrent = null; estEditUnlocked = null;
   const body = document.getElementById('estBody'); if(body) body.dataset.doc = '';
+  if(typeof wpAfterEditor === 'function') wpAfterEditor();   // v2.64: the work order under it shows the change
 }
 
 document.addEventListener('click', (e) => {

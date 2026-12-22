@@ -20,13 +20,13 @@ async function openCustomerProfile(customerId){
     sb.from('customer_summary').select('*').eq('customer_id', customerId).maybeSingle(),
     sb.from('customer_contacts').select('*').eq('customer_id', customerId).order('is_primary', { ascending:false }).order('name'),
     sb.from('units').select('id, unit_number, unit_type, vin, active').eq('customer_id', customerId).eq('active', true).order('unit_number').limit(200),
-    sb.from('jobs').select('id, ro_number, vehicle, complaint, status, created_at, completed_at').eq('customer_id', customerId).order('created_at', { ascending:false }).limit(200)
+    sb.from('jobs').select('id, ro_number, title, vehicle, complaint, status, created_at, completed_at').eq('customer_id', customerId).order('created_at', { ascending:false }).limit(200)
   ]);
   const c = cRes.data;
   if(!c){ body.innerHTML = '<p class="form-error" style="padding:24px;">This customer could not be loaded.</p>'; return; }
   const jobs = jRes.data || [], jobIds = jobs.map(j => j.id);
   const [dRes, msgRes] = await Promise.all([
-    billing && jobIds.length ? sb.from('invoices').select('doc_number, id, job_id, kind, status, total, amount_paid, created_at, due_date').in('job_id', jobIds).neq('status', 'draft').order('created_at', { ascending:false }).limit(100) : Promise.resolve({ data:[] }),
+    billing && jobIds.length ? sb.from('invoices').select('doc_number, id, job_id, kind, status, total, amount_paid, credited_amount, written_off_amount, created_at, due_date').in('job_id', jobIds).neq('status', 'draft').order('created_at', { ascending:false }).limit(100) : Promise.resolve({ data:[] }),
     jobIds.length ? sb.from('notification_outbox').select('event, channel, subject, status, created_at, job_id').in('job_id', jobIds).order('created_at', { ascending:false }).limit(30) : Promise.resolve({ data:[] })
   ]);
   const docs = dRes.data || [];
@@ -56,7 +56,7 @@ async function openCustomerProfile(customerId){
       ${tile('Last visit', s.last_visit ? fmtDate(s.last_visit) : '—')}
     </div>
     <div class="ro-grid">
-      <section class="ro-sec"><h4>Contacts</h4><div id="cpContacts"></div></section>
+      <section class="ro-sec" data-pg="contacts"><h4>Contacts</h4><div id="cpContacts"></div></section>
       <section class="ro-sec"><h4>Units (${(uRes.data || []).length})</h4>
         <div class="rec-orders">${(uRes.data || []).map(u => `<button type="button" class="rec-order cp-unit" data-unit="${u.id}"><span class="rec-order-main"><b>${esc(({ truck:'Truck', trailer:'Trailer' })[u.unit_type] || 'Unit')} ${esc(u.unit_number)}</b>${u.vin ? ' <span class="meta">VIN ' + esc(u.vin) + '</span>' : ''}</span></button>`).join('') || '<span class="meta">No units yet.</span>'}</div></section>
     </div>
@@ -65,9 +65,9 @@ async function openCustomerProfile(customerId){
     ${billing ? `<section class="ro-sec"><h4>Estimates &amp; invoices</h4>${docs.length ? docs.map(d => { const bal = d.kind === 'invoice' ? Number(d.total) - Number(d.amount_paid || 0) : 0;
         return `<div class="ro-inv"><button type="button" class="text-btn cp-doc" data-doc="${d.id}">${d.kind === 'estimate' ? 'Estimate' : 'Invoice'} ${esc(docNo(d))}</button><span class="meta">${esc(roOf(d.job_id))} · ${fmtDate(d.created_at)}</span>
           <span class="rec-tag">${esc(d.kind === 'invoice' && d.status !== 'paid' && Number(d.amount_paid) > 0 ? 'partly paid' : String(d.status).replace(/_/g, ' '))}</span><b>${opsMoney(d.total)}</b>${bal > 0.005 && d.status !== 'draft' ? `<span class="neg">${opsMoney(bal)} due</span>` : ''}</div>`; }).join('') : '<p class="meta">None yet.</p>'}</section>
-      <section class="ro-sec"><h4>Payments</h4>${(payRes.data || []).length ? (payRes.data || []).map(p => `<div class="ro-inv"><span>${fmtDate(p.paid_on)}</span><span>${p.kind && p.kind !== 'payment' && typeof PAY_KIND !== 'undefined' ? '<b>' + esc(PAY_KIND[p.kind]) + '</b> ' : ''}${esc(PAY_METHODS[p.method] || p.method)}${p.reference ? ' ' + esc(p.reference) : ''}</span><span class="meta">Invoice ${esc(docNo(docs.find(d => d.id === p.invoice_id) || { id: p.invoice_id }))}${p.note ? ' · ' + esc(p.note) : ''}</span><b class="${p.kind === 'refund' ? 'neg' : p.kind === 'write_off' ? '' : 'pos'}">${p.kind === 'refund' ? '−' : ''}${opsMoney(p.amount)}</b></div>`).join('') : '<p class="meta">No payments yet.</p>'}</section>` : ''}
-    <section class="ro-sec"><h4>Notes</h4><p>${c.notes ? esc(c.notes) : '<span class="meta">No notes. Add them with Edit customer.</span>'}</p></section>
-    <section class="ro-sec"><h4>Customer updates sent</h4>${(msgRes.data || []).length ? `<div class="comm-list">${(msgRes.data || []).map(m => `<div class="comm-row st-${esc(m.status)}"><div class="comm-main"><b>${esc((typeof EVENT_LABEL !== 'undefined' && EVENT_LABEL[m.event]) || m.event)}</b> <span class="meta">· ${esc(roOf(m.job_id))}</span></div><div class="comm-side"><span class="comm-status">${esc(m.status)}</span><span class="meta">${fmtDateTime(m.created_at)}</span></div></div>`).join('')}</div>` : '<p class="meta">None yet.</p>'}</section>`;
+      <section class="ro-sec" data-pg="pays"><h4>Payments</h4>${(payRes.data || []).length ? (payRes.data || []).map(p => `<div class="ro-inv"><span>${fmtDate(p.paid_on)}</span><span>${p.kind && p.kind !== 'payment' && typeof PAY_KIND !== 'undefined' ? '<b>' + esc(PAY_KIND[p.kind]) + '</b> ' : ''}${esc(PAY_METHODS[p.method] || p.method)}${p.reference ? ' ' + esc(p.reference) : ''}</span><span class="meta">Invoice ${esc(docNo(docs.find(d => d.id === p.invoice_id) || { id: p.invoice_id }))}${p.note ? ' · ' + esc(p.note) : ''}</span><b class="${p.kind === 'refund' ? 'neg' : p.kind === 'write_off' ? '' : 'pos'}">${p.kind === 'refund' ? '−' : ''}${opsMoney(p.amount)}</b></div>`).join('') : '<p class="meta">No payments yet.</p>'}</section>` : ''}
+    <section class="ro-sec" data-pg="notes"><h4>Notes</h4><p>${c.notes ? esc(c.notes) : '<span class="meta">No notes. Add them with Edit customer.</span>'}</p></section>
+    <section class="ro-sec" data-pg="msgs"><h4>Customer updates sent</h4>${(msgRes.data || []).length ? `<div class="comm-list">${(msgRes.data || []).map(m => `<div class="comm-row st-${esc(m.status)}"><div class="comm-main"><b>${esc((typeof EVENT_LABEL !== 'undefined' && EVENT_LABEL[m.event]) || m.event)}</b> <span class="meta">· ${esc(roOf(m.job_id))}</span></div><div class="comm-side"><span class="comm-status">${esc(m.status)}</span><span class="meta">${fmtDateTime(m.created_at)}</span></div></div>`).join('')}</div>` : '<p class="meta">None yet.</p>'}</section>`;
   renderContacts(c, contacts);
   const b = document.getElementById('custBody');
   b.querySelectorAll('.cp-wo').forEach(x => x.onclick = () => openRepairOrder(Number(x.dataset.job)));
@@ -81,6 +81,7 @@ async function openCustomerProfile(customerId){
     if(box){ box.classList.remove('hidden'); if(nb) nb.textContent = 'Close'; }
     const f = document.getElementById('njCustomer'); if(f){ f.value = c.company_name; f.dispatchEvent(new Event('input')); }
   };
+  if(typeof pgCustomer === 'function') pgCustomer({ c, s, contacts, units: uRes.data || [], jobs, docs, pays: payRes.data || [], msgs: msgRes.data || [], billing });   // v2.63: a page with tabs (shoppages.js)
 }
 function renderContacts(c, contacts){
   const box = document.getElementById('cpContacts');
