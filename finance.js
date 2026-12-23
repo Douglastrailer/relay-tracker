@@ -81,8 +81,10 @@ async function finOverview(){
   if(error){ finErr(error); return; }
   if(FIN.view !== 'overview') return;
   const d = data || {}, t = d.tiles || {};
-  const tile = (label, cur, ly, key) => { const v = Number((cur || {})[key] || 0), p = Number((ly || {})[key] || 0), ch = p ? Math.round((v - p) / Math.abs(p) * 100) : null;
-    return `<div class="an-tile"><span>${label}</span><b class="${key === 'net' && v < 0 ? 'neg' : ''}">${finMoney0(v)}</b><em>${ly ? (ch == null ? 'nothing last year' : (ch >= 0 ? '+' : '') + ch + '% vs last year') : ''}</em></div>`; };
+  const tile = (label, cur, ly, key, c) => { const v = Number((cur || {})[key] || 0), p = Number((ly || {})[key] || 0), ch = p ? Math.round((v - p) / Math.abs(p) * 100) : null;
+    return `<div class="pg-tile ${c}"><span>${label}</span><b class="${key === 'net' && v < 0 ? 'neg' : ''}">${finMoney0(v)}</b><small>${ly ? (ch == null ? 'nothing last year' : (ch >= 0 ? '+' : '') + ch + '% vs last year') : ''}</small></div>`; };
+  const four = (cur, ly) => `<div class="pg-tiles fin-tiles">${tile('Money received', cur, ly, 'income', 'c-bl')}${tile('Costs', cur, ly, 'costs', 'c-vi')}${tile('Net profit', cur, ly, 'net', 'c-gr')}<div class="pg-tile c-or"><span>Margin</span><b>${cur && cur.margin != null ? cur.margin + '%' : '—'}</b><small></small></div></div>`;
+  const k1 = (n, d = 1) => { n = Number(n || 0); return Math.abs(n) >= 1000 ? (n < 0 ? '−' : '') + '$' + (Math.abs(n) / 1000).toFixed(d) + 'k' : finMoney0(n); }, topMax = Math.max(1, ...(d.top_costs || []).map(c => Number(c.this_month)));
   const s = d.series || [], max = Math.max(1, ...s.map(x => Math.max(Number(x.income), Number(x.cogs) + Number(x.opex))));
   const a = d.aging || { buckets: {}, invoices: [] }, b = a.buckets || {};
   const att = d.attention || {};
@@ -90,23 +92,21 @@ async function finOverview(){
     att.parts_without_cost ? relayFmt(att.parts_without_cost === 1 ? '{n} recent job has parts with no cost: its profit looks too high.' : '{n} recent jobs have parts with no cost: their profit looks too high.', { n: att.parts_without_cost }) : '',
     (att.months_without_costs || []).length ? relayFmt('No running costs entered for {m}.', { m: att.months_without_costs.map(x => new Date(x + '-15T12:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' })).join(', ') }) : '',
     att.unmapped_categories ? relayFmt('{n} categories have no QuickBooks account yet (Categories).', { n: att.unmapped_categories }) : ''].filter(Boolean);
-  out.innerHTML = `${finLocPicker()}
-    <h4 class="fin-h">This month</h4><div class="an-tiles fin-tiles">${tile('Money received', t.month, t.month_ly, 'income')}${tile('Costs', t.month, t.month_ly, 'costs')}${tile('Net profit', t.month, t.month_ly, 'net')}
-      <div class="an-tile"><span>Margin</span><b>${t.month && t.month.margin != null ? t.month.margin + '%' : '—'}</b></div></div>
-    <h4 class="fin-h">Year to date</h4><div class="an-tiles fin-tiles">${tile('Money received', t.ytd, t.ytd_ly, 'income')}${tile('Costs', t.ytd, t.ytd_ly, 'costs')}${tile('Net profit', t.ytd, t.ytd_ly, 'net')}
-      <div class="an-tile"><span>Margin</span><b>${t.ytd && t.ytd.margin != null ? t.ytd.margin + '%' : '—'}</b></div></div>
-    <h4 class="fin-h">The last 12 months</h4>
+  out.innerHTML = `<div class="fin-top">${finLocPicker()}<h4 class="fin-h">This month</h4><span class="fin-upd">✓ Updated just now</span></div>
+    ${four(t.month, t.month_ly)}
+    <h4 class="fin-h">Year to date</h4>${four(t.ytd, t.ytd_ly)}
+    <div class="pg-card fin-sec"><h4>The last 12 months</h4>
     <div class="fin-chart" role="img" aria-label="Income and costs by month">${s.map(x => { const c = Number(x.cogs) + Number(x.opex);
       return `<div class="fin-bar-col" title="${esc(x.month)}: income ${finMoney0(x.income)}, costs ${finMoney0(c)}, net ${finMoney0(x.net)}">
         <div class="fin-bars"><span class="fin-bar inc" style="height:${Math.round(Number(x.income) / max * 100)}%"></span><span class="fin-bar cost" style="height:${Math.round(c / max * 100)}%"></span></div>
-        <span class="fin-bar-net ${Number(x.net) < 0 ? 'neg' : 'pos'}">${finMoney0(x.net)}</span><span class="fin-bar-lbl">${esc(new Date(x.month + '-15T12:00:00').toLocaleDateString(undefined, { month: 'short' }))}</span></div>`; }).join('')}</div>
-    <p class="meta fin-legend"><span class="fin-key inc"></span> Income <span class="fin-key cost"></span> Cost of jobs and running costs · net profit under each month</p>
+        <span class="fin-bar-net ${Number(x.net) < 0 ? 'neg' : 'pos'}"><i>${k1(x.net)}</i><u>${k1(x.net, 0)}</u></span><span class="fin-bar-lbl">${esc(new Date(x.month + '-15T12:00:00').toLocaleDateString(undefined, { month: 'short' }))}</span></div>`; }).join('')}</div>
+    <p class="meta fin-legend"><span class="fin-key inc"></span> Income <span class="fin-key cost"></span> Cost of jobs and running costs · net profit under each month</p></div>
     <div class="fin-two">
-      <section class="ro-sec"><h4>Biggest costs this month</h4>${(d.top_costs || []).map(c => { const ch = Number(c.last_month) ? Math.round((c.this_month - c.last_month) / Math.abs(c.last_month) * 100) : null;
-        return `<div class="ro-inv"><span>${esc(c.label)}</span><b>${finMoney0(c.this_month)}</b><span class="meta">${ch == null ? '' : (ch >= 0 ? '+' : '') + ch + '% vs last month'}</span></div>`; }).join('') || '<p class="meta">No costs this month yet.</p>'}</section>
-      <section class="ro-sec"><h4>Money not yet received</h4>
-        <div class="fin-aging">${[['0_30', '0–30 days'], ['31_60', '31–60'], ['61_90', '61–90'], ['90_plus', '90+']].map(([k, l]) => `<button type="button" class="fin-age${k === '90_plus' && Number(b[k]) > 0 ? ' neg' : ''}" data-age="${k}"><span>${l}</span><b>${finMoney0(b[k])}</b></button>`).join('')}</div>
-        <p class="meta">Total ${finMoney(a.total)} · days since the invoice date</p><div id="finAgeList"></div></section></div>
+      <div class="pg-card fin-sec"><h4>Biggest costs this month</h4>${(d.top_costs || []).map(c => { const ch = Number(c.last_month) ? Math.round((c.this_month - c.last_month) / Math.abs(c.last_month) * 100) : null;
+        return `<div class="fin-line"><span>${esc(c.label)}</span><i class="fin-meter"><u style="width:${Math.max(0, Math.round(Number(c.this_month) / topMax * 100))}%"></u></i><b>${finMoney0(c.this_month)}</b><small>${ch == null ? '' : (ch >= 0 ? '+' : '') + ch + '% vs last month'}</small></div>`; }).join('') || '<p class="meta">No costs this month yet.</p>'}</div>
+      <div class="pg-card fin-sec"><h4>Money not yet received</h4>
+        <div class="fin-aging">${[['0_30', '0–30 days', ''], ['31_60', '31–60', 'c-or'], ['61_90', '61–90', 'c-or'], ['90_plus', '90+', 'c-rd']].map(([k, l, c]) => `<button type="button" class="fin-age pg-tile ${c}${k === '90_plus' && Number(b[k]) > 0 ? ' neg' : ''}" data-age="${k}"><span>${l}</span><b>${finMoney0(b[k])}</b></button>`).join('')}</div>
+        <p class="meta">Total ${finMoney(a.total)} · days since the invoice date</p><div id="finAgeList"></div></div></div>
     ${attention.length ? `<section class="ro-sec"><h4>Needs attention</h4>${attention.map(x => `<p class="auth-banner warn">${esc(x)}</p>`).join('')}</section>` : ''}`;
   finWireLoc(finOverview);
   out.querySelectorAll('[data-age]').forEach(btn => btn.onclick = () => {

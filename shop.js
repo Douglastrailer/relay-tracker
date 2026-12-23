@@ -406,11 +406,11 @@ async function generateInvoiceFromWork(job){
     customer_address: c.billing_address || null, unit_number: job.vehicle || null,
     payment_terms: c.payment_terms || 'due_on_receipt',
     tax_rate: c.tax_exempt ? 0 : Number(o.default_tax_rate || 0)
-  }]).select('id').single();
+  }]).select('*').single();   // '*': customer_rate (0122) when the database has it
   if(error){ relayFail(error, 'Could not create the invoice'); return; }
   const lines = [];
   const laborH = timeRes.data ? Math.round(Number(timeRes.data.labor_minutes || 0) / 15) / 4 : 0;
-  if(laborH > 0) lines.push({ invoice_id: inv.id, item_type: 'labor', description: 'Labor' + (job.complaint ? ' — ' + job.complaint.slice(0, 80) : ''), quantity: laborH, unit_price: Number(o.labor_rate || 0), taxable: false });
+  if(laborH > 0) lines.push({ invoice_id: inv.id, item_type: 'labor', description: 'Labor' + (job.complaint ? ' — ' + job.complaint.slice(0, 80) : ''), quantity: laborH, unit_price: Number(inv.customer_rate != null ? inv.customer_rate : o.labor_rate || 0), taxable: false });
   (partsRes.data || []).forEach(p => {
     const net = Number(p.qty) - Number(p.returned_qty);
     if(net > 0){ const n = p.inventory_items || {}; lines.push({ invoice_id: inv.id, item_id: p.item_id || null, item_type: 'part', description: (n.name || 'Part') + (n.part_number ? ' (' + n.part_number + ')' : ''), quantity: net, unit_price: Number(p.unit_price || 0), taxable: true });

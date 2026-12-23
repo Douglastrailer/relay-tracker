@@ -175,68 +175,7 @@ async function loadRoTime(job, opts){
 
 // ---------------- Time tab (shop) ----------------
 let timeEntries = [], timeMechanics = [], timeEditingId = null;
-function timeRange(){
-  const r = document.getElementById('timeRange').value;
-  const now = new Date(), start = new Date(now); start.setHours(0, 0, 0, 0);
-  if(r === 'custom'){
-    const f = document.getElementById('timeFrom').value, t = document.getElementById('timeTo').value;
-    return { from: f ? new Date(f + 'T00:00:00') : start, to: t ? new Date(t + 'T23:59:59') : now };
-  }
-  const days = { today:0, '7':6, '30':29 }[r] || 0;
-  start.setDate(start.getDate() - days);
-  return { from: start, to: now };
-}
-async function refreshTimePage(){
-  const box = document.getElementById('timeEntriesList');
-  if(!box) return;
-  const custom = document.getElementById('timeRange').value === 'custom';
-  document.getElementById('timeCustom').classList.toggle('hidden', !custom);
-  const { from, to } = timeRange();
-  const [mRes, eRes, runRes] = await Promise.all([
-    sb.from('profiles').select('id, name, availability, active').eq('role', 'mechanic').eq('org_id', session.orgId).order('name'),
-    sb.from('time_entries').select('id, job_id, mechanic_id, kind, started_at, ended_at, source, note, edited_at, jobs(ro_number, customer, vehicle)')
-      .eq('org_id', session.orgId).gte('started_at', from.toISOString()).lte('started_at', to.toISOString()).order('started_at', { ascending:false }).limit(1000),
-    sb.from('time_entries').select('id, job_id, mechanic_id, kind, started_at, jobs(ro_number, customer)').eq('org_id', session.orgId).is('ended_at', null)
-  ]);
-  timeMechanics = mRes.data || [];
-  timeEntries = eRes.data || [];
-  const mech = document.getElementById('timeMechanic');
-  const keep = mech.value;
-  mech.innerHTML = '<option value="">All mechanics</option>' + timeMechanics.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
-  mech.value = keep;
-  const name = id => (timeMechanics.find(m => m.id === id) || {}).name || 'Mechanic';
-  const mins = e => ((e.ended_at ? new Date(e.ended_at) : new Date()) - new Date(e.started_at)) / 60000;
-  const rows = timeEntries.filter(e => !mech.value || e.mechanic_id === mech.value);
-  // Per-mechanic totals
-  const tot = {};
-  rows.forEach(e => { const t = tot[e.mechanic_id] = tot[e.mechanic_id] || { drive:0, labor:0, jobs:new Set() }; t[e.kind] += mins(e); t.jobs.add(e.job_id); });
-  const running = runRes.data || [];
-  document.getElementById('timeSummary').innerHTML = timeMechanics.filter(m => m.active && (!mech.value || m.id === mech.value)).map(m => {
-    const t = tot[m.id] || { drive:0, labor:0, jobs:new Set() };
-    const r = running.find(x => x.mechanic_id === m.id);
-    return `<div class="time-card"><div class="time-card-head"><b>${esc(m.name)}</b>${availChip(m.availability)}</div>
-      <div class="time-stats"><div><span>Labor</span><b>${fmtMins(t.labor)}</b></div><div><span>Drive</span><b>${fmtMins(t.drive)}</b></div><div><span>Jobs</span><b>${t.jobs.size}</b></div></div>
-      <div class="meta">${r ? `On the clock now: ${esc((r.jobs || {}).ro_number || '')} ${esc((r.jobs || {}).customer || '')} since ${new Date(r.started_at).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' })}` : 'Not on the clock'}</div></div>`;
-  }).join('') || '<div class="empty-note">No mechanics yet.</div>';
-  box.innerHTML = rows.length ? `<div class="time-table">${rows.map(e => `<div class="time-row">
-      <span>${new Date(e.started_at).toLocaleDateString(undefined, { month:'short', day:'numeric' })}</span>
-      <span>${esc(name(e.mechanic_id))}</span>
-      <span>${esc((e.jobs || {}).ro_number || '')} <span class="meta">${esc((e.jobs || {}).customer || '')}</span></span>
-      <span class="rec-tag">${esc(KIND_LABELS[e.kind])}</span>
-      <span>${new Date(e.started_at).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' })} → ${e.ended_at ? new Date(e.ended_at).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' }) : '<b>running</b>'}</span>
-      <b>${fmtMins(mins(e))}</b>
-      <span>${e.edited_at || e.source === 'manual' ? '<em class="meta">edited</em>' : ''}</span>
-      <span class="time-actions">${typeof can !== 'function' || can('time_admin') ? `<button type="button" class="text-btn" data-edit-time="${e.id}">Edit</button><button type="button" class="text-btn danger" data-del-time="${e.id}">Delete</button>` : ''}</span>
-    </div>`).join('')}</div>` : '<div class="empty-note">No time recorded in this period.</div>';
-  box.querySelectorAll('[data-edit-time]').forEach(b => b.onclick = () => openTimeForm(Number(b.dataset.editTime)));
-  box.querySelectorAll('[data-del-time]').forEach(b => b.onclick = async () => {
-    if(!(await relayConfirm({ message: 'Delete this time entry? This is recorded in the activity log.' }))) return;
-    const { error } = await sb.from('time_entries').delete().eq('id', Number(b.dataset.delTime));
-    if(error){ relayFail(error.message); return; }
-    refreshTimePage();
-  });
-  if(typeof renderAttendance === 'function') renderAttendance(from, to, timeEntries, timeMechanics);
-}
+// the page itself (weekly time cards) is in timecards.js since v2.68
 function toLocalInput(d){ const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); }
 async function openTimeForm(id){
   timeEditingId = id || null;
@@ -277,7 +216,7 @@ function downloadTimeCsv(){
   const name = id => (timeMechanics.find(m => m.id === id) || {}).name || '';
   const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   const lines = [['Date','Mechanic','Work order','Customer','Type','Start','End','Minutes','Edited'].map(q).join(',')];
-  timeEntries.forEach(e => lines.push([new Date(e.started_at).toLocaleDateString(), name(e.mechanic_id), (e.jobs || {}).ro_number, (e.jobs || {}).customer, KIND_LABELS[e.kind],
+  timeEntries.filter(e => typeof tc === 'undefined' || !tc.who || e.mechanic_id === tc.who).forEach(e => lines.push([new Date(e.started_at).toLocaleDateString(), name(e.mechanic_id), (e.jobs || {}).ro_number, (e.jobs || {}).customer, KIND_LABELS[e.kind],
     new Date(e.started_at).toLocaleString(), e.ended_at ? new Date(e.ended_at).toLocaleString() : 'running',
     Math.round(((e.ended_at ? new Date(e.ended_at) : new Date()) - new Date(e.started_at)) / 60000), e.edited_at || e.source === 'manual' ? 'yes' : ''].map(q).join(',')));
   const a = document.createElement('a');
@@ -285,16 +224,6 @@ function downloadTimeCsv(){
   a.download = 'relay-time-' + new Date().toISOString().slice(0, 10) + '.csv';
   document.body.appendChild(a); a.click(); a.remove();
 }
-function initTimeUI(){
-  const r = document.getElementById('timeRange');
-  if(!r) return;
-  ['timeRange','timeMechanic','timeFrom','timeTo'].forEach(id => document.getElementById(id).onchange = refreshTimePage);
-  document.getElementById('addTimeBtn').onclick = () => openTimeForm(null);
-  if(typeof can === 'function' && !can('time_admin')) document.getElementById('addTimeBtn').classList.add('hidden');
-  document.getElementById('timeCsvBtn').onclick = downloadTimeCsv;
-  document.querySelectorAll('.dash-tab[data-target="shop-time"]').forEach(t => t.addEventListener('click', refreshTimePage));
-}
-
 // ---------------- Team: availability and skills ----------------
 async function openSkillsEditor(mech){
   const cat = ((await sb.from('organizations').select('skill_catalog').eq('id', session.orgId).maybeSingle()).data || {}).skill_catalog || [];

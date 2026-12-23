@@ -76,6 +76,7 @@ async function openCustomerForm(id){
         <div class="field"><label>Billing email (invoices go here)</label><input id="cfBillEmail" type="email" maxlength="200" value="${c ? esc(c.billing_email || '') : ''}"></div>
         <div class="field"><label for="cfDot">DOT number</label><input id="cfDot" maxlength="20" inputmode="numeric" value="${c ? esc(c.dot_number || '') : ''}"></div>
         <div class="field"><label>Payment terms</label><select id="cfTerms">${Object.keys(TERMS_LABELS).map(k => `<option value="${k}" ${c && c.payment_terms === k ? 'selected' : ''}>${TERMS_LABELS[k]}</option>`).join('')}</select></div>
+        <div class="rec-span cpr-box hidden" id="cfPrices"></div>
         <div class="field rec-span"><label>Billing address</label><textarea id="cfAddress" rows="2" maxlength="400">${c ? esc(c.billing_address || '') : ''}</textarea></div>
         <div class="field rec-span"><label>Fleet portal account</label>
           <select id="cfFleet">${fleetOptionsHtml(fleets, c ? c.fleet_profile_id : null)}</select>
@@ -96,6 +97,7 @@ async function openCustomerForm(id){
   { const mg = document.getElementById('cfMerge'); if(mg) mg.onclick = () => { if(typeof openMergeCustomers === 'function') openMergeCustomers(c.id); }; }
   document.getElementById('cfClose').onclick = () => { panel.innerHTML = ''; panel.classList.add('hidden'); };
   document.getElementById('cfSave').onclick = () => saveCustomer(c);
+  if(typeof cprFormInit === 'function') cprFormInit(c);   // v2.68: prices for this customer (0122)
   if(c) loadOrdersInto('cfOrders', 'customer_id', c.id);
 }
 
@@ -103,6 +105,7 @@ async function saveCustomer(existing){
   const err = document.getElementById('cfError'); err.textContent = '';
   const name = nullIfBlank(document.getElementById('cfName').value);
   if(!name){ err.textContent = 'Company name is required.'; return; }
+  const cp = typeof cprFormRead === 'function' ? cprFormRead() : null; if(cp && cp.err){ err.textContent = relayFmt(cp.err); return; }
   const row = {
     company_name: name,
     contact_name: nullIfBlank(document.getElementById('cfContact').value),
@@ -128,10 +131,12 @@ async function saveCustomer(existing){
     err.textContent = res.error.code === '23505' ? 'A customer with that name already exists.' : 'Could not save: ' + res.error.message;
     return;
   }
+  const cpBad = cp ? await cprFormSave(res.data[0].id) : '';
   recordsToast(existing ? 'Customer saved' : 'Customer added');
   await refreshCustomersPage();
   if(typeof populateCompanyList === 'function') populateCompanyList();
-  openCustomerForm(res.data[0].id);
+  await openCustomerForm(res.data[0].id);
+  if(cpBad){ const e2 = document.getElementById('cfError'); if(e2) e2.textContent = relayFmt('The customer is saved, but the prices are not: {m}', { m: cpBad }); }
 }
 
 // ---------------- Units page ----------------

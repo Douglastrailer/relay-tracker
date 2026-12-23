@@ -192,7 +192,7 @@ async function wo3NatDraft(btn){
   if(msg){ if(typeof relayNotice === 'function') relayNotice(msg, { kind: 'info', title: 'Natasha' }); return; }
   if(!data || !data.lines || !data.lines.length){ if(typeof relayNotice === 'function') relayNotice(wo3T('Natasha could not suggest lines from this complaint and diagnosis.') + (data && data.note ? '\n\n' + data.note : ''), { kind: 'info', title: 'Natasha' }); return; }
   const k = 's' + (W.n++); W.svcs.push({ k, title: String(W.job.title || (W.job.complaint || '').split('\n')[0] || wo3T('Work')).slice(0, 120) });
-  data.lines.forEach(l => W.lines.push({ item_type: l.item_type || 'labor', line_kind: null, description: l.description || '', quantity: Number(l.quantity) || 1, unit_price: Number(l.unit_price) || 0,
+  data.lines.forEach(l => W.lines.push({ item_type: l.item_type || 'labor', line_kind: null, description: l.description || '', quantity: Number(l.quantity) || 1, unit_price: cprNatasha(l, W.org.labor_rate, W.rate !== W.shopRate ? W.rate : null),
     taxable: !!l.taxable, item_id: l.item_id || null, _pn: '', _s: k, line_status: (l.item_type || 'labor') === 'labor' ? 'pending' : null }));
   W.closed[k] = false;
   wo3RenderWork(); wo3SaveSoon(0);
@@ -439,7 +439,7 @@ async function wo3Send(){
           <div class="wo3-break"><div class="wo3-lbl">$ ${esc(wo3T('Summary'))}</div>
             ${row('Labor', by('labor') ? wo3Money(by('labor')) : '')}${row('Parts', by('part') ? wo3Money(by('part')) : '')}${row('Tires', by('tire') ? wo3Money(by('tire')) : '')}${row('Materials', by('material') ? wo3Money(by('material')) : '')}
             ${row('Fees & mileage', by('fee') ? wo3Money(by('fee')) : '')}${row('Sublet', by('sub') ? wo3Money(by('sub')) : '')}${row('Other', by('other') ? wo3Money(by('other')) : '')}
-            ${row('Discount', Number(doc.discount_amount) > 0 ? '−' + wo3Money(doc.discount_amount) : '', 'is-good')}${row('Tax', Number(doc.tax_amount) > 0 ? wo3Money(doc.tax_amount) : '')}
+            ${row(cprDiscLabel(doc), Number(doc.discount_amount) > 0 ? '−' + wo3Money(doc.discount_amount) : '', 'is-good')}${row('Tax', Number(doc.tax_amount) > 0 ? wo3Money(doc.tax_amount) : '')}
             ${row('Total', wo3Money(doc.total), 'is-total')}</div></div></div>
       <div class="wo3-snd-how">
         <label class="wo3-lbl" for="wo3SndMsg">${esc(wo3T('Message (optional)'))}</label>
@@ -636,7 +636,7 @@ const WO3_LINE_STATUS = [['pending', 'Pending'], ['in_progress', 'In progress'],
 
 // v2.65: the work order's document and its lines, asked for as soon as the work order is clicked (ro.js), while the rest of the page loads
 let wo3Pre = null, wo3Unlock = null;
-const WO3_DOC_COLS = 'id, kind, status, doc_number, subtotal, tax_amount, tax_rate, discount_amount, total, amount_paid, credited_amount, written_off_amount, customer_name, customer_email, approval_token, invoice_date, shop_supplies_pct';
+const WO3_DOC_COLS = '*';   // v2.68: also customer_rate, discount_pct (0122) when the database has them
 function wo3Prefetch(jobId, billing){
   const p = !billing ? Promise.resolve(null) : (async () => {
     const { data: id } = await sb.rpc('wo_document', { p_job: jobId, p_create: false }); if(!id) return { id: null, doc: null, lines: [] };
@@ -657,8 +657,9 @@ async function wo3LoadWork(job, ctx){
   const resP = billing ? sb.rpc('wo_reservations', { p_job: job.id }).then(r => r) : Promise.resolve({ data: [] });
   const mechP = sb.from('profiles').select('id, name').eq('org_id', job.org_id).eq('role', 'mechanic').order('name').then(r => r);
   const usedP = billing ? sb.from('job_parts').select('id, item_id, qty, returned_qty, unit_price, invoice_id').eq('job_id', job.id).then(r => r) : Promise.resolve({ data: [] });
+  const ownP = billing && job.customer_id && typeof cprLoad === 'function' ? cprLoad(job.customer_id) : Promise.resolve({ p: null });   // v2.68 (0122)
   const got = billing ? await pre.p : null, docId = got && got.id;
-  let doc = null, lines = [], rate = 0, org = {};
+  let doc = null, lines = [], rate = 0, org = {}, shopRate = 0, own = null;
   if(docId){ doc = got.doc; lines = got.lines; }
   const ids = [...new Set(lines.map(l => l.item_id).filter(Boolean))], pn = {};
   if(ids.length){ const { data: inv } = await sb.from('inventory_items').select('id, part_number, cost').in('id', ids); (inv || []).forEach(p => pn[p.id] = p); }
@@ -671,7 +672,9 @@ async function wo3LoadWork(job, ctx){
   if(billing){
     org = ((await orgP) || {}).data || {};
     const lr = typeof locRate === 'function' ? locRate(job.location_id, 'labor_rate') : null;
-    rate = Number(lr != null ? lr : org.labor_rate || 0);
+    rate = shopRate = Number(lr != null ? lr : org.labor_rate || 0);
+    own = ((await ownP) || {}).p || null;
+    if(doc ? doc.customer_rate != null : own && own.labor_rate != null) rate = Number(doc ? doc.customer_rate : own.labor_rate);   // new labor lines at this customer's rate
   }
   const [rs, ms, jp] = await Promise.all([resP, mechP, usedP]);
   const res = {}; (Array.isArray(rs.data) ? rs.data : []).forEach(x => { res[x.item_id] = Number(x.qty); });
@@ -693,7 +696,7 @@ async function wo3LoadWork(job, ctx){
       });
     }
   }
-  wo3W = { job, billing, doc, lines, svcs, edit, rate, org, res, mechs: (ms.data || []).filter(m => m.name), resOk: !rs.error, old,
+  wo3W = { job, billing, doc, lines, svcs, edit, rate, shopRate, own, org, res, mechs: (ms.data || []).filter(m => m.name), resOk: !rs.error, old,
     parts: wo3W && wo3W.job.org_id === job.org_id ? wo3W.parts : null, timer: null, n: svcs.length, closed: wo3W && wo3W.job.id === job.id ? wo3W.closed : {} };
   wo3RenderWork();
   wo3Money_(job, doc, lines, billing);
@@ -791,6 +794,7 @@ function wo3RenderWork(){
     ${foot}
     <div class="wo3-foot"><span>${esc(relayFmt(svcs.length === 1 ? '{n} service' : '{n} services', { n: svcs.length }))}</span><span class="wo3-saved" id="wo3Saved" role="status" aria-live="polite"></span><b class="wo3-right">${esc(wo3T('Total'))}: <span class="wo3-mono" id="wo3WorkTotal"></span></b></div>
     ${wo3OldPartsHtml()}`;
+  if(typeof cprWork === 'function') cprWork();   // v2.68: prices for this customer
   wo3WorkTotal();
   work.querySelectorAll('[data-wo3add]').forEach(b => b.onclick = () => wo3AddLine(b.dataset.wo3add, b.dataset.svc));
   work.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { wo3W.lines.splice(Number(b.dataset.del), 1); wo3RenderWork(); wo3SaveSoon(0); });
@@ -1041,7 +1045,7 @@ async function wo3SaveLines(){
     if(wo3W !== W) return;
     if(Array.isArray(rows) && rows.length === kept.length && rows.every((r, n) => (r.description || '').trim() === kept[n].description.trim().slice(0, 500))) kept.forEach((l, n) => { l.id = rows[n].id; });
   }
-  const { data: doc } = await sb.from('invoices').select('id, kind, status, doc_number, subtotal, tax_amount, tax_rate, discount_amount, total, amount_paid, credited_amount, written_off_amount, customer_email, approval_token, invoice_date, shop_supplies_pct').eq('id', docId).maybeSingle();
+  const { data: doc } = await sb.from('invoices').select(WO3_DOC_COLS).eq('id', docId).maybeSingle();
   if(wo3W !== W) return;
   const first = !W.doc; W.doc = doc || W.doc;
   if(first || supChanged) wo3RenderWork();
@@ -1076,7 +1080,7 @@ function wo3Money_(job, doc, lines, billing){
       ${row('Parts', sumOf(['part']) ? wo3Money(sumOf(['part'])) : '')}
       ${row('Fees & mileage', sumOf(['fee', 'mileage']) ? wo3Money(sumOf(['fee', 'mileage'])) : '')}
       ${row('Other', sumOf(['other']) ? wo3Money(sumOf(['other'])) : '')}
-      ${row('Discount', Number(doc.discount_amount) > 0 ? '−' + wo3Money(doc.discount_amount) : '', 'is-good')}
+      ${row(cprDiscLabel(doc), Number(doc.discount_amount) > 0 ? '−' + wo3Money(doc.discount_amount) : '', 'is-good')}
       ${row('Subtotal', wo3Money(Number(doc.subtotal || 0) || (sumOf(['labor', 'part', 'fee', 'mileage', 'other']) - Number(doc.discount_amount || 0))), 'is-sub')}
       ${row(relayFmt('Tax {r}%', { r: Number(doc.tax_rate || 0) }), Number(doc.tax_amount) > 0 ? wo3Money(doc.tax_amount) : '')}
       ${row('Card fee', fees ? wo3Money(fees) : '')}

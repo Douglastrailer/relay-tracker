@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="vendor-leaflet-1.9.4.css?v=1eb6360632"/>
 <script src="look.js?v=0465e61215"></script>
 <script src="design2.js?v=1c00e19cc6"></script>
-<link rel="stylesheet" href="style.css?v=71bce4ba5f"/>
+<link rel="stylesheet" href="style.css?v=57487a839c"/>
 <link rel="stylesheet" href="admin-v3.css?v=4f5a5f8b8b">
 <link rel="stylesheet" href="fmcsa.css?v=4ce216b70d">
 <link rel="stylesheet" href="glass.css?v=9a1209bb09">
@@ -926,18 +926,17 @@
     </div>
 
     <div class="dash-panel hidden" id="shop-time">
-      <div class="rec-toolbar">
-        <select id="timeRange" aria-label="Period"><option value="today">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="custom">Custom…</option></select>
-        <span id="timeCustom" class="hidden"><input type="date" id="timeFrom" aria-label="From"> – <input type="date" id="timeTo" aria-label="To"></span>
-        <select id="timeMechanic" aria-label="Mechanic"><option value="">All mechanics</option></select>
-        <button type="button" class="ghost-btn" id="timeCsvBtn">Download CSV</button>
-        <button type="button" id="addTimeBtn">Add time</button>
+      <div class="tc-bar">
+        <span class="tc-wk"><button type="button" class="tc-wb" id="timePrev" aria-label="Earlier">‹</button><button type="button" class="tc-wb" id="timeWeek" aria-expanded="false" aria-controls="timePick">This week</button><button type="button" class="tc-wb" id="timeNext" aria-label="Later">›</button></span>
+        <select id="timeMechanic" aria-label="Technician"><option value="">All technicians</option></select>
+        <span class="tc-sp"></span>
+        <button type="button" class="pg-b" id="timeCsvBtn">Download CSV</button>
+        <button type="button" class="pg-b" id="attAdd">Add shift</button>
+        <button type="button" class="pg-b is-p" id="addTimeBtn">Add time</button>
       </div>
-      <div class="time-summary" id="timeSummary"></div>
-      <div id="attendanceBox" class="section"></div>
+      <div id="timePick" class="tc-pick hidden"></div>
       <div id="timeFormBox" class="hidden"></div>
-      <div class="section-head" style="margin-top:20px;"><h2>Entries</h2></div>
-      <div id="timeEntriesList"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w50"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w65"></span><span class="skel w25"></span></div></div></div>
+      <div id="timeOut"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w50"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w65"></span><span class="skel w25"></span></div></div></div>
     </div>
 
     <div class="dash-panel hidden" id="shop-history">
@@ -1356,22 +1355,24 @@
 <script src="nav-subs.js?v=2be83ed5ea" defer></script>
 <script src="route.js?v=df3522a548" defer></script>
 <script src="script.js?v=b6fc2686b9" defer></script>
-<script src="ro.js?v=6add315598" defer></script>
-<script src="wo3.js?v=19174b5f2b" defer></script>
+<script src="ro.js?v=3d3d5dcdc9" defer></script>
+<script src="wo3.js?v=c3bf60dd6c" defer></script>
 <script src="wo3cv.js?v=5b73922bd3" defer></script>
 <script src="rewrite.js?v=61c9e97b1a" defer></script>
 <script src="wo5.js?v=f9f50b4b43" defer></script>
-<script src="wo6.js?v=4aae4414c2" defer></script>
+<script src="wo6.js?v=2af887ffab" defer></script>
+<script src="timecards.js?v=bca563d15a" defer></script>
+<script src="custprices.js?v=4813b16aa6" defer></script>
 <script src="shoppages.js?v=82ff52ae5a" defer></script>
 <script src="wopage.js?v=0aebf42af7" defer></script>
 <script src="wodocs.js?v=df26b0f1af" defer></script>
 <script src="wo4.js?v=c8a0117c83" defer></script>
 <script src="wo2.js?v=e487f71866" defer></script>
 <script src="insp.js?v=f8e9cc9293" defer></script>
-<script src="est.js?v=ebf48adb18" defer></script>
+<script src="est.js?v=468d284643" defer></script>
 <script src="multi.js?v=38fe8f87c9" defer></script>
 <script src="credit.js?v=68829a97f5" defer></script>
-<script src="tech.js?v=8fc5618b28" defer></script>
+<script src="tech.js?v=1443105df2" defer></script>
 <script src="fleet.js?v=4c40e61bcd" defer></script>
 <script src="unit.js?v=125fc898c1" defer></script>
 <script src="inv.js?v=c21911e86d" defer></script>
@@ -1385,14 +1386,14 @@
     <div id="custBody"></div>
   </div>
 </div>
-<script src="shop.js?v=319babe139" defer></script>
+<script src="shop.js?v=7810b6c11b" defer></script>
 <script src="insights.js?v=3da33b84cc" defer></script>
 <script src="overview.js?v=18b38fc651" defer></script>
 <script src="pagehead.js?v=02d2aa3703" defer></script>
 <script src="sale.js?v=a180c8e205" defer></script>
 <script src="navrail.js?v=2599923de9" defer></script>
 <script src="custpick.js?v=4a98229bce" defer></script>
-<script src="ops.js?v=dc795835b9" defer></script>
+<script src="ops.js?v=093e059b67" defer></script>
 <script src="pay.js?v=7f6c439ec9" defer></script>
 <script src="mechpay.js?v=4e285aabe8" defer></script>
 <script src="story.js?v=01d79daf88" defer></script>
@@ -1402,9 +1403,9 @@
 <script src="inbox.js?v=48eff75622" defer></script>
 <script src="mailconnect.js?v=fbeb9ebd18" defer></script>
 <script src="trash.js?v=7ba471bb7a" defer></script>
-<script src="glass2.js?v=6c885a62b7" defer></script>
+<script src="glass2.js?v=2ceb96ec8a" defer></script>
 <script src="docstyle.js?v=2d25783aec" defer></script>
-<script src="finance.js?v=e4b70ee972" defer></script>
+<script src="finance.js?v=82437880fb" defer></script>
 <script src="dispatch.js?v=691f318644" defer></script>
 <button type="button" id="assistFab" class="assist-fab hidden" aria-label="Ask Natasha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Ask Natasha</span></button>
 <div id="assistPanel" class="assist-panel hidden" role="dialog" aria-label="Ask Natasha">
@@ -1431,7 +1432,7 @@
 <script src="loc.js?v=ce7e7e7ba6" defer></script>
 <script src="voice.js?v=9a61eb07c6" defer></script>
 <script src="pdfview.js?v=afd132b3a2" defer></script>
-<script src="senddoc.js?v=72a51f78be" defer></script>
+<script src="senddoc.js?v=fd9278d70b" defer></script>
 <script src="map.js?v=0cd2bd894c" defer></script>
 <script src="sheet.js?v=35e4c58fe7" defer></script>
 <script src="parts.js?v=78cb99fa19" defer></script>
@@ -1440,7 +1441,7 @@
 <script src="training.js?v=13bdd37312" defer></script>
 <script src="ux.js?v=d0c7b0297a" defer></script>
 <script src="subs.js?v=6abde4f6ef" defer></script>
-<script src="nav.js?v=d254bd0195" defer></script>
+<script src="nav.js?v=72dba88211" defer></script>
 <script src="safety.js?v=59cbe0a228" defer></script>
 <script src="offline.js?v=59b2632a55" defer></script>
 <script src="account.js?v=8b08c5fd91" defer></script>
@@ -1448,7 +1449,7 @@
 <script src="docs.js?v=46051fc780" defer></script>
 <script src="shop-tools.js?v=c335ed43dd" defer></script>
 <script src="lang.js?v=70e1770f2a" defer></script>
-<script src="natasha.js?v=377fb8f647" defer></script>
+<script src="natasha.js?v=d74b8a82b4" defer></script>
 <script src="plans.js?v=f7908877c2" defer></script>
 <script src="landing.js?v=3270af1b1f" defer></script>
 <script src="pwa.js?v=d2673f834b" defer></script>

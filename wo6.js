@@ -128,7 +128,8 @@ async function wo6AfterRender(){
     if(w6.ratesOrg === W.job.org_id && w6.rates && w6.rates.length){
       const pc = tr.querySelector('input[data-f="unit_price"]'), td = pc && pc.closest('td');
       if(td && !td.querySelector('.w6-rate')){
-        const opts = [{ name: W6('Default'), rate: Number(W.rate || 0) }].concat(w6.rates.map(r => ({ name: r.name, rate: Number(r.rate) })));
+        const opts = [{ name: W6('Default'), rate: Number(W.shopRate != null ? W.shopRate : W.rate || 0) }].concat(w6.rates.map(r => ({ name: r.name, rate: Number(r.rate) })));
+        if(!opts.some(o => Math.abs(o.rate - Number(W.rate || 0)) < 0.005)) opts.push({ name: W6('This customer'), rate: Number(W.rate) });   // v2.68: the customer's own rate
         const cur = opts.find(o => Math.abs(o.rate - Number(l.unit_price)) < 0.005);
         td.insertAdjacentHTML('beforeend', `<select class="w6-rate" aria-label="${w6Esc(W6('Rate'))}"><option value="">${w6Esc(cur ? '' : W6('Custom'))}</option>${opts.map((o, n) => `<option value="${n}"${cur === o ? ' selected' : ''}>${w6Esc(o.name)} · ${w6Money(o.rate)}/hr</option>`).join('')}</select>`);
         td.querySelector('.w6-rate').onchange = e => { const o = opts[Number(e.target.value)]; if(!o) return; l.unit_price = o.rate; wo3RenderWork(); wo3SaveSoon(200); };
@@ -184,7 +185,7 @@ function wo6Money(job, doc, lines, billing){
       epa || canL ? row(W6('EPA'), w6Money(epa), { edit: canL ? 'epa' : '' }) : '',
       fees ? row(W6('Fees & mileage'), w6Money(fees)) : '',
       other ? row(W6('Sublet & other'), w6Money(other)) : '',
-      disc > 0 || canH ? row(W6('Discount'), disc > 0 ? '−' + w6Money(disc) : w6Money(0), { edit: canH ? 'disc' : '', cls: disc > 0 ? 'is-good' : '' }) : '',
+      disc > 0 || canH ? row(cprDiscLabel(doc), disc > 0 ? '−' + w6Money(disc) : w6Money(0), { edit: canH ? 'disc' : '', cls: disc > 0 ? 'is-good' : '' }) : '',
       row(W6('Subtotal'), w6Money((Number(doc.subtotal || 0) || (labor + parts + tires + sup + waste + epa + fees + other)) - Math.min(disc, Number(doc.subtotal || 0) || (labor + parts + tires + sup + waste + epa + fees + other))), { cls: 'is-sub' }),
       `<div class="wo3-row w6-taxrow"><span>${w6Esc(W6('Tax'))} ${w6Esc(rate + '%')}</span><span class="w6-taxr">${canH ? `<label class="w6-switch" title="${w6Esc(W6('Tax on or off'))}"><input type="checkbox" id="w6Tax"${rate > 0 ? ' checked' : ''}><span>${w6Esc(W6(rate > 0 ? 'On' : 'Off'))}</span></label>` : ''}<span class="wo3-mono">${w6Money(tax)}</span></span></div>`,
       cardFee ? row(W6('Card fee'), w6Money(cardFee)) : '',
@@ -225,20 +226,21 @@ function w6EditMoney(what, btn){
   const W = wo3W; if(!W || !W.doc || typeof w5Pop !== 'function') return;
   const anchor = btn.closest('.wo3-row');
   if(what === 'disc'){
-    const cur = Number(W.doc.discount_amount || 0), sub = Number(W.doc.subtotal || 0);
-    const pop = w5Pop(anchor, `<div class="w5-pop-h">${w6Esc(W6('Discount'))}</div><div class="w6-seg"><button type="button" class="is-on" data-u="$">$</button><button type="button" data-u="%">%</button></div>
-      <input class="w5-in" id="w6Val" type="number" min="0" step="0.01" inputmode="decimal" value="${cur > 0 ? cur : ''}" placeholder="0"><p class="wo3-sub" id="w6Hint"></p>
+    const pct0 = W.doc.discount_pct != null ? Number(W.doc.discount_pct) : 0, hasPct = 'discount_pct' in W.doc, cur = Number(W.doc.discount_amount || 0);
+    const sub = Number(W.doc.subtotal || 0), base = hasPct ? cprDiscount({ discount_pct: 100 }, W.lines) : sub;   // v2.68 (0122): a percent is of labor and parts, and follows them
+    const pop = w5Pop(anchor, `<div class="w5-pop-h">${w6Esc(W6('Discount'))}</div><div class="w6-seg"><button type="button" class="${pct0 ? '' : 'is-on'}" data-u="$">$</button><button type="button" class="${pct0 ? 'is-on' : ''}" data-u="%">%</button></div>
+      <input class="w5-in" id="w6Val" type="number" min="0" step="0.01" inputmode="decimal" value="${pct0 || (cur > 0 ? cur : '')}" placeholder="0"><p class="wo3-sub" id="w6Hint"></p>
       <div class="w5-pop-foot"><button type="button" class="w5-btn is-ok" id="w6Ok">✓ ${w6Esc(W6('Save'))}</button></div>`);
-    let unit = '$';
+    let unit = pct0 ? '%' : '$';
     const inp = pop.querySelector('#w6Val'), hint = pop.querySelector('#w6Hint');
-    const amt = () => { const v = Math.max(0, parseFloat(inp.value) || 0); return Math.round((unit === '%' ? sub * Math.min(100, v) / 100 : Math.min(v, sub)) * 100) / 100; };
-    const say = () => { hint.textContent = unit === '%' ? W6('= {m} off', { m: w6Money(amt()) }) : ''; };
+    const amt = () => { const v = Math.max(0, parseFloat(inp.value) || 0); return Math.round((unit === '%' ? base * Math.min(100, v) / 100 : Math.min(v, sub)) * 100) / 100; };
+    const say = () => { hint.textContent = unit === '%' ? W6('= {m} off', { m: w6Money(amt()) }) + (hasPct ? ' · ' + W6('labor and parts') : '') : ''; };
     pop.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { unit = b.dataset.u; pop.querySelectorAll('[data-u]').forEach(x => x.classList.toggle('is-on', x === b)); inp.value = ''; say(); inp.focus(); });
-    inp.oninput = say; inp.focus();
+    inp.oninput = say; say(); inp.focus();
     pop.querySelector('#w6Ok').onclick = async () => {
-      const v = amt(); if(typeof w5Close === 'function') w5Close();
+      const v = amt(), p = Math.round(Math.min(100, Math.max(0, parseFloat(inp.value) || 0)) * 100) / 100, up = !hasPct ? { discount_amount: v } : unit === '%' && p > 0 ? { discount_pct: p } : { discount_amount: v, discount_pct: null }; if(typeof w5Close === 'function') w5Close();
       await wo3Flush();
-      const { error } = await sb.from('invoices').update({ discount_amount: v }).eq('id', W.doc.id);
+      const { error } = await sb.from('invoices').update(up).eq('id', W.doc.id);
       if(error && typeof relayFail === 'function') relayFail(error, 'Could not change the discount');
       w6ReloadDoc();
     };

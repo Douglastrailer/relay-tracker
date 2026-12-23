@@ -49,8 +49,7 @@
   // The buttons are MOVED, not copied, so every id and click handler they already have keeps working.
   var FOLD = [
     { panel: 'shop-inventory', re: /^(Scan part|Scan many|Labels|Scan vendor invoice|Received invoices|Change prices)$/ },   // v2.23: + Scan many, Labels
-    { panel: 'shop-units', re: /^(QR stickers|Import)$/ },
-    { panel: 'shop-time', re: /^Download CSV$/ }
+    { panel: 'shop-units', re: /^(QR stickers|Import)$/ }
   ];
   var PICKS = ['#anRanges'];   // groups of pills that become "current choice v" menus
   function closeOnPick(det){ det.addEventListener('click', function(e){ if(e.target.closest('button') && !e.target.closest('summary')) det.open = false; }); }

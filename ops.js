@@ -164,56 +164,6 @@ function initClockUI(){
   renderClockCard();
 }
 
-// ================= Attendance (Time page) =================
-async function renderAttendance(from, to, entries, mechanics){
-  const box = document.getElementById('attendanceBox');
-  if(!box) return;
-  const { data } = await sb.from('time_clock').select('id, profile_id, clock_in, clock_out, source, note, edited_at')
-    .eq('org_id', session.orgId).gte('clock_in', from.toISOString()).lte('clock_in', to.toISOString()).order('clock_in', { ascending:false }).limit(1000);
-  const shifts = data || [];
-  const hrs = (a, b) => ((b ? new Date(b) : new Date()) - new Date(a)) / 3600e3;
-  const people = (mechanics || []).filter(m => m.active);
-  const rows = people.map(m => {
-    const clock = shifts.filter(s => s.profile_id === m.id).reduce((t, s) => t + hrs(s.clock_in, s.clock_out), 0);
-    const labor = (entries || []).filter(e => e.mechanic_id === m.id && e.kind === 'labor').reduce((t, e) => t + hrs(e.started_at, e.ended_at), 0);
-    const drive = (entries || []).filter(e => e.mechanic_id === m.id && e.kind === 'drive').reduce((t, e) => t + hrs(e.started_at, e.ended_at), 0);
-    const onNow = shifts.some(s => s.profile_id === m.id && !s.clock_out);
-    return { m, clock, labor, drive, non: Math.max(0, clock - labor - drive), eff: clock > 0 ? Math.round(labor / clock * 100) : null, onNow };
-  });
-  const admin = typeof can !== 'function' || can('time_admin');
-  const name = id => (people.find(m => m.id === id) || (mechanics || []).find(m => m.id === id) || {}).name || 'Staff';
-  box.innerHTML = `<div class="section-head"><h2>Attendance</h2>${admin ? '<button type="button" class="ghost-btn" id="attAdd">Add shift</button>' : ''}</div>
-    <div class="an-scroll"><table class="an-table att-table"><thead><tr><th>Technician</th><th>On the clock</th><th>Billable (labor)</th><th>Drive</th><th>Non-billable</th><th>Efficiency</th></tr></thead>
-      <tbody>${rows.map(r => `<tr><td><b>${esc(r.m.name)}</b>${r.onNow ? ' <span class="rec-tag att-on">Clocked in</span>' : ''}</td><td>${opsH(r.clock)}</td><td>${opsH(r.labor)}</td><td>${opsH(r.drive)}</td><td>${opsH(r.non)}</td>
-        <td>${r.eff == null ? '—' : `<b class="${r.eff >= 75 ? 'pos' : r.eff < 50 ? 'neg' : ''}">${r.eff}%</b>`}</td></tr>`).join('') || '<tr><td colspan="6" class="meta">No technicians yet.</td></tr>'}</tbody></table></div>
-    <p class="meta">Efficiency = labor hours ÷ hours on the clock. Non-billable = on the clock but not on a job timer.</p>
-    <details class="att-shifts"><summary>Shifts (${shifts.length})</summary>${shifts.map(s => `<div class="ro-inv"><span>${esc(name(s.profile_id))}</span><span class="meta">${fmtDateTime(s.clock_in)} → ${s.clock_out ? new Date(s.clock_out).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' }) : '<b>now</b>'}</span>
-      <span>${opsH(hrs(s.clock_in, s.clock_out))}${s.source === 'auto' ? ' <em class="meta">auto</em>' : ''}${s.edited_at || s.source === 'manual' ? ' <em class="meta">edited</em>' : ''}</span>
-      ${admin ? `<button type="button" class="text-btn" data-sedit="${s.id}">Edit</button><button type="button" class="text-btn danger" data-sdel="${s.id}">Delete</button>` : ''}</div>`).join('') || '<p class="meta">No shifts in this period.</p>'}</details>
-    <div id="attForm"></div>`;
-  const local = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
-  const form = (s) => {
-    document.getElementById('attForm').innerHTML = `<div class="card rec-form"><div class="rec-grid">
-      <div class="field"><label>Technician</label><select id="atWho" ${s ? 'disabled' : ''}>${people.map(m => `<option value="${m.id}" ${s && s.profile_id === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
-      <div class="field"><label>Clock in</label><input type="datetime-local" id="atIn" value="${local(s ? s.clock_in : Date.now() - 8 * 3600e3)}"></div>
-      <div class="field"><label>Clock out</label><input type="datetime-local" id="atOut" value="${local(s && s.clock_out ? s.clock_out : Date.now())}"></div>
-      <div class="field"><label>Note</label><input id="atNote" maxlength="300" value="${s && s.note ? esc(s.note) : ''}" placeholder="Why the change"></div></div>
-      <p class="form-error" id="atErr"></p><div class="job-actions"><button type="button" id="atSave">${s ? 'Save' : 'Add shift'}</button></div></div>`;
-    document.getElementById('atSave').onclick = async () => {
-      const a = new Date(document.getElementById('atIn').value), b = new Date(document.getElementById('atOut').value);
-      if(isNaN(a) || isNaN(b) || b <= a){ document.getElementById('atErr').textContent = 'Clock out must be after clock in.'; return; }
-      if(b - a > 24 * 3600e3){ document.getElementById('atErr').textContent = 'One shift can be at most 24 hours.'; return; }
-      const row = { clock_in: a.toISOString(), clock_out: b.toISOString(), note: document.getElementById('atNote').value.trim() || null };
-      const res = s ? await sb.from('time_clock').update(row).eq('id', s.id) : await sb.from('time_clock').insert([{ ...row, profile_id: document.getElementById('atWho').value, source:'manual' }]);
-      if(res.error){ document.getElementById('atErr').textContent = res.error.message; return; }
-      recordsToast(s ? 'Shift corrected' : 'Shift added'); if(typeof refreshTimePage === 'function') refreshTimePage();
-    };
-  };
-  const add = document.getElementById('attAdd'); if(add) add.onclick = () => form(null);
-  box.querySelectorAll('[data-sedit]').forEach(b => b.onclick = () => form(shifts.find(s => s.id === Number(b.dataset.sedit))));
-  box.querySelectorAll('[data-sdel]').forEach(b => b.onclick = async () => { if(!(await relayConfirm({ message: 'Delete this shift?' }))) return; const { error } = await sb.from('time_clock').delete().eq('id', Number(b.dataset.sdel)); if(error){ relayFail(error.message); return; } refreshTimePage(); });
-}
-
 // ================= Shop floor (TV) =================
 async function refreshShopFloor(){
   const box = document.getElementById('floorBoard');

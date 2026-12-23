@@ -121,7 +121,7 @@ async function openEstimateEditor(docId, suggestRecs){
   if(error || !doc){ body.dataset.doc = ''; body.innerHTML = '<div class="form-error" style="padding:24px;">Could not load this document.</div>'; return; }
   const [linesRes, jobRes, orgRes, priceRes] = await Promise.all([
     sb.from('invoice_items').select('*').eq('invoice_id', docId).order('sort_order').order('id'),   // '*': card_fee_pct (0084) when the database has it
-    doc.job_id ? sb.from('jobs').select('id, ro_number, customer, vehicle, warranty_claim_status').eq('id', doc.job_id).maybeSingle() : Promise.resolve({ data:null }),
+    doc.job_id ? sb.from('jobs').select('id, ro_number, customer, customer_id, vehicle, warranty_claim_status').eq('id', doc.job_id).maybeSingle() : Promise.resolve({ data:null }),
     sb.from('organizations').select('labor_rate, default_tax_rate').eq('id', doc.org_id).maybeSingle().then(r => {
       if(r && r.data){ const lr = locRate(doc.location_id, 'labor_rate'), tr = locRate(doc.location_id, 'tax_rate');
         if(lr != null) r.data.labor_rate = lr; if(tr != null) r.data.default_tax_rate = tr; }
@@ -132,6 +132,7 @@ async function openEstimateEditor(docId, suggestRecs){
   const timeRes = doc.job_id ? await sb.from('job_time_summary').select('labor_minutes').eq('job_id', doc.job_id).maybeSingle() : { data:null };
   const recsRes = doc.job_id ? await sb.from('recommended_repairs').select('id, description, severity, status').eq('job_id', doc.job_id).in('status', ['recommended','approved']) : { data: [] };
   const feeRes = doc.kind === 'invoice' ? await sb.from('organizations').select('card_fee_percent').eq('id', doc.org_id).maybeSingle() : { data: null };
+  if(orgRes.data && doc.customer_rate != null) orgRes.data.labor_rate = Number(doc.customer_rate);   // v2.68 (0122): new labor lines at this customer's rate
   if(orgRes.data) orgRes.data.card_fee_percent = (feeRes && !feeRes.error && feeRes.data) ? Number(feeRes.data.card_fee_percent) || 0 : 0;
   const shopFees = doc.kind === 'invoice' && typeof loadShopFees === 'function' ? await loadShopFees(doc.org_id) : null;   // v2.19 (0090): the shop's own fees
   estCurrent = { doc, lines: (linesRes.data || []).map(l => ({ ...l })), job: jobRes.data, org: orgRes.data || {}, recs: recsRes.data || [], priceList: priceRes.data || [],
@@ -140,6 +141,7 @@ async function openEstimateEditor(docId, suggestRecs){
                  jobParts: (partsRes.data || []).map(p => ({ ...p, net: Number(p.qty) - Number(p.returned_qty) })).filter(p => p.net > 0) };
   if(suggestRecs && estCurrent.recs.length && !estCurrent.lines.length) addRecommendedLines();
   if(doc.multi_unit && typeof mtLoad === 'function') await mtLoad(estCurrent);   // v2.26: the trailers on a many-trailer invoice (0095)
+  if(typeof cprDraft === 'function' && cprDraft(doc) && !doc.own_prices && 'own_prices' in doc && jobRes.data && jobRes.data.customer_id) estCurrent.own = (await cprLoad(jobRes.data.customer_id)).p;   // so "Use customer prices" can bring them back
   renderEstimateEditor();
 }
 
@@ -154,7 +156,7 @@ const EST_ASYNC_BOXES = ['estPayments', 'estCredits', 'estLabor', 'estReminders'
 function estTotalsHtml(doc, t){
   return `<div class="est-totals" id="estTotals">
       <div><span>Subtotal</span><b>${money2(t.subtotal)}</b></div>
-      ${Number(t.discount) ? `<div><span>Discount</span><b>−${money2(t.discount)}</b></div>` : ''}
+      ${Number(t.discount) ? `<div><span>${esc(cprDiscLabel(doc))}</span><b>−${money2(t.discount)}</b></div>` : ''}
       <div><span>Tax (${Number(doc.tax_rate)}%)</span><b>${money2(t.tax)}</b></div>
       <div class="est-grand"><span>${doc.kind === 'estimate' ? 'Estimated total' : 'Total due'}</span><b>${money2(t.total)}</b></div>
     </div>`;
@@ -167,7 +169,8 @@ function estRefreshNumbers(){
     const l = lines[Number(r.dataset.i)], a = r.querySelector('.el-amt');
     if(l && a) a.textContent = money2((Number(l.quantity) || 0) * (Number(l.unit_price) || 0));
   });
-  const t = previewTotals(lines, doc.tax_rate, doc.discount_amount);
+  const t = previewTotals(lines, doc.tax_rate, cprDiscount(doc, lines));
+  const di = document.getElementById('estDisc'); if(di && doc.discount_pct != null) di.value = di.dataset.auto = String(cprDiscount(doc, lines));   // v2.68: the percent follows the lines
   const box = document.getElementById('estTotals');
   if(box) box.outerHTML = estTotalsHtml(doc, t);
   const ft = document.getElementById('estFootTotal'); if(ft) ft.textContent = money2(t.total);   // v2.18: the total by the buttons
@@ -255,7 +258,7 @@ function renderEstimateEditor(opts){
   const { doc, lines, job } = estCurrent;
   const isEst = doc.kind === 'estimate';
   const editable = docEditable(doc);
-  const t = editable ? previewTotals(lines, doc.tax_rate, doc.discount_amount) : { subtotal: doc.subtotal, discount: Math.min(Number(doc.discount_amount), Number(doc.subtotal)), tax: doc.tax_amount, total: doc.total };
+  const t = editable ? previewTotals(lines, doc.tax_rate, cprDiscount(doc, lines)) : { subtotal: doc.subtotal, discount: Math.min(Number(doc.discount_amount), Number(doc.subtotal)), tax: doc.tax_amount, total: doc.total };
   const unusedRecs = estCurrent.recs.filter(r => !lines.some(l => l.recommended_repair_id === r.id));
   const sameDoc = body.dataset.doc === String(doc.id);
   const overlay = document.getElementById('estModal'), card = body.closest('.modal-card');
@@ -308,7 +311,7 @@ function renderEstimateEditor(opts){
         <div class="est-totals-fields">
           <div class="rec-grid">
             <div class="field"><label for="estTax">Tax rate (%)</label><input id="estTax" type="number" min="0" max="30" step="0.001" inputmode="decimal" value="${Number(doc.tax_rate)}" ${editable ? '' : 'disabled'}></div>
-            <div class="field"><label for="estDisc">Discount ($)</label><input id="estDisc" type="number" min="0" step="0.01" inputmode="decimal" value="${Number(doc.discount_amount)}" ${editable ? '' : 'disabled'}></div>
+            <div class="field"><label for="estDisc">Discount ($)</label><input id="estDisc" type="number" min="0" step="0.01" inputmode="decimal" value="${editable ? cprDiscount(doc, lines) : Number(doc.discount_amount)}"${doc.discount_pct != null && editable ? ` data-auto="${cprDiscount(doc, lines)}"` : ''} ${editable ? '' : 'disabled'}>${doc.discount_pct != null && editable ? `<span class="meta">${esc(relayFmt('{p}% of labor and parts. Type an amount to change it on this one.', { p: cprPct(doc.discount_pct) }))}</span>` : ''}</div>
           </div>
           <div class="field"><label for="estNotes">Notes for the customer</label><textarea id="estNotes" rows="2" maxlength="2000" ${editable ? '' : 'disabled'}>${esc(doc.notes || '')}</textarea></div>
         </div>
@@ -325,6 +328,7 @@ function renderEstimateEditor(opts){
     <div class="insp-footer est-actions"><span class="est-foot-total">${esc(relayFmt(isEst ? 'Estimated total' : 'Total due'))} <b id="estFootTotal">${money2(t.total)}</b></span>${actionsHtml(doc, editable)}</div>`;
   body.dataset.doc = String(doc.id);
   Object.keys(kept).forEach(id => { const ph = document.getElementById(id); if(ph) ph.replaceWith(kept[id]); else delete kept[id]; });
+  if(typeof cprEditor === 'function') cprEditor();   // v2.68: prices for this customer
   if(typeof wdEst === 'function') wdEst(body, doc);   // v2.66: the same look as the work order (wodocs.js)
   wireEditor(editable);
   estWireSections();
@@ -396,7 +400,7 @@ async function sendCheckOk(emailing){
   showSendChecklist(miss);
   if(miss.length) return false;
   if(cur.doc.kind === 'invoice'){
-    const t = docEditable(cur.doc) ? previewTotals(cur.lines, cur.doc.tax_rate, cur.doc.discount_amount).total : Number(cur.doc.total);
+    const t = docEditable(cur.doc) ? previewTotals(cur.lines, cur.doc.tax_rate, cprDiscount(cur.doc, cur.lines)).total : Number(cur.doc.total);
     if(!(t > 0) && !(await relayConfirm({ title: 'Send a $0 invoice?', message: 'This invoice comes to $0. Send it anyway (for example a warranty repair)?', confirmText: 'Send at $0' }))) return false;
   }
   return true;
@@ -542,7 +546,7 @@ function collectEditor(){
     const po = document.getElementById('estPo'); if(po) d.po_number = po.value.trim() || null;
     const te = document.getElementById('estTerms'); if(te) d.payment_terms = te.value;
     const tx = document.getElementById('estTax'); if(tx) d.tax_rate = Math.min(30, Math.max(0, Number(tx.value) || 0));
-    const di = document.getElementById('estDisc'); if(di) d.discount_amount = Math.max(0, Number(di.value) || 0);
+    const di = document.getElementById('estDisc'); if(di && !(d.discount_pct != null && di.value === di.dataset.auto)){ if(d.discount_pct != null) d.discount_pct = null; d.discount_amount = Math.max(0, Number(di.value) || 0); }   // v2.68: a typed amount ends the percent
     const no = document.getElementById('estNotes'); if(no) d.notes = no.value.trim() || null;
   }
   const em = document.getElementById('estEmail'); if(em) d.customer_email = em.value.trim() || null;
@@ -764,7 +768,7 @@ async function saveEstimate(){
   if(docEditable(d) && custEl && !custEl.value.trim()){ showEstError('Enter the customer\'s name.'); return false; }
   const btn = document.getElementById('estSave'); if(btn) btn.disabled = true;
   const up = docEditable(d)
-    ? { po_number: d.po_number, payment_terms: d.payment_terms, tax_rate: d.tax_rate, discount_amount: d.discount_amount, notes: d.notes, customer_email: d.customer_email,
+    ? { po_number: d.po_number, payment_terms: d.payment_terms, tax_rate: d.tax_rate, ...(d.discount_pct != null ? {} : { discount_amount: d.discount_amount, ...('discount_pct' in d ? { discount_pct: null } : {}) }), notes: d.notes, customer_email: d.customer_email,   // v2.68: a percent is worked out by the database
         customer_name: d.customer_name, customer_address: d.customer_address, unit_number: d.unit_number, invoice_date: d.invoice_date,
         ...(cur.units ? { facility: d.facility || null, trailer_pdf: d.trailer_pdf === 'summary' ? 'summary' : 'full', attach_csv: !!d.attach_csv } : {}) }
     : { customer_email: d.customer_email };

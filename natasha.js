@@ -67,8 +67,9 @@ async function natashaDraftEstimate(job, btn){
     const id = await newEstimateForJob(job, { open:false });
     if(!id) return reset();
     // v2.65: a work order has one estimate; when it already has lines, hers are added after them (nothing is replaced)
-    const [{ data: cur }, { data: was }] = await Promise.all([sb.from('invoices').select('kind, status, doc_number').eq('id', id).maybeSingle(), sb.from('invoice_items').select('*').eq('invoice_id', id).order('sort_order').order('id')]);
+    const [{ data: cur }, { data: was }] = await Promise.all([sb.from('invoices').select('*').eq('id', id).maybeSingle(), sb.from('invoice_items').select('*').eq('invoice_id', id).order('sort_order').order('id')]);
     if(cur && !(cur.status === 'draft' || cur.status === 'changes_requested')){ relayNotice(relayFmt('{n} was already sent. Press Edit on the Estimate & invoice tab first, then ask Natasha again.', { n: cur.doc_number || '' }), { kind: 'info', title: 'Natasha' }); return reset(); }
+    if(cur && cur.customer_rate != null){ const { data: o } = await sb.from('organizations').select('labor_rate').eq('id', job.org_id || session.orgId).maybeSingle(); data.lines.forEach(l => { l.unit_price = cprNatasha(l, o && o.labor_rate, cur.customer_rate); }); }   // v2.68: this customer's rate
     const { error: e2 } = await sb.rpc('replace_invoice_items', { p_invoice: id, p_items: (was || []).concat(data.lines).map(l => ({ description: l.description, quantity: l.quantity, unit_price: l.unit_price, item_type: l.item_type, taxable: l.taxable, recommended_repair_id: null })) });
     if(e2){ relayFail(e2, 'The draft was created but its lines could not be saved'); }
     reset();
