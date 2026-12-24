@@ -1,0 +1,132 @@
+/* ============================================================
+   RelayFleet — the FMCSA annual inspection sheet (fmcsa-form.js).
+   The sheet is always white with black type, like the paper form, in every theme.
+   ============================================================ */
+.fmcsa-sheet{ background:#fff; color:#111; border:2px solid #222; border-radius:6px; font-family:Arial, Helvetica, sans-serif; font-size:12px; margin:8px 0 16px; overflow:hidden; }
+.fmcsa-sheet input, .fmcsa-sheet textarea{ background:transparent !important; color:#111 !important; box-shadow:none !important; }
+.fmcsa-title{ display:flex; justify-content:space-between; align-items:center; gap:12px; padding:8px 12px; font-weight:700; font-size:15px; border-bottom:1px solid #222; }
+.fmcsa-original{ color:#c62828; font-weight:700; font-size:13px; }
+
+.fmcsa-head{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); border-bottom:1px solid #222; }
+.fmcsa-field{ padding:5px 8px; border-right:1px solid #aaa; border-bottom:1px solid #bbb; display:flex; flex-direction:column; gap:2px; min-width:0; }
+.fmcsa-field.wide{ grid-column:span 2; }
+.fmcsa-field label, .fmcsa-lbl{ font-size:9px; text-transform:uppercase; color:#555; font-weight:700; letter-spacing:.02em; }
+.fmcsa-field input[type=text], .fmcsa-field input[type=date]{ border:0 !important; border-bottom:1px solid #999 !important; border-radius:0 !important; padding:2px 0 !important; font:inherit; font-weight:600; outline:none; min-width:0; }
+.fmcsa-field input:focus{ border-bottom-color:#1565c0 !important; }
+.fmcsa-val{ font-size:13px; font-weight:600; min-height:16px; }
+.fmcsa-types{ display:flex; flex-wrap:wrap; gap:4px 14px; }
+.fmcsa-check{ display:inline-flex; gap:5px; align-items:center; font-size:12px; color:#111; font-weight:600; }
+.fmcsa-check input{ width:14px; height:14px; accent-color:#222; }
+.fmcsa-qual{ justify-content:center; }
+
+.fmcsa-cols{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); }
+.fmcsa-col{ border-right:1px solid #222; min-width:0; }
+.fmcsa-col:last-child{ border-right:0; }
+.fmcsa-colhead{ display:grid; grid-template-columns:34px 44px 104px 1fr; align-items:center; background:#f1f1f1; font-size:8px; font-weight:700; text-transform:uppercase; border-bottom:1px solid #222; padding:4px 0; text-align:center; }
+.fmcsa-colhead span:last-child{ text-align:left; padding-left:6px; }
+.fmcsa-sec h4{ margin:0; background:#c62828; color:#fff; font-size:11px; padding:4px 6px; letter-spacing:.02em; }
+.fmcsa-item{ display:grid; grid-template-columns:34px 44px 104px 1fr; align-items:center; border-bottom:1px solid #ddd; padding:3px 0; min-height:28px; }
+.fmcsa-mark{ width:26px; height:26px; margin:0 auto; border:1px solid #444; border-radius:4px; background:#fff; color:#111; font-weight:700; font-size:15px; line-height:1; cursor:pointer; padding:0; font-family:inherit; }
+.fmcsa-mark.on.fmcsa-ok{ background:#1b5e20; border-color:#1b5e20; color:#fff; }
+.fmcsa-mark.on.fmcsa-nr{ background:#c62828; border-color:#c62828; color:#fff; }
+.fmcsa-mark:disabled{ cursor:default; }
+.fmcsa-nr{ width:26px; }
+.fmcsa-rdate{ width:98px; margin:0 auto; font-size:11px; color:#111; background:transparent; border:0; border-bottom:1px solid #999; padding:2px 0; font-family:inherit; }
+.fmcsa-label{ padding:0 6px; font-size:11px; line-height:1.3; color:#111; }
+.fmcsa-na-btn{ display:inline-block; width:auto; height:auto; margin:2px 0 0 6px; font-size:9px; padding:1px 6px; border-radius:3px; vertical-align:middle; }
+.fmcsa-notes{ display:block; width:100%; margin-top:4px; font-size:11px; border:1px solid #999 !important; border-radius:3px !important; padding:4px !important; box-sizing:border-box; }
+.fmcsa-notes-ro{ margin-top:4px; font-size:11px; }
+
+.fmcsa-instructions{ border-top:2px solid #222; padding:6px 10px; font-size:10px; font-weight:700; line-height:1.4; }
+.fmcsa-cert{ margin:0; padding:6px 10px; font-size:11px; font-weight:700; border-top:1px solid #222; line-height:1.4; }
+.fmcsa-warn{ color:#c62828; }
+
+@media (max-width:900px){
+  .fmcsa-cols{ grid-template-columns:1fr; }
+  .fmcsa-col{ border-right:0; border-bottom:1px solid #222; }
+  .fmcsa-head{ grid-template-columns:1fr; }
+  .fmcsa-field.wide{ grid-column:auto; }
+}
+
+/* Print: only the sheet, on letter paper, like the paper form */
+@media print{
+  @page{ size:letter; margin:.4in; }
+  body.printing-insp *{ visibility:hidden !important; }
+  body.printing-insp .fmcsa-sheet, body.printing-insp .fmcsa-sheet *{ visibility:visible !important; }
+  body.printing-insp .fmcsa-sheet{ position:absolute; left:0; top:0; width:100%; margin:0; border-width:1px; }
+  body.printing-insp .fmcsa-mark{ border-color:#777; }
+}
+
+/* ============================================================
+   Step-by-step entry on a phone or tablet (fmcsa-form.js).
+   Big touch targets, one section per screen, Back / Next at the bottom.
+   ============================================================ */
+.fmcsa-na{ font-weight:700; color:#555; font-size:10px; margin-left:4px; }
+.fw{ display:flex; flex-direction:column; gap:12px; color:var(--ink); }
+.fw-top{ position:sticky; top:0; z-index:3; background:var(--panel); padding:8px 0 6px; display:flex; flex-direction:column; gap:8px; }
+.fw-steps{ display:flex; gap:6px; overflow-x:auto; padding:2px 0; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+.fw-steps::-webkit-scrollbar{ display:none; }
+.fw-step{ flex:0 0 auto; min-width:40px; height:40px; padding:0 12px; border-radius:999px; border:1px solid var(--line-strong); background:var(--panel-2); color:var(--ink-soft); font:inherit; font-weight:700; font-size:.9rem; cursor:pointer; }
+.fw-step.on{ background:var(--accent); border-color:var(--accent); color:#fff; }
+.fw-step.done{ border-color:#1FA971; color:#1FA971; }
+.fw-step.bad{ border-color:#E0463C; color:#E0463C; }
+.fw-step.on.bad, .fw-step.on.done{ color:#fff; }
+.fw-bar{ height:6px; border-radius:999px; background:var(--line); overflow:hidden; }
+.fw-bar-fill{ height:100%; background:linear-gradient(90deg, var(--accent-2), var(--accent)); transition:width .3s ease; }
+.fw-progress-line{ font-size:.85rem; color:var(--ink-soft); }
+.fw-body{ min-height:50vh; }
+.fw-section{ display:flex; flex-direction:column; gap:12px; }
+.fw-h{ font-size:1.35rem; font-weight:700; margin:4px 0 0; line-height:1.25; }
+.fw-h3{ font-size:1rem; font-weight:700; margin:10px 0 4px; }
+.fw-sub{ color:var(--ink-soft); font-size:.95rem; margin:0; }
+.fw-allok{ min-height:56px; border-radius:16px; border:2px dashed #1FA971; background:transparent; color:#1FA971; font:inherit; font-weight:700; font-size:1.05rem; cursor:pointer; }
+.fw-allok:disabled{ opacity:.45; border-style:solid; cursor:default; }
+.fw-cards{ display:flex; flex-direction:column; gap:10px; }
+.fw-card{ background:var(--glass); border:1px solid var(--g-edge); border-radius:18px; padding:14px; display:flex; flex-direction:column; gap:10px; box-shadow:0 4px 14px var(--g-shadow); }
+.fw-card.has-good{ border-color:#1FA971; }
+.fw-card.has-repair{ border-color:#E0463C; }
+.fw-card.has-na{ opacity:.8; }
+.fw-item{ font-size:1.05rem; font-weight:600; line-height:1.35; }
+.fw-marks{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+.fw-m{ min-height:56px; border-radius:14px; border:2px solid var(--line-strong); background:var(--panel-2); color:var(--ink); font:inherit; font-weight:700; font-size:1rem; cursor:pointer; }
+.fw-m-ok.on{ background:#1FA971; border-color:#1FA971; color:#fff; }
+.fw-m-nr.on{ background:#E0463C; border-color:#E0463C; color:#fff; }
+.fw-m-na.on{ background:var(--ink-soft); border-color:var(--ink-soft); color:#fff; }
+.fw-repair{ display:flex; align-items:center; justify-content:space-between; gap:10px; font-weight:600; color:var(--ink-soft); }
+.fw-rdate, .fw-field input, .fw-notes{ min-height:48px; font-size:1rem; }
+.fw-notes{ width:100%; border-radius:14px; padding:10px; box-sizing:border-box; }
+.fw-fields{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.fw-field{ display:flex; flex-direction:column; gap:6px; font-weight:600; font-size:.9rem; color:var(--ink-soft); min-width:0; }
+.fw-field.wide{ grid-column:span 2; }
+.fw-field input{ width:100%; box-sizing:border-box; border-radius:14px; padding:10px 12px; }
+.fw-label-block{ font-weight:600; color:var(--ink-soft); font-size:.9rem; }
+.fw-chips{ display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; }
+.fw-chip{ display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 14px; border-radius:999px; border:2px solid var(--line-strong); background:var(--panel-2); font-weight:600; cursor:pointer; }
+.fw-chip input{ width:18px; height:18px; accent-color:var(--accent); }
+.fw-chip-btn{ min-height:44px; padding:0 14px; border-radius:999px; border:2px solid #E0463C; background:transparent; color:var(--ink); font:inherit; font-weight:600; cursor:pointer; }
+.fw-qual{ display:flex; gap:10px; align-items:flex-start; font-weight:600; }
+.fw-qual input{ width:22px; height:22px; flex:0 0 auto; margin-top:2px; accent-color:var(--accent); }
+.fw-summary{ display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
+.fw-summary > div{ background:var(--glass); border:1px solid var(--g-edge); border-radius:16px; padding:12px 8px; text-align:center; display:flex; flex-direction:column; gap:2px; }
+.fw-summary b{ font-size:1.6rem; }
+.fw-summary span{ font-size:.8rem; color:var(--ink-soft); font-weight:600; }
+.fw-summary .rep b{ color:#E0463C; }
+.fw-summary .warn b{ color:#D98A00; }
+.fw-list{ margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6px; font-weight:600; }
+.fw-ok-line{ color:#1FA971; font-weight:700; }
+.fw-cert{ font-size:.9rem; color:var(--ink-soft); margin:6px 0 0; line-height:1.4; }
+.fw-nav{ position:sticky; bottom:0; z-index:3; display:flex; gap:10px; padding:10px 0 4px; background:var(--panel); }
+.fw-btn{ flex:1; min-height:56px; border-radius:16px; font:inherit; font-weight:700; font-size:1.05rem; cursor:pointer; border:1px solid transparent; }
+.fw-btn-primary{ background:linear-gradient(180deg, var(--accent-2), var(--accent)); color:#fff; }
+.fw-btn-ghost{ background:var(--panel-2); color:var(--ink); border-color:var(--line-strong); }
+.fw-btn:disabled{ opacity:.45; cursor:default; }
+.fw-wide{ width:100%; flex:none; }
+#inspComplete{ min-height:56px; }
+@media (max-width:640px){
+  .fw-fields{ grid-template-columns:1fr; }
+  .fw-field.wide{ grid-column:auto; }
+  .fw-marks{ gap:6px; }
+  .fw-m{ font-size:.92rem; }
+}
+.fw-mini{ font-size:.9rem; padding:2px 0 4px; color:var(--ink); line-height:1.35; }
+.fw-mini b{ color:var(--accent); }

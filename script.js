@@ -1610,6 +1610,7 @@ let fleetLocChannel = null;
 
 function enterApp(){
   if(appEntered) return;
+  if(typeof relayGoOld === 'function' && relayGoOld(session)) return;   // a shop that keeps the old version (look.js)
   appEntered = true;
   if(typeof relayLangInit === 'function') relayLangInit();   // language picker for shop staff and mechanics
   if(typeof initExportUI === 'function') initExportUI();

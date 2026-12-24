@@ -1,0 +1,213 @@
+// ============================================================
+// RelayFleet — Subscriptions and invoices (Relay's own control panel).
+// Subscriptions: the shared shop table (admin-shops.js) with price, plan, paid-through date and access.
+// A shop's billing sheet: months paid, total paid, every invoice (view, PDF, edit, pay, void, email).
+// Settings: the invoice register across all shops, and Relay's own details printed on invoices.
+// Nothing here is ever shown to a shop except its own invoices.
+// ============================================================
+const subState = { rows: [], history: {}, filter: 'all', settings: null };
+const subMoney = n => n == null ? '—' : '$' + Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const subDate = d => d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
+const subErr = (id, m) => { const e = document.getElementById(id); if(e) e.textContent = m || ''; };
+const INV_STATUS_LABEL = { unpaid: 'Unpaid', paid: 'Paid', void: 'Void', draft: 'Draft' };
+
+// ---------- Subscriptions: the shared shop table (admin-shops.js) ----------
+// Price, plan, paid-through date, access, invoices, archive and delete, all on one row per shop.
+async function renderSubscriptions(){
+  if(typeof renderShopTable === 'function') return renderShopTable('adminSubsBox');
+}
+const subsChanged = () => (typeof refreshShopTables === 'function' ? refreshShopTables() : renderSubscriptions());
+
+// ---------- A shop's billing: the panel in admin-shops.js (plan, AI line pricing, this month, invoices) ----------
+function openShopBilling(orgId){ if(typeof openBillingPanel === 'function') return openBillingPanel(orgId); }
+
+// ---------- Creating an invoice ----------
+function openSubInvoiceForm(orgId, onDone){
+  const shop = subState.rows.find(r => r.org_id === orgId); if(!shop) return;
+  const body = document.createElement('div');
+  body.innerHTML = `<div class="card rec-form"><div class="rec-form-head"><h3>New invoice for ${esc(shop.name)}</h3></div>
+    <div class="rec-grid">
+      <div class="field"><label for="siMonths">How many months</label><select id="siMonths">${[1, 3, 6, 12].map(m => `<option value="${m}">${m} month${m === 1 ? '' : 's'}</option>`).join('')}</select></div>
+      <div class="field"><label for="siAmount">Amount</label><input id="siAmount" type="number" min="0" step="0.01" value="${shop.monthly_price == null ? '' : Number(shop.monthly_price)}" placeholder="their monthly price"></div>
+      <div class="field"><label for="siDue">Due in (days)</label><input id="siDue" type="number" min="0" max="90" value="14"></div>
+      <div class="field rec-span"><label for="siNote">Note on the invoice (optional)</label><input id="siNote" maxlength="200"></div>
+    </div>
+    <p class="meta">The period starts the day their current one ends${shop.paid_through ? ' (' + subDate(shop.paid_through) + ')' : ''}.</p>
+    <p class="form-error" id="siErr"></p>
+    <div class="job-actions"><button type="button" id="siCreate">Create invoice</button><button type="button" class="ghost-btn" id="siCreateSend">Create and email it</button></div></div>`;
+  if(typeof openFormSheet === 'function') openFormSheet('New subscription invoice', [body]);
+  const months = body.querySelector('#siMonths'), amount = body.querySelector('#siAmount');
+  months.onchange = () => { if(shop.monthly_price != null) amount.value = (Number(shop.monthly_price) * Number(months.value)).toFixed(2); };
+  const make = async (alsoSend) => {
+    const btn = body.querySelector(alsoSend ? '#siCreateSend' : '#siCreate'); btn.disabled = true;
+    const { data, error } = await sb.rpc('create_subscription_invoice', {
+      p_org: orgId, p_period_start: null, p_months: Number(months.value),
+      p_amount: amount.value === '' ? null : Number(amount.value),
+      p_due_days: Number(body.querySelector('#siDue').value) || 14,
+      p_note: body.querySelector('#siNote').value.trim() || null });
+    btn.disabled = false;
+    if(error){ body.querySelector('#siErr').textContent = error.message; return; }
+    recordsToast('Invoice ' + data.number + ' created');
+    if(alsoSend) await emailSubInvoice(data.id, orgId, body.querySelector('#siErr'));
+    if(typeof closeFormSheet === 'function') closeFormSheet();
+    if(typeof onDone === 'function') onDone(); else subsChanged();
+  };
+  body.querySelector('#siCreate').onclick = () => make(false);
+  body.querySelector('#siCreateSend').onclick = () => make(true);
+}
+
+// ---------- Editing an invoice (figures locked once it is paid; the note stays editable) ----------
+function openEditInvoice(invId, inv, onDone){
+  if(!inv) return;
+  const paid = inv.status === 'paid';
+  const body = document.createElement('div');
+  body.innerHTML = `<div class="card rec-form"><div class="rec-form-head"><h3>Edit ${esc(inv.number)}</h3></div>
+    ${paid ? '<p class="meta">This invoice is paid. Only its note can change. To change the figures, void it and raise a new one.</p>' : '<p class="meta">Change the figures while the invoice is unpaid. Every change is recorded.</p>'}
+    <div class="rec-grid">
+      <div class="field"><label for="eiAmount">Amount</label><input id="eiAmount" type="number" min="0" step="0.01" value="${Number(inv.amount)}" ${paid ? 'disabled' : ''}></div>
+      <div class="field"><label for="eiDue">Due date</label><input id="eiDue" type="date" value="${esc(inv.due_date || '')}" ${paid ? 'disabled' : ''}></div>
+      <div class="field"><label for="eiStart">Period starts</label><input id="eiStart" type="date" value="${esc(inv.period_start)}" ${paid ? 'disabled' : ''}></div>
+      <div class="field"><label for="eiEnd">Period ends</label><input id="eiEnd" type="date" value="${esc(inv.period_end)}" ${paid ? 'disabled' : ''}></div>
+      <div class="field rec-span"><label for="eiNote">Note on the invoice</label><input id="eiNote" maxlength="200" value="${esc(inv.note || '')}"></div>
+    </div>
+    <p class="form-error" id="eiErr"></p>
+    <div class="job-actions"><button type="button" id="eiSave">Save changes</button></div></div>`;
+  if(typeof openFormSheet === 'function') openFormSheet('Edit invoice', [body]);
+  body.querySelector('#eiSave').onclick = async () => {
+    const btn = body.querySelector('#eiSave'); btn.disabled = true;
+    const { error } = await sb.rpc('update_subscription_invoice', {
+      p_id: invId, p_amount: Number(body.querySelector('#eiAmount').value), p_due_date: body.querySelector('#eiDue').value || null,
+      p_period_start: body.querySelector('#eiStart').value || null, p_period_end: body.querySelector('#eiEnd').value || null,
+      p_note: body.querySelector('#eiNote').value.trim() || null });
+    btn.disabled = false;
+    if(error){ body.querySelector('#eiErr').textContent = error.message; return; }
+    recordsToast('Invoice saved');
+    if(typeof closeFormSheet === 'function') closeFormSheet();
+    if(typeof onDone === 'function') onDone(); else subsChanged();
+  };
+}
+
+// ---------- The digital invoice: what the shop and the customer see, on screen ----------
+async function openInvoiceView(invId, orgId){
+  const found = Object.values(subState.history).flatMap(h => h.invoices || []).find(i => i.id === invId);
+  const { data: reg } = await sb.rpc('subscription_register', {});
+  const hit = (reg || []).find(r => r.id === invId);
+  const inv = found ? { ...found, org_id: orgId, shop: (hit && hit.shop) } : hit;
+  if(!inv){ recordsToast('Invoice not found.'); return; }
+  inv.org_id = orgId || inv.org_id;
+  const settings = await loadPlatformSettings();
+  const shop = subState.rows.find(r => r.org_id === inv.org_id) || { name: inv.shop || 'Shop' };
+  const body = document.createElement('div');
+  body.innerHTML = `<div class="card rec-form" style="max-width:640px;">
+    <div class="inv-head"><div><b style="font-size:1.2rem;">${esc(settings.legal_name || 'Relay')}</b>
+      <div class="meta">${esc(settings.address || '')}</div><div class="meta">${esc([settings.email, settings.phone].filter(Boolean).join(' · '))}</div></div>
+      <div style="text-align:right;"><b class="mono">${esc(inv.number)}</b><div class="meta">Issued ${subDate(inv.issued_on)}</div>
+        <span class="badge ${inv.status === 'paid' ? 'arrived' : inv.status === 'void' ? 'offline' : 'waiting'}"><span class="bd"></span>${esc(INV_STATUS_LABEL[inv.status] || inv.status)}</span></div></div>
+    <p style="margin-top:16px;"><span class="meta">Bill to</span><br><b>${esc(shop.name)}</b></p>
+    <table class="cw-table" style="margin-top:12px;"><thead><tr><th>Description</th><th class="num">Amount</th></tr></thead><tbody>
+      <tr><td>Relay subscription, ${subDate(inv.period_start)} to ${subDate(inv.period_end)}${inv.note ? '<div class="meta">' + esc(inv.note) + '</div>' : ''}</td><td class="num">${subMoney(inv.amount)}</td></tr>
+    </tbody><tfoot><tr><th>${inv.status === 'paid' ? 'Total paid' : 'Total due'}</th><th class="num">${subMoney(inv.amount)}</th></tr></tfoot></table>
+    <p class="meta" style="margin-top:12px;">Due ${subDate(inv.due_date)}${inv.paid_on ? ' · Paid ' + subDate(inv.paid_on) : ''}</p>
+    ${settings.payment_instructions && inv.status === 'unpaid' ? `<p class="meta">${esc(settings.payment_instructions)}</p>` : ''}
+    <div class="job-actions"><button type="button" id="ivPdf">Download PDF</button><button type="button" class="ghost-btn" id="ivEmail">Email to shop</button></div>
+    <p class="form-error" id="ivErr"></p></div>`;
+  if(typeof openFormSheet === 'function') openFormSheet(inv.number, [body]);
+  body.querySelector('#ivPdf').onclick = () => downloadSubscriptionPdf(invId);
+  body.querySelector('#ivEmail').onclick = () => emailSubInvoice(invId, inv.org_id, body.querySelector('#ivErr'));
+}
+
+async function loadPlatformSettings(){
+  if(subState.settings) return subState.settings;
+  const { data } = await sb.from('platform_settings').select('*').eq('id', 1).maybeSingle();
+  subState.settings = data || { legal_name: 'Relay' };
+  return subState.settings;
+}
+
+// ---------- PDF: the same layout the email attaches ----------
+async function downloadSubscriptionPdf(invId){
+  const { data, error } = await sb.functions.invoke('get-subscription-pdf', { body: { invoiceId: invId } });
+  if(error || !data){ recordsToast(error ? 'Could not make the PDF: ' + error.message : 'Could not make the PDF.'); return; }
+  const blob = data instanceof Blob ? data : new Blob([data], { type: 'application/pdf' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `relay-invoice-${invId}.pdf`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// ---------- Email the invoice (PDF attached) to the shop ----------
+async function emailSubInvoice(invoiceId, orgId, errEl){
+  const shop = subState.rows.find(r => r.org_id === orgId);
+  const to = shop && (shop.billing_email || shop.contact_email);   // the shop's billing email, else its owner's
+  const show = m => { if(errEl) errEl.textContent = m; else subErr('subErr', m); };
+  if(!to){ show('That shop has no email on file — add one in Accounts first.'); return; }
+  const { error } = await sb.functions.invoke('send-subscription-invoice', { body: { invoiceId, recipientEmail: to } });
+  if(error){ show('Could not send: ' + error.message); return; }
+  recordsToast('Invoice emailed to ' + to);
+  subsChanged();
+}
+
+// ---------- Settings: the invoice register and Relay's own details ----------
+async function renderAdminSettings(){
+  const box = document.getElementById('adminSettingsBox');
+  if(!box || !session || session.role !== 'admin') return;
+  const settings = await loadPlatformSettings();
+  box.innerHTML = `<div class="section-head"><h2>Invoices</h2><span class="meta">every subscription invoice, every shop</span></div>
+    <div class="rec-toolbar">
+      <select id="regStatus" aria-label="Filter by status"><option value="">All statuses</option><option value="unpaid">Unpaid</option><option value="paid">Paid</option><option value="void">Void</option></select>
+      <select id="regShop" aria-label="Filter by shop"><option value="">All shops</option>${subState.rows.map(r => `<option value="${esc(r.org_id)}">${esc(r.name)}</option>`).join('')}</select>
+    </div>
+    <p class="form-error" id="regErr"></p>
+    <div id="regList">${skelRows(4)}</div>
+    <div class="section-head" style="margin-top:28px;"><h2>Relay's details on invoices</h2></div>
+    <p class="meta">These appear at the top of every subscription invoice, PDF and email.</p>
+    <form class="card rec-form" id="pfForm" style="max-width:640px;" autocomplete="off">
+      <div class="rec-grid">
+        <div class="field"><label for="pfName">Company name on invoices</label><input id="pfName" required maxlength="120" value="${esc(settings.legal_name || '')}"></div>
+        <div class="field"><label for="pfEmail">Billing email</label><input id="pfEmail" type="email" maxlength="120" value="${esc(settings.email || '')}"></div>
+        <div class="field"><label for="pfAlert">Email me new feedback at</label><input id="pfAlert" type="email" maxlength="120" value="${esc(settings.alert_email || '')}" placeholder="the billing email, if left empty"></div>
+        <div class="field rec-span"><label for="pfAddress">Address</label><input id="pfAddress" maxlength="200" value="${esc(settings.address || '')}"></div>
+        <div class="field"><label for="pfPhone">Phone</label><input id="pfPhone" maxlength="40" value="${esc(settings.phone || '')}"></div>
+        <div class="field"><label for="pfDue">Default days to pay</label><input id="pfDue" type="number" min="0" max="90" value="${settings.default_due_days == null ? 14 : settings.default_due_days}"></div>
+        <div class="field rec-span"><label for="pfPay">How to pay (printed on unpaid invoices)</label><input id="pfPay" maxlength="300" value="${esc(settings.payment_instructions || '')}"></div>
+        <div class="field rec-span"><label for="pfNote">Default note</label><input id="pfNote" maxlength="200" value="${esc(settings.default_note || '')}"></div>
+      </div>
+      <p class="form-error" id="pfErr"></p>
+      <div class="job-actions"><button type="submit" id="pfSave">Save details</button></div>
+    </form>`;
+  box.querySelector('#pfForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = box.querySelector('#pfSave'); btn.disabled = true;
+    const { error } = await sb.rpc('save_platform_settings', {
+      p_legal_name: box.querySelector('#pfName').value, p_address: box.querySelector('#pfAddress').value || null,
+      p_email: box.querySelector('#pfEmail').value || null, p_phone: box.querySelector('#pfPhone').value || null,
+      p_payment_instructions: box.querySelector('#pfPay').value || null, p_default_due_days: Number(box.querySelector('#pfDue').value) || 14,
+      p_default_note: box.querySelector('#pfNote').value || null, p_alert_email: box.querySelector('#pfAlert').value || null });
+    btn.disabled = false;
+    if(error){ box.querySelector('#pfErr').textContent = error.message; return; }
+    subState.settings = null; recordsToast('Details saved');
+  };
+  const loadRegister = async () => {
+    const list = box.querySelector('#regList');
+    const { data, error } = await sb.rpc('subscription_register', { p_status: box.querySelector('#regStatus').value || null, p_org: box.querySelector('#regShop').value || null });
+    if(error || !data){ list.innerHTML = `<p class="form-error">${esc(error ? error.message : 'Could not load invoices.')}</p>`; return; }
+    if(!data.length){ list.innerHTML = '<div class="empty-note">No invoices match.</div>'; return; }
+    const total = data.filter(i => i.status !== 'void').reduce((s, i) => s + Number(i.amount), 0);
+    list.innerHTML = `<p class="meta">${data.length} invoice${data.length === 1 ? '' : 's'} · ${subMoney(total)} (not counting void)</p>
+      <div class="cw-wrap"><table class="cw-table"><thead><tr><th>Invoice</th><th>Shop</th><th>Period</th><th class="num">Amount</th><th>Status</th><th>Due</th><th></th></tr></thead><tbody>
+      ${data.map(i => `<tr><td class="mono"><b>${esc(i.number)}</b></td><td>${esc(i.shop)}</td><td>${subDate(i.period_start)} – ${subDate(i.period_end)}</td>
+        <td class="num">${subMoney(i.amount)}</td><td><span class="badge ${i.status === 'paid' ? 'arrived' : i.status === 'void' ? 'offline' : 'waiting'}"><span class="bd"></span>${esc(INV_STATUS_LABEL[i.status] || i.status)}</span></td>
+        <td>${subDate(i.due_date)}</td>
+        <td class="cw-acts"><button type="button" class="text-btn" data-rview="${i.id}">View</button><button type="button" class="text-btn" data-rpdf="${i.id}">PDF</button>
+          ${i.status !== 'void' ? `<button type="button" class="text-btn" data-redit="${i.id}">Edit</button>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>`;
+    list.querySelectorAll('[data-rview]').forEach(b => b.onclick = () => { const inv = data.find(x => x.id === Number(b.dataset.rview)); openInvoiceView(inv.id, inv.org_id); });
+    list.querySelectorAll('[data-rpdf]').forEach(b => b.onclick = () => downloadSubscriptionPdf(Number(b.dataset.rpdf)));
+    list.querySelectorAll('[data-redit]').forEach(b => b.onclick = () => {
+      const inv = data.find(x => x.id === Number(b.dataset.redit));
+      openEditInvoice(inv.id, { ...inv, period_start: inv.period_start, period_end: inv.period_end }, loadRegister);
+    });
+  };
+  box.querySelector('#regStatus').onchange = loadRegister;
+  box.querySelector('#regShop').onchange = loadRegister;
+  loadRegister();
+}

@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.68', date: '2026-12-23', note: 'Time cards, prices for one customer' };
+const RELAY_VERSION = { n: '2.69', date: '2026-12-23', note: 'Changes behind the scenes' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.69', '23 Dec 2026', ['Changes behind the scenes. Nothing moves or looks different.']],
   ['2.68', '23 Dec 2026', ['Prices for one customer: on the customer’s form, set an own labor rate and a discount in percent. Every new estimate and invoice uses them by itself, and one click goes back to shop prices.', 'Team & time: time cards by week, one line per technician. Click a technician for the time card of the week, and print it.', 'Finance opens faster, with clearer numbers and a cleaner chart.']],
   ['2.67', '22 Dec 2026', ['Made for phones: the Send page shows the email and text first, the preview under it, and Send always at the bottom. On a work order the menu stays on the screen, all steps and tabs are visible, and every labor and part line is a small card with nothing cut off.']],
   ['2.66', '22 Dec 2026', ['Estimates and invoices are big and easy to read. On a work order the paper has its buttons beside it. On Estimates & invoices, click a row and the paper opens over the whole page, with Whole page and next / previous. A new estimate or invoice opens the work order itself, ready for the work. A payment shows in the list right away. The top of a work order no longer lets the page show through.']],

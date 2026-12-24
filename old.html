@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex"/>
+<title>Relay — Shop management and dispatch for truck and trailer repair</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png?v=3"/>
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png?v=3"/>
+<link rel="apple-touch-icon" href="icon-192.png?v=3"/>
+<link rel="manifest" href="/manifest.webmanifest"/>
+<meta name="theme-color" content="#0D5C6E"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-title" content="Relay"/>
+<link rel="stylesheet" href="vendor-leaflet-1.9.4.css?v=1eb6360632"/>
+<script src="look.js?v=5a0abc9b1b"></script>
+<script src="old-design2.js?v=1c00e19cc6"></script>
+<link rel="stylesheet" href="old-style.css?v=3e4fd2af68"/>
+<link rel="stylesheet" href="old-admin-v3.css?v=4f5a5f8b8b">
+<link rel="stylesheet" href="old-fmcsa.css?v=4ce216b70d">
+<link rel="stylesheet" href="old-glass.css?v=9a1209bb09">
+<link rel="stylesheet" href="old-site.css?v=312789a254">
+<link rel="stylesheet" href="old-wo2.css?v=8e49da99be">
+<link rel="stylesheet" href="old-design.css?v=63767eea36">
+<link rel="stylesheet" href="old-glass2.css?v=8797585490">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+</style>
+</head>
+<body class="booting">
+<div id="bootSplash" role="status" aria-label="Loading Relay"><span class="bs-mark">Relay</span></div>
+<!-- If Relay's own files cannot be downloaded (no connection, a VPN or blocker, a stale saved copy), say so and offer a
+     clean retry. Styled inline and scripted inline on purpose: it must work when nothing else on the page has loaded. -->
+<div id="bootHelp" role="alert" style="display:none; position:fixed; inset:0; z-index:10000; background:#F3F5F7; color:#16202A; font-family:system-ui,-apple-system,'Segoe UI',sans-serif; align-items:center; justify-content:center; padding:24px;">
+  <div style="max-width:440px; background:#fff; border:1px solid #D9E0E6; border-radius:14px; padding:26px; box-shadow:0 10px 30px rgba(0,0,0,.08);">
+    <div style="font-weight:800; font-size:1.25rem; color:#0D5C6E; margin-bottom:8px;">Relay could not finish loading</div>
+    <p style="margin:0 0 10px; line-height:1.5;">This is almost always a connection problem. Check that you are online. If you use a VPN or an ad blocker, turn it off for relayfleet.us.</p>
+    <p style="margin:0 0 18px; line-height:1.5; color:#51606E;">Your data is safe. Nothing was lost.</p>
+    <button type="button" id="bootRetry" style="background:#0D5C6E; color:#fff; border:0; border-radius:9px; padding:12px 18px; font-weight:700; font-size:1rem; cursor:pointer; min-height:46px;">Try again</button>
+  </div>
+</div>
+<script>
+(function(){
+  function loaded(){ return typeof bootDone === 'function'; }   // true once Relay's main script has run
+  function show(){ if(loaded()) return; var b = document.getElementById('bootHelp'); if(b) b.style.display = 'flex'; }
+  window.addEventListener('load', function(){ setTimeout(show, 1500); });
+  setTimeout(show, 15000);
+  document.getElementById('bootRetry').onclick = function(){
+    var done = function(){ location.reload(); };
+    var jobs = [];
+    try { if(navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.map(function(r){ return r.unregister(); })); })); } catch(e){}
+    try { if(window.caches) jobs.push(caches.keys().then(function(ks){ return Promise.all(ks.map(function(k){ return caches.delete(k); })); })); } catch(e){}
+    Promise.all(jobs).then(done, done); setTimeout(done, 4000);
+  };
+})();
+</script>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <button type="button" class="nav-toggle hidden" id="navToggle" aria-label="Toggle navigation" aria-expanded="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <div class="brand" id="brandHome" style="cursor:pointer;">
+      <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none"><path d="M4 12h11M15 12l-3.5-3.5M15 12l-3.5 3.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="19" cy="12" r="2" fill="#fff"/></svg></div>
+      <div class="brand-text"><b>Relay</b><span>Shop &amp; road service</span></div>
+    </div>
+    <nav class="public-nav pro-nav" id="publicNav" aria-label="Site">
+      <button class="nav-link nav-home-hidden active" id="navHome" tabindex="-1" aria-hidden="true">Home</button>
+      <button class="nav-text nav-anchor" data-goto="lxFeatures">Product</button>
+      <button class="nav-text nav-anchor" data-goto="lxPhone">AI phone line</button>
+      <button class="nav-text nav-anchor" data-goto="lxFleets">Fleet portal</button>
+      <button class="nav-text nav-anchor" data-goto="lxFaq">Questions</button>
+      <button class="nav-text nav-contact" id="navContact">Contact</button>
+      <button class="nav-text" id="navSignin">Sign in</button>
+      <button class="nav-cta" id="navStart">Get started</button>
+    </nav>
+    <div class="gsearch hidden" id="gSearchWrap" role="search">
+      <svg class="gsearch-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="gSearch" type="search" autocomplete="off" placeholder="Search work orders, units, VIN, customers, invoices, parts…" aria-label="Search everything">
+      <kbd class="gsearch-kbd">Ctrl K</kbd>
+      <div id="gSearchResults" class="gsearch-results hidden" role="listbox"></div>
+    </div>
+    <div class="topbar-right-group">
+      <button class="theme-toggle" id="themeToggle" title="Toggle dark mode" aria-label="Toggle dark mode"><span class="knob"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span></button>
+      <div class="notif-wrap hidden" id="notifWrap">
+        <button type="button" class="notif-bell" id="notifBell" aria-label="Notifications" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="notif-count hidden" id="notifCount"></span></button>
+        <div class="notif-panel hidden" id="notifPanel" role="dialog" aria-label="Notifications"></div>
+      </div>
+      <div id="whoBox" class="who hidden">
+        <span class="name" id="whoName"></span>
+        <span class="role" id="whoRole"></span>
+        <span class="org-badge" id="whoOrg"></span>
+        <div class="more-menu-wrap">
+          <button class="icon-btn" id="moreMenuBtn" aria-label="More options">⋯</button>
+          <div class="more-menu hidden" id="moreMenu">
+            <button id="editCompanyBtn" class="hidden">Edit company name</button>
+            <button id="changePassBtn">Change password</button>
+            <button id="contactUsBtn">Contact us</button>
+            <div class="menu-lang hidden" id="menuLang"><label for="langSelect">Language</label><select id="langSelect" data-no-i18n></select></div>
+            <button id="logoutBtn">Log out</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+  <div id="contactModalOverlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <button class="modal-close" id="contactModalClose" aria-label="Close">×</button>
+      <div style="color:var(--accent); margin-bottom:10px;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></div>
+      <h2 style="font-family:var(--font-display); font-size:1.15rem; margin-bottom:8px;">Get in touch</h2>
+      <p class="auth-note" style="margin-top:0;">Questions, issues, or feedback — we're happy to help.</p>
+      <div class="field" style="margin-top:14px; text-align:left;"><label>Email</label><p style="margin-top:4px;"><a href="mailto:douglas@relayfleet.us" data-contact="email" style="color:var(--accent); font-weight:700;">douglas@relayfleet.us</a></p></div>
+      <div class="field" style="text-align:left;"><label>Phone</label><p style="margin-top:4px; color:var(--ink-soft);" data-contact="phone">+1 (417) 203-0461</p></div>
+    </div>
+  </div>
+
+  <div id="recoveryModalOverlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div style="color:var(--accent); margin-bottom:10px;"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.6 12.4L20 3M17 6l3 3M13.5 9.5l3 3"/></svg></div>
+      <h2 style="font-family:var(--font-display); font-size:1.15rem; margin-bottom:8px;">Set a new password</h2>
+      <p class="auth-note" style="margin-top:0;">You followed a password reset link — choose a new password for your account below.</p>
+      <div class="field" style="margin-top:14px; text-align:left;">
+        <label for="recoveryNewPass">New password</label>
+        <input type="password" id="recoveryNewPass" placeholder="At least 8 characters">
+      </div>
+      <div class="field" style="text-align:left;">
+        <label for="recoveryConfirmPass">Confirm new password</label>
+        <input type="password" id="recoveryConfirmPass" placeholder="Re-enter the password above">
+      </div>
+      <p class="auth-error" id="recoveryError"></p>
+      <button class="auth-submit" id="recoverySubmitBtn" style="margin-top:6px;">Set new password</button>
+    </div>
+  </div>
+<div class="nav-backdrop" id="navBackdrop"></div>
+<main>
+
+  <!-- ================= PUBLIC HOME ================= -->
+  <div id="homeView" class="rl lq">
+    <!-- the shop film: busy truck repair footage playing behind the whole landing page (landing.js).
+         relay-shop.mp4 / .webm on computers, relay-shop-640.mp4 on phones, relay-shop.jpg as the still
+         (data saver, reduced motion, or before it loads). Footage: Pexels (free licence), cut into one 19-second loop. -->
+    <div class="lq-bg" aria-hidden="true"  data-poster="relay-shop.jpg">
+      <img class="lq-still" src="relay-shop.jpg" alt="" decoding="async">
+      <i class="lq-grain"></i>
+    </div>
+    <section class="lq-hero" aria-labelledby="rlH1">
+      <div class="lq-hero-fx" aria-hidden="true">
+        <i class="lq-shade"></i>
+        <i class="lq-aurora a"></i><i class="lq-aurora b"></i><i class="lq-aurora c"></i>
+        <div class="lq-lines"><i class="lq-grid"></i><i class="lq-spot"></i>
+          <i class="lq-beam x" style="--r:3;--s:9s;--d:-1s"></i><i class="lq-beam x" style="--r:8;--s:11s;--d:-6s"></i>
+          <i class="lq-beam y" style="--k:-6;--s:8s;--d:-2s"></i><i class="lq-beam y" style="--k:5;--s:10s;--d:-5s"></i></div>
+      </div>
+      <div class="lq-wrap lq-hero-in">
+        <div class="lq-hero-copy">
+          <p class="lq-kicker"><span class="lq-pulse" aria-hidden="true"></span>Shop management for truck and trailer repair</p>
+          <h1 id="rlH1">Run the bay and the roadside from <em>one system.</em></h1>
+          <p class="lq-lede">Relay takes every repair from the first call to the paid invoice: dispatch, estimates and approvals, inspections, parts and billing, for your office, your mechanics and your fleet accounts.</p>
+          <div class="lq-cta">
+            <button type="button" class="lq-btn" data-nx-demo><span>Book a demo</span></button>
+            <button type="button" class="lq-btn lq-btn-glass" id="landingSignup"><span>Create an account</span></button>
+          </div>
+          <p class="lq-note">Already using Relay? <button type="button" class="lq-link" id="landingLogin">Sign in</button></p>
+        </div>
+
+        <!-- the shop's day, live: what Relay does, one event at a time (landing.js) -->
+        <aside class="lq-feed" aria-label="Example of a day in Relay: events as they happen">
+          <div class="lq-feed-head"><span class="lq-live-dot">Live</span><span>Summit Truck &amp; Trailer · today</span></div>
+          <ol class="lq-feed-list" id="lqFeed"></ol>
+          <dl class="lq-feed-stats">
+            <div><dt>Open work orders</dt><dd data-kpi="open">8</dd></div>
+            <div><dt>Road calls today</dt><dd data-kpi="road">3</dd></div>
+            <div><dt>Invoiced today</dt><dd data-kpi="rev">$4,180</dd></div>
+          </dl>
+          <p class="lq-feed-cap">Live example. An example shop's day in Relay.</p>
+        </aside>
+      </div>
+
+      <div class="lq-wrap">
+        <dl class="lq-facts">
+          <div class="lq-glass"><dt>In the bay and on the road</dt><dd>One work order, whether the truck is in bay 3 or on the shoulder of I‑4.</dd></div>
+          <div class="lq-glass"><dt>Every user included</dt><dd>Office, mechanics and fleet customers, at one monthly price for the shop.</dd></div>
+          <div class="lq-glass"><dt>Your data comes with you</dt><dd>Customers, units and parts imported from your current system or spreadsheets.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- product: five animated scenes of the real workflow -->
+    <section class="lq-sec" id="lxFeatures" aria-labelledby="rlProductH">
+      <div class="lq-wrap">
+        <header class="lq-head">
+          <h2 id="rlProductH">The whole shop, moving on one screen.</h2>
+          <p>Built for heavy-duty work: units, VINs, road calls, core charges and fleet billing are part of the product, not add-ons.</p>
+        </header>
+        <div class="lq-tour">
+          <div class="lq-tabs" role="tablist" aria-label="Relay in action">
+            <button type="button" role="tab" class="lq-tab is-on" aria-selected="true" data-s="0"><b>Work orders</b><span>Complaint, cause and correction, labor timers and parts, on one job.</span><i class="lq-prog"></i></button>
+            <button type="button" role="tab" class="lq-tab" aria-selected="false" data-s="1"><b>Dispatch</b><span>Road calls sent to a mechanic's phone, with live location and arrival time.</span><i class="lq-prog"></i></button>
+            <button type="button" role="tab" class="lq-tab" aria-selected="false" data-s="2"><b>Estimates</b><span>Sent as a link, approved and signed by the customer from their phone.</span><i class="lq-prog"></i></button>
+            <button type="button" role="tab" class="lq-tab" aria-selected="false" data-s="3"><b>Mechanic app</b><span>Accept, navigate, time the job and add parts, with or without signal.</span><i class="lq-prog"></i></button>
+            <button type="button" role="tab" class="lq-tab" aria-selected="false" data-s="4"><b>Reports</b><span>Revenue by labor, parts and fees, margins and response times.</span><i class="lq-prog"></i></button>
+          </div>
+
+          <div class="lq-stage lq-glass" aria-live="off">
+            <!-- 0: a work order filling in -->
+            <div class="lq-scene sc-wo is-on" data-s="0" role="tabpanel" aria-label="A work order being worked">
+              <div class="wo-top"><div><b>WO‑004869</b><span>Truck SF‑12 · 2021 Peterbilt 579 · VIN 1FUJGLDR7002622</span></div>
+                <div class="wo-status"><span class="st st1">Diagnosing</span><span class="st st2">In progress</span><span class="st st3">Complete</span></div></div>
+              <div class="wo-grid">
+                <div class="wo-ccc">
+                  <p class="a1"><em>Complaint</em>Brake chamber leaking, left rear.</p>
+                  <p class="a2"><em>Cause</em>Diaphragm torn in the 30/30 spring brake chamber.</p>
+                  <p class="a3"><em>Correction</em>Replaced chamber, adjusted slack, tested for leaks.</p>
+                </div>
+                <div class="wo-timer"><span>Labor timer · Sam Ortiz</span><b data-timer>00:42:10</b><i></i></div>
+              </div>
+              <table class="wo-lines">
+                <tr class="a4"><td>Spring brake chamber 30/30</td><td>1 ×</td><td>$86.40</td></tr>
+                <tr class="a5"><td>Labor, 1.2 h at $145.00</td><td></td><td>$174.00</td></tr>
+                <tr class="a6"><td>Shop supplies</td><td></td><td>$12.00</td></tr>
+                <tr class="wo-tot a7"><td>Total</td><td></td><td>$272.40</td></tr>
+              </table>
+            </div>
+
+            <!-- 1: dispatch map -->
+            <div class="lq-scene sc-map" data-s="1" role="tabpanel" aria-label="A road call on the dispatch map">
+              <svg class="map" viewBox="0 0 800 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <defs><pattern id="lqGrid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="rgba(160,230,240,.07)"/></pattern></defs>
+                <rect width="800" height="460" fill="url(#lqGrid)"/>
+                <path d="M-20 330 C 160 300, 260 360, 420 300 S 700 180, 830 210" class="road big"/>
+                <path d="M120 -20 C 140 120, 90 260, 160 480" class="road"/>
+                <path d="M520 -20 C 500 140, 600 300, 560 480" class="road"/>
+                <path d="M-20 120 C 200 140, 400 90, 830 110" class="road"/>
+                <text x="470" y="200" class="road-lbl">I‑4 E</text>
+                <path id="lqRoute" d="M150 110 C 150 200, 170 280, 300 318 S 450 280, 520 236" class="route"/>
+                <circle cx="520" cy="236" r="9" class="pin-call"/><circle cx="520" cy="236" r="9" class="pin-ring"/>
+                <g class="truck" id="lqTruck"><circle r="13"/><path d="M-6 -3h7v6h-7zM1 -1h4l2 2v2h-6z"/></g>
+              </svg>
+              <div class="map-card"><span class="tag">Road call</span><b>Trailer 5521 · One Cargo</b><span>Flat tire, I‑4 EB mile 72</span><span>Assigned to Marcus</span><div class="eta"><em>Arriving in</em><b data-eta>14 min</b></div></div>
+            </div>
+
+            <!-- 2: estimate approved -->
+            <div class="lq-scene sc-est" data-s="2" role="tabpanel" aria-label="An estimate approved and signed by the customer">
+              <div class="est-doc">
+                <div class="est-h"><b>Estimate EST‑212</b><span>One Cargo · Truck 118</span></div>
+                <div class="est-l"><span>Brake chamber 30/30</span><b>$86.40</b></div>
+                <div class="est-l"><span>Labor, 1.2 h</span><b>$174.00</b></div>
+                <div class="est-l"><span>Slack adjuster</span><b>$98.60</b></div>
+                <div class="est-l"><span>Shop supplies</span><b>$12.00</b></div>
+                <div class="est-t"><span>Total</span><b>$371.00</b></div>
+                <div class="est-sign"><span>Signed by Tom Price</span>
+                  <svg viewBox="0 0 260 70" aria-hidden="true"><path class="sig" d="M8 48 C 22 10, 34 12, 30 44 S 52 60, 62 30 S 78 8, 84 40 S 104 58, 118 26 C 124 14, 132 52, 146 40 S 168 18, 180 38 S 214 50, 250 22"/></svg></div>
+                <div class="est-stamp">Approved</div>
+              </div>
+              <div class="est-flow">
+                <div class="f f1"><i></i><span>Sent to tom@onecargo.example</span></div>
+                <div class="f f2"><i></i><span>Opened on his phone</span></div>
+                <div class="f f3"><i></i><span>Approved and signed</span></div>
+                <div class="f f4"><i></i><span>Job moved to In progress</span></div>
+              </div>
+            </div>
+
+            <!-- 3: mechanic's phone -->
+            <div class="lq-scene sc-ph" data-s="3" role="tabpanel" aria-label="A mechanic accepting a road call on the phone">
+              <div class="phone">
+                <div class="ph-notch"></div>
+                <div class="ph-screen">
+                  <div class="ph-head"><b>Marcus</b><span>On duty</span></div>
+                  <div class="ph-call"><span class="tag">New road call</span><b>Trailer 5521</b><span>Flat tire · I‑4 EB mile 72</span><span>6.2 mi away</span><button tabindex="-1">Accept</button></div>
+                  <div class="ph-nav"><svg viewBox="0 0 200 120" aria-hidden="true"><path class="nv" d="M20 110 C 60 90, 40 50, 100 50 S 160 20, 180 10"/><circle cx="180" cy="10" r="5"/></svg><b data-mi>6.2 mi</b><span>to One Cargo · trailer 5521</span></div>
+                  <div class="ph-job"><span>On site · timer running</span><b data-ptimer>00:00:00</b><div class="ph-parts"><span>+ Tire 295/75R22.5</span><span>+ Valve stem</span></div></div>
+                </div>
+              </div>
+              <ul class="ph-points">
+                <li>Road calls arrive with the location and the unit.</li>
+                <li>One tap to accept, one tap to navigate.</li>
+                <li>Timers, parts and photos saved even without signal.</li>
+              </ul>
+            </div>
+
+            <!-- 4: reports -->
+            <div class="lq-scene sc-rep" data-s="4" role="tabpanel" aria-label="Reports with revenue and margins">
+              <div class="rep-kpis"><div><span>Revenue, 30 days</span><b data-count="48210" data-pre="$">$48,210</b></div><div><span>Gross margin</span><b data-count="41" data-suf="%">41%</b></div><div><span>Average road call response</span><b data-count="38" data-suf=" min">38 min</b></div></div>
+              <div class="rep-chart">
+                <div class="bars">
+                  <div style="--h:52%"><i class="l" style="--p:.55"></i><span>Wk 1</span></div>
+                  <div style="--h:64%"><i class="l" style="--p:.5"></i><span>Wk 2</span></div>
+                  <div style="--h:58%"><i class="l" style="--p:.6"></i><span>Wk 3</span></div>
+                  <div style="--h:76%"><i class="l" style="--p:.52"></i><span>Wk 4</span></div>
+                  <div style="--h:88%"><i class="l" style="--p:.48"></i><span>Wk 5</span></div>
+                </div>
+                <svg class="line" viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true"><path d="M132 120 L316 95 L500 105 L684 70 L868 40"/></svg>
+                <div class="legend"><span class="k1">Labor</span><span class="k2">Parts</span><span class="k3">Margin</span></div>
+              </div>
+            </div>
+          </div>
+          <p class="lq-cap">Animated with example data.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- the flow, with a drop running through the five steps -->
+    <section class="lq-sec lq-flow lq-band" aria-labelledby="rlFlowH">
+      <div class="lq-wrap">
+        <header class="lq-head"><h2 id="rlFlowH">From the first call to the paid invoice.</h2></header>
+        <div class="lq-pipe">
+          <div class="lq-pipe-line" aria-hidden="true"><i class="lq-runner"></i></div>
+          <ol class="rl-steps lq-steps">
+            <li><i aria-hidden="true">1</i><b>Request</b><span>From your request link, the AI phone line or a call to the office. It is on the board straight away.</span></li>
+            <li><i aria-hidden="true">2</i><b>Dispatch</b><span>Book a bay, or send the road call to a mechanic's phone with the location and the unit.</span></li>
+            <li><i aria-hidden="true">3</i><b>Estimate</b><span>Built from your parts and labor rate. The customer approves it from a link, with a signature.</span></li>
+            <li><i aria-hidden="true">4</i><b>Repair</b><span>Timers, parts, photos and inspections recorded on the job, even without signal.</span></li>
+            <li><i aria-hidden="true">5</i><b>Invoice</b><span>Invoiced from the work done, emailed with the PDF, payments recorded against it.</span></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- AI phone line: a call that plays out -->
+    <section class="lq-sec" id="lxPhone" aria-labelledby="rlPhoneH">
+      <div class="lq-wrap lq-split">
+        <div class="lq-split-copy">
+          <h2 id="rlPhoneH">An AI receptionist on your shop's number.</h2>
+          <p>Relay's AI phone line answers when the office can't: nights, weekends and busy mornings. It collects what a dispatcher needs and opens the work order for you.</p>
+          <ul class="lq-list">
+            <li>Company, unit, location and the problem, every time</li>
+            <li>Books an open slot or sends a road call to the mechanic on duty</li>
+            <li>Transfers urgent calls to your phone</li>
+            <li>A summary, transcript and recording kept with each call</li>
+          </ul>
+          <p class="lq-fine">A local number for your shop, added to your plan when you turn it on.</p>
+        </div>
+        <figure class="lq-call lq-glass" id="lqCall" aria-label="Example of a call answered by the AI phone line">
+          <div class="call-head"><span class="call-ring" aria-hidden="true"></span><div><b>Call answered</b><span>(407) 555‑0142 · 1:47 AM</span></div><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+          <dl class="call-log">
+            <div><dt>Relay</dt><dd>Relay Truck Repair, how can I help?</dd></div>
+            <div><dt>Caller</dt><dd>Trailer has a flat on I‑4 eastbound, around mile 72.</dd></div>
+            <div><dt>Relay</dt><dd>Which company and unit number?</dd></div>
+            <div><dt>Caller</dt><dd>One Cargo, trailer 5521.</dd></div>
+            <div><dt>Relay</dt><dd>A mechanic is on the way. You'll get a text with the arrival time.</dd></div>
+          </dl>
+          <div class="call-result"><span>Road call created</span><b>WO‑004871 · One Cargo · Trailer 5521</b><span>Flat tire, I‑4 EB mile 72. Assigned to Marcus.</span></div>
+          <figcaption>Example call.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- fleet portal: statuses that change -->
+    <section class="lq-sec" id="lxFleets" aria-labelledby="rlFleetH">
+      <div class="lq-wrap lq-split lq-split-rev">
+        <figure class="lq-portal lq-glass" id="lqPortal" aria-label="Example of the fleet customer portal">
+          <div class="portal-head"><b>One Cargo</b><span>Customer portal</span></div>
+          <table>
+            <thead><tr><th>Unit</th><th>Job</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>Trailer 5521</td><td>Flat tire, I‑4 EB mile 72</td><td><span class="tg live" data-p="eta">Mechanic 14 min away</span></td></tr>
+              <tr><td>Truck 118</td><td>Estimate EST‑212, brake chamber</td><td><span class="tg wait" data-p="appr">Awaiting approval, $371.00</span></td></tr>
+              <tr><td>Truck 96</td><td>Invoice INV‑4029, PM service A</td><td><span class="tg ok">Paid</span></td></tr>
+            </tbody>
+          </table>
+          <figcaption>Example portal.</figcaption>
+        </figure>
+        <div class="lq-split-copy">
+          <h2 id="rlFleetH">A customer portal for your fleet accounts.</h2>
+          <p>Fleet managers request service, follow repairs and approve work without calling the office. There is no charge to them, and nothing extra for you to maintain.</p>
+          <ul class="lq-list">
+            <li>Service requests and live arrival times on road calls</li>
+            <li>Estimate approval from a link, with a signature</li>
+            <li>Invoices, photos and repair history for every unit</li>
+            <li>Documents sent to a fleet's email appear in their portal automatically</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="lq-sec" aria-labelledby="rlAllH">
+      <div class="lq-wrap">
+        <header class="lq-head"><h2 id="rlAllH">Included with every Relay shop.</h2></header>
+        <div class="rl-spec lq-spec">
+          <div class="lq-glass"><h3>Shop floor</h3><ul><li>Live shop board and work orders</li><li>Schedule by technician and bay</li><li>Labor timers and time clock</li><li>DOT annual inspection (FMCSA 396.17)</li><li>Mechanics with or without a login</li></ul></div>
+          <div class="lq-glass"><h3>Road service</h3><ul><li>Dispatch to mechanics' phones</li><li>Live location and arrival times</li><li>Customer tracking link</li><li>Mechanic app that works offline</li><li>AI phone line, when you add it</li></ul></div>
+          <div class="lq-glass"><h3>Parts and billing</h3><ul><li>Inventory per location and per truck</li><li>Barcode scanning and VIN lookup</li><li>Estimates with approval links</li><li>Invoices, payments and printing</li><li>QuickBooks Online export</li></ul></div>
+          <div class="lq-glass"><h3>The business</h3><ul><li>Several locations, side by side</li><li>Reports on revenue and margins</li><li>Roles for owner, office and mechanic</li><li>Natasha, the built-in assistant</li><li>English, Español, Português, Français, Русский</li></ul></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="lq-sec" id="lxSwitch" aria-labelledby="rlSwitchH">
+      <div class="lq-wrap lq-two">
+        <div class="lq-glass">
+          <h2 id="rlSwitchH">Moving from another system.</h2>
+          <p>Export customers, units and parts from Fullbay, Shopmonkey, Tekmetric, Mitchell 1 or a spreadsheet. Relay reads each file, matches the columns and imports everything in the right order, without duplicates.</p>
+          <button type="button" class="lq-link" data-contact>Send us your files</button>
+        </div>
+        <div class="lq-glass">
+          <h2 id="rlTrustH">Your data stays yours.</h2>
+          <p>Each shop's records are kept separate and visible only to its own team, with access set by role. Fleet customers see only their own units and jobs. You can export your customers, invoices and payments at any time.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="lq-sec" id="lxFaq" aria-labelledby="rlFaqH">
+      <div class="lq-wrap lq-faq">
+        <header class="lq-head"><h2 id="rlFaqH">Questions</h2><p>Something else? <button type="button" class="lq-link" id="faqContact">Get in touch</button></p></header>
+        <div class="lq-faq-list"><details class="rl-faq-item"><summary>What is Relay?</summary><p>Relay is shop and road service software for truck and trailer repair. Every repair lives on one work order — from the call or request, through dispatch, the mechanic on site, the estimate and the customer's approval, to the invoice and payment — and your office, your mechanics and your fleet customers all see the same job, live.</p></details><details class="rl-faq-item"><summary>Who is it for?</summary><p>Truck and trailer repair shops, mobile mechanics and roadside service businesses — from a two-mechanic shop with no dispatcher to companies running several locations.</p></details><details class="rl-faq-item"><summary>Do mechanics need special devices?</summary><p>No. Mechanics use Relay on their own phones (iPhone or Android). They accept road calls, navigate, run timers, add parts and photos, and can use voice commands. Relay can be installed on the home screen like an app — no app store needed.</p></details><details class="rl-faq-item"><summary>How does live tracking work?</summary><p>When a mechanic is on a road call and sharing location, the office sees them on the dispatch map and the fleet customer sees the ETA. Mechanics control when they share, and location is only visible to their own shop and the customer on that job. Phones pause location while an app is closed or the screen is locked, so the ETA updates while Relay is open on the mechanic's phone.</p></details><details class="rl-faq-item"><summary>Can our fleet customers use it?</summary><p>Yes. Fleet customers get their own portal: they request service, follow the mechanic's ETA, approve estimates, see photos and invoices, and look up every unit's repair history.</p></details><details class="rl-faq-item"><summary>We use Fullbay, Shopmonkey or spreadsheets today. Can we bring our data?</summary><p>Yes. Export your customers, vehicles and parts as CSV or Excel files and add them all at once — Relay recognises each file, matches the columns, and imports everything in the right order. Nothing is duplicated.</p></details><details class="rl-faq-item"><summary>Does it work with QuickBooks?</summary><p>Relay exports your customers, invoices, payments, products and vendors in the format QuickBooks Online imports.</p></details><details class="rl-faq-item"><summary>Can we run more than one location?</summary><p>Yes. Each location keeps its own customers, work orders, invoices, stock and mechanics, with its own name and details on its documents. The owner switches between them in a tap and compares them side by side in Reports.</p></details><details class="rl-faq-item"><summary>Is our data private?</summary><p>Each shop's data is kept separate and is only visible to that shop's team, with access by role (owner, office staff, mechanic) — and to fleet customers only for their own vehicles and jobs.</p></details><details class="rl-faq-item"><summary>How do we get started?</summary><p>Book a demo call and we will walk you through Relay with your own kind of work. Or set up your company yourself in a few minutes, invite your mechanics with your shop code, and add or import your customers.</p></details></div>
+      </div>
+    </section>
+
+    <section class="lq-sec lq-close lq-band" id="nxClose" aria-labelledby="nxCloseH">
+      <div class="lq-wrap">
+        <div class="lq-close-in lq-glass">
+          <div>
+            <h2 id="nxCloseH">See Relay with your own work.</h2>
+            <p>A 30-minute call with your kind of jobs on screen. Leave a name and a number or email and we will set a time.</p>
+            <p class="lq-close-alt">Prefer to look around first? <button type="button" class="lq-link" id="landingSignup2">Create your account</button></p>
+          </div>
+          <form class="lq-form" id="rfDemoForm" novalidate aria-label="Book a demo call">
+            <label><span>Your name</span><input id="rfName" autocomplete="name" maxlength="120"></label>
+            <label><span>Phone or email</span><input id="rfContact" autocomplete="email" maxlength="200"></label>
+            <button type="submit" class="lq-btn" id="rfDemoBtn">Book a demo</button>
+            <p class="lq-msg" id="rfDemoMsg" role="status" aria-live="polite"></p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <footer class="rl-footer lq-footer">
+      <div class="lq-wrap lq-foot-in">
+        <div class="lq-foot-brand"><b>Relay</b><span>Shop and road service software for truck and trailer repair.</span></div>
+        <div><h4>Product</h4><button data-goto="lxFeatures">Product</button><button data-goto="lxPhone">AI phone line</button><button data-goto="lxFleets">Fleet portal</button><button data-goto="lxSwitch">Switching</button><button data-goto="lxFaq">Questions</button></div>
+        <div><h4>Company</h4><button data-contact>Contact</button><button data-signin>Sign in</button><a href="mailto:douglas@relayfleet.us">douglas@relayfleet.us</a></div>
+      </div>
+      <div class="lq-wrap lq-foot-legal"><span>© 2026 Relay</span><a href="/terms.html">Terms of Service</a><a href="/privacy.html">Privacy Policy</a></div>
+    </footer>
+  </div>
+
+  <div id="contactView" class="hidden">
+    <div class="auth-wrap">
+      <div class="auth-hero">
+        <span class="auth-eyebrow">GET IN TOUCH</span>
+        <h1>Questions about Relay?</h1>
+        <p>We're happy to help you get your company set up.</p>
+      </div>
+      <div class="auth-card">
+        <div class="field"><label>Email</label><p style="margin-top:4px;"><a href="mailto:douglas@relayfleet.us" data-contact="email" style="color:var(--accent); font-weight:700;">douglas@relayfleet.us</a></p></div>
+        <div class="field"><label>Phone</label><p style="margin-top:4px; color:var(--ink-soft);" data-contact="phone">+1 (417) 203-0461</p></div>
+        <p class="auth-note">Prefer email — we'll get back to you as soon as we can.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= PUBLIC WORK REQUEST (no login) ================= -->
+  <div id="requestView" class="hidden">
+    <div class="rq-wrap">
+    <div class="rq-head">
+      <span class="auth-eyebrow" id="requestShopLabel">REQUEST SERVICE</span>
+      <h1 id="requestTitle">Request service</h1>
+      <p id="requestSubtitle">Four quick steps. No account needed.</p>
+    </div>
+
+    <div class="card rq-card" id="requestFormCard">
+      <ol class="rq-steps" id="rqSteps" aria-label="Steps">
+        <li class="rq-dot is-on" data-step="1"><i>1</i><span>Contact</span></li>
+        <li class="rq-dot" data-step="2"><i>2</i><span>Vehicle</span></li>
+        <li class="rq-dot" data-step="3"><i>3</i><span>Service</span></li>
+        <li class="rq-dot" data-step="4"><i>4</i><span>Review</span></li>
+      </ol>
+
+      <section class="rq-step" data-step="1" aria-labelledby="rqH1">
+        <h2 class="rq-h" id="rqH1">How can the shop reach you?</h2>
+        <div class="field"><label for="reqCustomerName">Your name</label><input type="text" id="reqCustomerName" autocomplete="name" placeholder="e.g. Jane Smith"></div>
+        <div class="field"><label for="reqCompanyName">Company name (optional)</label><input type="text" id="reqCompanyName" autocomplete="organization" placeholder="e.g. Acme Logistics"></div>
+        <div class="rq-two">
+          <div class="field"><label for="reqCustomerPhone">Phone</label><input type="tel" id="reqCustomerPhone" autocomplete="tel" inputmode="tel" placeholder="e.g. (555) 123-4567"></div>
+          <div class="field"><label for="reqCustomerEmail">Email</label><input type="email" id="reqCustomerEmail" autocomplete="email" placeholder="you@example.com"></div>
+        </div>
+        <p class="meta rq-hint">A phone number or an email is enough.</p>
+      </section>
+
+      <section class="rq-step hidden" data-step="2" aria-labelledby="rqH2">
+        <h2 class="rq-h" id="rqH2">What needs work?</h2>
+        <div class="field"><label for="reqVehicle">Vehicle / unit</label><input type="text" id="reqVehicle" placeholder="e.g. 2019 Freightliner Cascadia, Trailer #7790"></div>
+        <div class="field"><label for="reqIssue">What's going on?</label><textarea id="reqIssue" rows="5" placeholder="e.g. Grinding noise when braking, started yesterday"></textarea></div>
+      </section>
+
+      <section class="rq-step hidden" data-step="3" aria-labelledby="rqH3">
+        <h2 class="rq-h" id="rqH3">How should we help?</h2>
+        <div class="rq-choice" role="group" aria-label="What do you need?">
+          <button type="button" class="rq-opt kind-toggle-btn active" data-reqtype="mobile" id="reqTypeMobileBtn"><b>Someone comes to me</b><span>Roadside or on-site service</span></button>
+          <button type="button" class="rq-opt kind-toggle-btn" data-reqtype="inshop" id="reqTypeInshopBtn"><b>I'll bring it in</b><span>Drop off at the shop</span></button>
+        </div>
+        <div class="field" id="reqLocationField">
+          <label for="reqAddressInput">Where are you?</label>
+          <div class="address-search" style="position:relative;">
+            <input type="text" id="reqAddressInput" placeholder="Start typing your location..." autocomplete="off">
+            <div class="address-suggestions hidden" id="reqAddressSuggestions"></div>
+          </div>
+          <p class="meta rq-hint" id="reqAddressHint">Pick the exact match from the list.</p>
+        </div>
+        <div class="field hidden" id="reqEtaField">
+          <label for="reqEta">When can you bring it in?</label>
+          <input type="text" id="reqEta" placeholder="e.g. Tomorrow around 9am">
+        </div>
+        <div class="field" id="reqPhotosField">
+          <label for="reqPhotos">Photos (optional, up to 5)</label>
+          <input type="file" id="reqPhotos" accept="image/*" multiple>
+          <p class="meta rq-hint">Photos help the shop see what is wrong before anyone drives out.</p>
+        </div>
+      </section>
+
+      <section class="rq-step hidden" data-step="4" aria-labelledby="rqH4">
+        <h2 class="rq-h" id="rqH4">Check and send</h2>
+        <dl class="rq-review" id="rqReview"></dl>
+      </section>
+
+      <p class="auth-error" id="requestError" role="alert"></p>
+      <div class="rq-nav">
+        <button type="button" class="ghost-btn rq-back hidden" id="rqBack">Back</button>
+        <button type="button" class="rq-next" id="rqNext">Next</button>
+        <button type="button" class="rq-next hidden" id="requestSubmitBtn">Submit request</button>
+      </div>
+    </div>
+
+    <div class="card hidden rq-done" id="requestSuccessCard">
+      <div style="color:var(--done); margin-bottom:10px;"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></div>
+      <h2>Request sent</h2>
+      <p class="auth-note">Thanks. <span id="rqDoneShop">The shop</span> has your request and will reach out to you shortly.</p>
+      <p class="meta">You can close this page.</p>
+    </div>
+
+    <div class="card hidden" style="max-width:560px; margin:0 auto; text-align:center; padding:40px;" id="requestInvalidCard">
+      <div style="color:var(--live); margin-bottom:10px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.1l-8-14a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg></div>
+      <h2 style="font-family:var(--font-display); font-size:1.2rem; margin-bottom:8px;">Link not found</h2>
+      <p class="auth-note">This request link doesn't look valid — check with the shop for the right one.</p>
+    </div>
+    <p class="rq-powered">Powered by <b>Relay</b> · <a href="/privacy.html">Privacy</a></p>
+    </div>
+  </div>
+
+  <!-- ================= AUTH ================= -->
+  <div id="authView" class="hidden">
+    <div class="auth-split">
+     <div class="auth-side">
+      <div class="auth-card">
+        <h1 class="auth-title" id="authTitle">Welcome back</h1>
+        <p class="auth-sub" id="authSub">Sign in to your shop, your road calls or your fleet.</p>
+        <div class="auth-tabs">
+          <button id="tabLogin" class="active">Log in</button>
+          <button id="tabSignup">Create account</button>
+        </div>
+
+        <div id="loginForm">
+          <div class="field"><label for="loginEmail">Email</label><input type="email" id="loginEmail" placeholder="you@example.com" autocomplete="username"></div>
+          <div class="field"><label>Password</label><div class="pw-wrap"><input type="password" id="loginPass" placeholder="Password" autocomplete="current-password"><button type="button" class="pw-eye" data-pw="loginPass" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+          <button class="auth-submit" id="loginSubmit">Log in</button>
+          <p class="auth-note legal-note">By creating an account you agree to our <a href="/terms.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+          <button class="text-btn auth-forgot" id="forgotPassBtn">Forgot password?</button>
+          <div class="auth-switch"><span>New to Relay?</span><button type="button" class="auth-outline" id="authToSignup">Set up your company</button></div>
+        </div>
+
+        <div id="signupForm" class="hidden">
+          <div class="field"><label for="suName">Name</label><input type="text" id="suName" placeholder="Your name"></div>
+          <div class="field"><label for="suEmail">Email</label><input type="email" id="suEmail" placeholder="you@example.com"></div>
+          <div class="field"><label for="suPhone">Phone number</label><input type="tel" id="suPhone" placeholder="(555) 555-5555"></div>
+          <div class="field"><label for="suRole">Role</label>
+            <select id="suRole">
+              <option value="shop">Shop owner (setting up a new company)</option>
+              <option value="mechanic">Mechanic (joining an existing company)</option>
+              <option value="fleet">Fleet manager (no code needed)</option>
+            </select>
+          </div>
+          <div class="field" id="suShopNameField">
+            <label for="suShopName">Your company / shop name</label>
+            <input type="text" id="suShopName" placeholder="e.g. Unlimited Truck Repair">
+          </div>
+          <div class="field hidden" id="suInviteField">
+            <label for="suInvite">Invite code (from your shop owner)</label>
+            <input type="text" id="suInvite" placeholder="e.g. A1B2C3D4">
+          </div>
+          <div class="field hidden" id="suCompanyField">
+            <label for="suCompany">Your company name</label>
+            <input type="text" id="suCompany" placeholder="e.g. Amazon, FedEx">
+          </div>
+          <div class="field"><label>Choose a password</label><div class="pw-wrap"><input type="password" id="suPass" placeholder="At least 8 characters" autocomplete="new-password"><button type="button" class="pw-eye" data-pw="suPass" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+          <button class="auth-submit" id="signupSubmit">Create account</button>
+          <p class="auth-switch-line">Already have an account? <button type="button" class="text-btn" id="authToLogin">Sign in</button></p>
+        </div>
+
+        <!-- Shown when a logged-in user has no profile row yet (e.g. after email confirmation) -->
+        <div id="completeProfileForm" class="hidden">
+          <p class="auth-note" style="margin-top:0;">Almost there — finish setting up your account.</p>
+          <div class="field"><label for="cpName">Name</label><input type="text" id="cpName" placeholder="Your name"></div>
+          <div class="field"><label for="cpPhone">Phone number</label><input type="tel" id="cpPhone" placeholder="(555) 555-5555"></div>
+          <div class="field"><label for="cpRole">Role</label>
+            <select id="cpRole">
+              <option value="shop">Shop owner (setting up a new company)</option>
+              <option value="mechanic">Mechanic (joining an existing company)</option>
+              <option value="fleet">Fleet manager (no code needed)</option>
+            </select>
+          </div>
+          <div class="field" id="cpShopNameField">
+            <label for="cpShopName">Your company / shop name</label>
+            <input type="text" id="cpShopName" placeholder="e.g. Unlimited Truck Repair">
+          </div>
+          <div class="field hidden" id="cpInviteField">
+            <label for="cpInvite">Invite code (from your shop owner)</label>
+            <input type="text" id="cpInvite" placeholder="e.g. A1B2C3D4">
+          </div>
+          <div class="field hidden" id="cpCompanyField">
+            <label for="cpCompany">Your company name</label>
+            <input type="text" id="cpCompany" placeholder="e.g. Amazon, FedEx">
+          </div>
+          <button class="auth-submit" id="completeProfileSubmit">Finish setup</button>
+        </div>
+
+        <!-- v2 feature 9: shown after sign-up when the email must be confirmed first (Supabase "Confirm email" ON),
+             and when someone tries to log in before confirming. Filled in by showCheckEmail() in script.js. -->
+        <div id="checkEmailPanel" class="hidden">
+          <div class="ce-icon" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg></div>
+          <p class="ce-lead" id="ceLead" role="status"></p>
+          <p class="auth-note ce-help" id="ceHelp"></p>
+          <button class="auth-submit" id="ceResend">Send the email again</button>
+          <p class="auth-note ce-sent" id="ceNote" aria-live="polite"></p>
+          <div class="ce-links">
+            <button type="button" class="text-btn" id="ceChange">Use a different email</button>
+            <button type="button" class="text-btn" id="ceToLogin">I've confirmed it — log in</button>
+          </div>
+        </div>
+
+        <div class="auth-error" id="authError"></div>
+        <p class="auth-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>Your shop's data is private to your team. Passwords are encrypted, and resets are sent by email.</p>
+      </div>
+     </div>
+     <aside class="auth-showcase" aria-hidden="true">
+      <div class="auth-brand"><span class="auth-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 12h12M12 6l6 6-6 6"/><circle cx="20.5" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg></span><span>Relay</span></div>
+      <p class="auth-promise">The shop system that also runs the road — one work order from the call to the paid invoice.</p>
+      <div class="auth-window">
+        <div class="auth-window-bar"><i></i><i></i><i></i><span>Relay — Dashboard</span></div>
+        <div class="auth-window-body">
+          <svg class="auth-routes" viewBox="0 0 600 380" preserveAspectRatio="none"><path d="M-10 300 C 120 280, 180 200, 300 210 S 470 120, 620 90"/><path d="M60 -10 C 90 120, 170 170, 190 390"/><path d="M380 -10 C 360 120, 430 230, 460 390"/><path d="M-10 120 C 140 140, 260 60, 620 160"/></svg>
+          <div class="kpi-grid">
+            <div class="kpi"><b>OPEN WORK ORDERS</b><span class="kpi-sub">Today</span><strong>14</strong><em class="up">↑ 3 since yesterday</em><svg viewBox="0 0 120 34"><polyline points="2,26 26,22 50,24 74,15 98,17 118,8"/></svg></div>
+            <div class="kpi"><b>ROAD CALLS</b><span class="kpi-sub">Live now</span><strong>3</strong><em class="up">Mike · 6 min away</em><svg viewBox="0 0 120 34"><polyline points="2,20 26,24 50,14 74,18 98,10 118,12"/></svg></div>
+            <div class="kpi"><b>REVENUE</b><span class="kpi-sub">Today</span><strong>$4,860</strong><em class="up">↑ 12% vs last week</em><svg viewBox="0 0 120 34" class="green"><polyline points="2,28 26,24 50,25 74,16 98,12 118,6"/></svg></div>
+            <div class="kpi"><b>AWAITING APPROVAL</b><span class="kpi-sub">Estimates</span><strong>2</strong><em class="warn">$3,410 waiting</em><svg viewBox="0 0 120 34" class="amber"><polyline points="2,14 26,18 50,12 74,20 98,16 118,22"/></svg></div>
+          </div>
+        </div>
+      </div>
+     </aside>
+    </div>
+  </div>
+
+
+  <!-- ================= MECHANIC ================= -->
+  <div id="mechanicView" class="hidden">
+    <div class="section">
+      <div class="card">
+        <div class="go-live-row">
+          <div>
+            <button id="goLiveBtn" class="go-live-btn offline-state">Go live</button>
+            <span class="badge offline" id="liveBadge" style="margin-left:10px;"><span class="bd"></span>Offline</span>
+          </div>
+          <select class="status-select" id="mechStatus" aria-label="My status">
+            <option value="available">Available</option>
+            <option value="busy">Busy</option>
+            <option value="off_duty">Off duty</option>
+          </select>
+        </div>
+        <div class="mech-lang" id="mechLangBox"><label for="mechLangSelect">Language</label><select id="mechLangSelect" data-no-i18n aria-label="Language"></select></div>
+        <div class="gps-readout" id="gpsReadout">Turn on "Go live" and allow location access to start sharing your position.</div>
+        <p class="privacy-note">Your location is only shared while you're marked live — visible to your shop and to the customer you're currently assigned to. Nobody else can see it, and it stops the moment you go offline. Your phone pauses location updates when Relay is closed or the screen is locked, so keep Relay open during a road call.</p>
+          <div class="job-actions"><button type="button" class="ghost-btn" id="mechVinBtn">VIN lookup</button></div>
+        <div class="map-box" id="mechMap"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2>Your active jobs</h2><span class="count" id="mechActiveCount"></span></div>
+      <div id="mechJobsBox" class="job-list">No jobs assigned right now.</div>
+    </div>
+
+    <div class="section">
+      <div class="section-head"><h2>Completed history</h2></div>
+      <div id="mechHistoryBox" class="job-list"></div>
+    </div>
+  </div>
+
+  <!-- ================= SHOP OWNER ================= -->
+  <div id="pendingApprovalView" class="hidden">
+    <div class="auth-wrap">
+      <div class="auth-card" style="text-align:center;">
+        <div id="pendingIcon" style="color:var(--ink); margin-bottom:14px;"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+        <h2 id="pendingTitle" style="font-family:var(--font-display); font-size:1.3rem; margin-bottom:10px;">Your request is under review</h2>
+        <p id="pendingBody" class="auth-note" style="margin-top:0;">Thanks for signing up for Relay. We're reviewing your company's request and will be in touch shortly.</p>
+        <button class="auth-submit" id="pendingCheckBtn" style="margin-top:14px;">Check again</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="accountInactiveView" class="hidden">
+    <div class="auth-wrap">
+      <div class="auth-card" style="text-align:center;">
+        <div style="color:var(--live); margin-bottom:14px;"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9 9l6 6M15 9l-6 6"/></svg></div>
+        <h2 style="font-family:var(--font-display); font-size:1.3rem; margin-bottom:10px;">Your account is inactive</h2>
+        <p class="auth-note" style="margin-top:0;">Your account has been deactivated. If you think this is a mistake, please get in touch.</p>
+        <div class="field" style="margin-top:18px; text-align:left;"><label>Email</label><p style="margin-top:4px;"><a href="mailto:douglas@relayfleet.us" data-contact="email" style="color:var(--accent); font-weight:700;">douglas@relayfleet.us</a></p></div>
+        <div class="field" style="text-align:left;"><label>Phone</label><p style="margin-top:4px; color:var(--ink-soft);" data-contact="phone">+1 (417) 203-0461</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="shopView" class="hidden">
+    <div id="announcementBanner" class="announcement-banner hidden">
+      <span id="announcementText"></span>
+      <button id="announcementDismiss" class="announcement-dismiss" aria-label="Dismiss">×</button>
+    </div>
+    <nav class="dash-tabs" aria-label="Main">
+      <div class="nav-group">Main</div>
+      <button class="dash-tab active" data-target="shop-overview" title="Dashboard" aria-current="page"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Dashboard</span></button>
+      <button class="dash-tab" data-target="shop-jobs" title="Work orders"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span class="nav-label">Work orders</span></button>
+      <button class="dash-tab" data-target="shop-dispatch" title="Dispatch"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg><span class="nav-label">Dispatch</span></button>
+      <button class="dash-tab" data-target="shop-customers" title="Customers"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg><span class="nav-label">Customers</span></button>
+      <button class="dash-tab" data-target="shop-units" title="Units"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="7" width="13" height="10" rx="1"/><path d="M14 10h4l3 3v4h-7"/><circle cx="5.5" cy="18.5" r="1.8"/><circle cx="17.5" cy="18.5" r="1.8"/></svg><span class="nav-label">Units</span></button>
+      <button class="dash-tab" data-target="shop-inventory" title="Inventory"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg><span class="nav-label">Inventory</span></button>
+      <button type="button" class="nav-more-toggle" id="navMoreToggle" aria-expanded="false" aria-controls="navMore"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg><span class="nav-label">More</span><svg class="nav-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="nav-more" id="navMore">
+        <button class="dash-tab" data-target="shop-floor" title="Shop floor"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="1.5"/><path d="M8 21h8M12 17v4"/></svg><span class="nav-label">Shop floor</span></button>
+        <button class="dash-tab" data-target="shop-inspections" title="Inspections"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg><span class="nav-label">Inspections</span></button>
+        <button class="dash-tab" data-target="shop-team" title="Technicians & team"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="nav-label">Technicians & team</span></button>
+        <button class="dash-tab" data-target="shop-time" title="Time"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg><span class="nav-label">Time</span></button>
+        <button class="dash-tab" data-target="shop-history" title="Completed work"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span class="nav-label">Completed work</span></button>
+        <button class="dash-tab" data-target="shop-invoices" title="Estimates & invoices"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h8M8 9h2"/></svg><span class="nav-label">Estimates & invoices</span></button>
+        <button class="dash-tab" data-target="shop-messages" title="Email"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></svg><span class="nav-label">Email</span><span class="nav-badge hidden"></span></button>
+        <button class="dash-tab" data-target="shop-analytics" title="Reports"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16v-5M12 16V8M17 16v-3"/></svg><span class="nav-label">Reports</span></button>
+        <button class="dash-tab hidden" data-target="shop-finance" title="Finance"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></svg><span class="nav-label">Finance</span></button>
+        <button class="dash-tab" data-target="shop-integrations" title="Integrations"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7H6a3 3 0 0 0 0 6h3M15 7h3a3 3 0 0 1 0 6h-3M8 10h8"/></svg><span class="nav-label">Integrations</span></button>
+        <button class="dash-tab" data-target="shop-billing" title="Settings"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10"/><path d="M8 7h4M8 11h4M8 15h4M2 21h20"/></svg><span class="nav-label">Settings</span></button>
+        <button class="dash-tab" data-target="shop-trash" title="Trash"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span class="nav-label">Trash</span></button>
+      </div>
+      <button class="dash-tab nav-hidden" data-target="shop-vin" title="VIN lookup"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/></svg><span class="nav-label">VIN lookup</span></button>
+      <button class="dash-tab nav-hidden" data-target="shop-pastdue" title="Past due"><span class="nav-label">Past due</span><span class="nav-badge hidden" id="pastDueBadge"></span></button>
+      <button class="dash-tab nav-hidden" data-target="shop-schedule" title="Schedule"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span class="nav-label">Schedule</span></button>
+      <button class="dash-tab nav-hidden" data-target="shop-requests" title="Requests"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span class="nav-label">Requests</span> <span id="workRequestsBadge" class="req-badge hidden">0</span></button>
+      <button type="button" class="nav-foot nav-install hidden" title="Install the Relay app"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="nav-label">Install app</span></button>
+      <button type="button" class="nav-foot nav-help" title="Help &amp; support"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span class="nav-label">Help &amp; support</span></button>
+    </nav>
+
+    <div class="dash-panel" id="shop-overview">
+      <div class="today-head"><h2>Today</h2><span class="meta" id="todayDate"></span></div>
+      <div class="today-tiles" id="todayTiles"></div>
+      <div class="stat-strip hidden" id="shopStats"></div>
+      <div class="section">
+        <div class="section-head"><h2>Shop board</h2><span class="meta">Drag a card to move it. Click to open the work order.</span><button type="button" class="text-btn" id="boardToggle" aria-expanded="true">Hide board</button></div>
+        <div class="kanban-board kanban-8" id="shopKanbanBoard">
+          <div class="kanban-column kcol-new" data-col="new">
+            <div class="kanban-col-header" title="New work orders, not yet assigned"><span>New</span><span class="kanban-count" id="kanbanCount-new">0</span></div>
+            <div class="kanban-col-list" id="kanban-new"></div>
+          </div>
+          <div class="kanban-column kcol-estimate" data-col="estimate">
+            <div class="kanban-col-header" title="Diagnosing and writing the estimate"><span>Estimate</span><span class="kanban-count" id="kanbanCount-estimate">0</span></div>
+            <div class="kanban-col-list" id="kanban-estimate"></div>
+          </div>
+          <div class="kanban-column kcol-approval" data-col="approval">
+            <div class="kanban-col-header" title="Waiting for the customer to approve"><span>Approval</span><span class="kanban-count" id="kanbanCount-approval">0</span></div>
+            <div class="kanban-col-list" id="kanban-approval"></div>
+          </div>
+          <div class="kanban-column kcol-assigned" data-col="assigned">
+            <div class="kanban-col-header" title="Assigned, not started"><span>Assigned</span><span class="kanban-count" id="kanbanCount-assigned">0</span></div>
+            <div class="kanban-col-list" id="kanban-assigned"></div>
+          </div>
+          <div class="kanban-column kcol-progress" data-col="progress">
+            <div class="kanban-col-header" title="On the road, on site, repairing, quality check"><span>In progress</span><span class="kanban-count" id="kanbanCount-progress">0</span></div>
+            <div class="kanban-col-list" id="kanban-progress"></div>
+          </div>
+          <div class="kanban-column kcol-waiting" data-col="waiting">
+            <div class="kanban-col-header" title="Waiting for parts"><span>Waiting</span><span class="kanban-count" id="kanbanCount-waiting">0</span></div>
+            <div class="kanban-col-list" id="kanban-waiting"></div>
+          </div>
+          <div class="kanban-column kcol-completed" data-col="completed">
+            <div class="kanban-col-header" title="Completed in the last 7 days, not yet invoiced"><span>Completed</span><span class="kanban-count" id="kanbanCount-completed">0</span></div>
+            <div class="kanban-col-list" id="kanban-completed"></div>
+          </div>
+          <div class="kanban-column kcol-invoiced" data-col="invoiced">
+            <div class="kanban-col-header" title="Invoiced in the last 7 days"><span>Invoiced</span><span class="kanban-count" id="kanbanCount-invoiced">0</span></div>
+            <div class="kanban-col-list" id="kanban-invoiced"></div>
+          </div>
+        </div>
+      </div>
+      
+    </div>
+
+    <div class="dash-panel hidden" id="shop-dispatch">
+      <div class="rec-toolbar disp-toolbar"><span id="dispatchReq"></span><span class="meta" id="dispatchUpdated"></span></div>
+      <div class="disp-grid">
+        <div class="disp-col"><div class="disp-col-head">Road calls</div><div id="dispatchCalls"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div></div></div></div>
+        <div class="disp-map-wrap"><div id="dispatchMap" class="disp-map"></div></div>
+        <div class="disp-col" id="dispatchMechs"></div>
+      </div>
+    </div>
+
+    <div class="dash-panel hidden" id="shop-floor">
+      <div class="rec-toolbar floor-toolbar"><span class="meta" id="floorUpdated"></span><button type="button" class="ghost-btn" id="floorTvBtn">TV mode</button></div>
+      <div id="floorBoard"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w50"></span><span class="skel w25"></span></div></div></div>
+    </div>
+
+    <div class="dash-panel hidden" id="shop-integrations">
+      <div id="integrationsBox"></div>
+    </div>
+
+    <div class="dash-panel hidden" id="shop-vin">
+      <div class="section" id="vinBox"></div>
+    </div>
+    <div class="dash-panel hidden" id="shop-pastdue">
+      <div class="section" id="overdueBox"></div>
+    </div>
+    <div class="dash-panel hidden" id="shop-schedule"></div>
+    <div class="dash-panel hidden" id="shop-requests">
+      <div class="section" id="requestLinkSection"><div class="card">
+        <h3 style="margin-bottom:6px;">Your request link</h3>
+        <p class="meta" style="margin-bottom:12px;">Share this with customers — they can request service without needing an account. No pricing shown, just their info and what's wrong.</p>
+        <div class="address-search">
+          <input type="text" id="requestLinkDisplay" readonly aria-label="Your request link">
+          <button type="button" id="copyRequestLinkBtn">Copy link</button>
+        </div>
+      </div>
+      </div>
+      <div class="section">
+        <div class="section-head"><h2>Incoming requests</h2><button type="button" class="ghost-btn" id="reqBackBtn">← Work orders</button></div>
+        <p class="meta" style="margin-bottom:16px;">Submitted through your request link — accept one to start a real job, or decline it.</p>
+        <div class="job-list" id="workRequestsList"></div>
+      </div>
+    </div>
+
+    <div class="dash-panel hidden" id="shop-jobs">
+      <div class="rec-toolbar wo-toolbar">
+        <input type="search" id="woFilterText" placeholder="Filter by WO #, customer, unit, complaint" aria-label="Filter work orders">
+        <select id="woFilterGroup" aria-label="Show"><option value="open">Open</option><option value="waiting">Waiting (approval or parts)</option><option value="roadside">Roadside</option><option value="inshop">In shop</option><option value="done">Completed</option><option value="stale">No activity 7+ days</option><option value="toinvoice">Finished, not invoiced</option><option value="all">All</option></select>
+        <select id="woFilterTech" aria-label="Technician"><option value="">All technicians</option></select>
+        <button type="button" class="ghost-btn" id="woRequestsBtn">Requests <span class="wo-req-count" id="woReqCount"></span></button>
+        <button type="button" id="woNewBtn">+ New work order</button>
+      </div>
+      <div id="woCreateBox" class="hidden wo-create"><div class="card new-job-form">
+            <h3 id="njTitle">New road service work order</h3>
+            <div class="field nj-type">
+              <label id="njTypeLabel">What kind of job is this?</label>
+              <div class="kind-toggle nj-type-pick" role="radiogroup" aria-labelledby="njTypeLabel">
+                <button type="button" class="kind-toggle-btn active" data-jobtype="mobile" id="jobTypeMobileBtn" role="radio" aria-checked="true"><b>Road service</b><span>A mechanic drives to the unit</span></button>
+                <button type="button" class="kind-toggle-btn" data-jobtype="inshop" id="jobTypeInshopBtn" role="radio" aria-checked="false"><b>In-shop service</b><span>The unit comes to your shop</span></button>
+              </div>
+              <p class="nj-type-now" id="njTypeNow" aria-live="polite">You are creating a <b>road service</b> work order.</p>
+            </div>
+            <div class="field"><label for="njCustomer">Customer / company</label>
+              <input type="text" id="njCustomer" list="companyList" placeholder="e.g. FedEx">
+              <datalist id="companyList"></datalist>
+            </div>
+            <div class="rec-grid">
+              <div class="field"><label for="njVehicle">Unit number</label><input type="text" id="njVehicle" list="unitList" placeholder="e.g. 7790"><datalist id="unitList"></datalist></div>
+              <div class="field"><label for="njUnitType">Unit type</label><select id="njUnitType"><option value="trailer">Trailer</option><option value="truck">Truck</option><option value="other">Other</option></select></div>
+            </div>
+            <div class="field"><label for="njIssue">Customer complaint</label><textarea id="njIssue" rows="3" placeholder="e.g. Grinding noise when braking, right rear"></textarea></div>
+            <div class="field"><label for="njMechanic">Assign mechanic</label><select id="njMechanic"></select></div>
+            <details class="nj-more"><summary>More details <span class="meta">priority, drivable, safety, VIN, fleet account</span></summary>
+            <div class="rec-grid">
+              <div class="field"><label for="njPriority">Priority</label><select id="njPriority"><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option><option value="low">Low</option></select></div>
+              <div class="field"><label for="njDrivable">Drivable?</label><select id="njDrivable"><option value="">Unknown</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+            </div>
+            <label class="rec-check"><input type="checkbox" id="njSafety"> Safety issue (brakes, tires, lights, coupling…)</label>
+              <div class="nj-vin"><div class="field rec-span"><label>VIN (optional)</label><div class="vin-row"><input type="text" id="njVin" maxlength="18" class="mono" placeholder="Scan or type — fills the truck's details" autocapitalize="characters"><button type="button" class="ghost-btn" id="njVinScan">Scan</button><button type="button" class="ghost-btn" id="njVinDecode">Decode</button></div><p class="vin-msg" id="njVinMsg"></p></div></div>
+            <div class="field"><label for="njFleet">Fleet customer account (optional)</label><select id="njFleet"><option value="">No fleet account (only your shop sees it)</option></select><p class="meta" style="margin-top:4px;">Only the fleet you pick here can see this job and track the mechanic.</p></div>
+            </details>
+            <div class="field" id="njLocationField">
+              <label>Breakdown location</label>
+              <div class="address-search" style="position:relative;">
+                <input type="text" id="addressInput" placeholder="Start typing a street address..." autocomplete="off">
+                <button type="button" id="addressSearchBtn">Find</button>
+                <div class="address-suggestions hidden" id="addressSuggestions"></div>
+              </div>
+              <div class="pin-map" id="pinMap"></div>
+              <div class="pin-hint" id="pinHint">Start typing and pick the exact match from the list, or click the map to drop a pin directly.</div>
+            </div>
+            <p class="meta hidden" id="njInshopNote">No location needed — this job stays at the shop, so there's nothing to track on the map.</p>
+            <button id="createJobBtn">Create work order</button>
+          </div></div>
+      <div id="woList" class="wo-list"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w50"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w65"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div></div></div>
+      <div class="section">
+        <div class="section-head"><h2>Recently completed</h2></div>
+          <div class="job-list" id="shopHistoryList"></div>
+      </div>
+    </div>
+
+    <div class="dash-panel hidden" id="shop-customers">
+      <div class="rec-toolbar">
+        <input type="search" id="customersSearch" placeholder="Search by name, contact, phone, email" aria-label="Search customers">
+        <label class="rec-check"><input type="checkbox" id="customersShowInactive"> Show inactive</label>
+        <span class="meta" id="customersCount"></span>
+        <button type="button" id="addCustomerBtn">Add customer</button>
+      </div>
+      <div id="customerFormBox" class="hidden"></div>
+      <div class="rec-list" id="customersList"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w50"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w65"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div></div></div>
+    </div>
+
+    <div class="dash-panel hidden" id="shop-units">
+      <div class="rec-toolbar">
+        <input type="search" id="unitsSearch" placeholder="Search by unit, VIN, plate, customer, RO or invoice number" aria-label="Search units">
+        <label class="rec-check"><input type="checkbox" id="unitsShowInactive"> Show inactive</label>
+        <span class="meta" id="unitsCount"></span>
+        <button type="button" class="ghost-btn" id="unitsQrBtn">QR stickers</button>
+        <button type="button" id="addUnitBtn">Add unit</button>
+      </div>
+      <div id="dueBox" class="fc-due"></div>
+      <div id="unitFormBox" class="hidden"></div>
+      <div class="rec-list" id="unitsList"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w50"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w65"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div></div></div>
+    </div>
+
+    <div class="dash-panel hidden" id="shop-inspections">
+      <div class="rec-toolbar">
+        <input type="search" id="inspSearch" placeholder="Search by unit, customer, RO number, checklist" aria-label="Search inspections">
+        <label class="rec-check"><input type="checkbox" id="inspOnlyRepairs"> Only with repair findings</label>
+        <span class="meta" id="inspCount"></span>
+      </div>
+      <div class="rec-list" id="inspectionsList"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w50"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w65"></span><span class="skel w25"></span></div></div></div>
+      <div class="section-head" style="margin-top:28px;"><h2>Checklists</h2></div>
+      <div class="rec-toolbar"><span class="meta">Built-in checklists can be duplicated and then edited to fit your shop.</span><button type="button" id="newTemplateBtn">New checklist</button></div>
+      <div id="templateFormBox" class="hidden"></div>
+      <div class="rec-list" id="templatesList"></div>
+    </div>
+
+    <div class="dash-panel hidden" id="shop-time">
+      <div class="rec-toolbar">
+        <select id="timeRange" aria-label="Period"><option value="today">Today</option><option value="7" selected>Last 7 days</option><option value="30">Last 30 days</option><option value="custom">Custom…</option></select>
+        <span id="timeCustom" class="hidden"><input type="date" id="timeFrom" aria-label="From"> – <input type="date" id="timeTo" aria-label="To"></span>
+        <select id="timeMechanic" aria-label="Mechanic"><option value="">All mechanics</option></select>
+        <button type="button" class="ghost-btn" id="timeCsvBtn">Download CSV</button>
+        <button type="button" id="addTimeBtn">Add time</button>
+      </div>
+      <div class="time-summary" id="timeSummary"></div>
+      <div id="attendanceBox" class="section"></div>
+      <div id="timeFormBox" class="hidden"></div>
+      <div class="section-head" style="margin-top:20px;"><h2>Entries</h2></div>
+      <div id="timeEntriesList"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w50"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w65"></span><span class="skel w25"></span></div></div></div>
+    </div>
+
+    <div class="dash-panel hidden" id="shop-history">
+      <div class="section">
+        <div class="section-head"><h2>Completed work</h2><span class="meta" id="cwSummary"></span></div>
+        <div class="fd-bar">
+          <input type="search" id="historySearchInput" class="fd-search" placeholder="Search customer, unit, WO #, invoice #, problem — or type a date like 03.03.2026" aria-label="Search completed work" autocomplete="off">
+          <select id="historyTypeFilter" aria-label="Filter by type">
+            <option value="">All service types</option>
+            <option value="mobile">Mobile / dispatch</option>
+            <option value="inshop">In-shop</option>
+          </select>
+        </div>
+        <div class="fd-dates" id="cwDates"></div>
+        <div class="fd-active" id="cwActive"></div>
+        <div class="cw-wrap"><table class="cw-table"><thead><tr><th>Work order</th><th>Customer · Unit</th><th>What was done</th><th>Invoice</th><th class="num">Amount</th></tr></thead><tbody id="fullHistoryList"></tbody></table></div>
+        <button id="historyLoadMoreBtn" class="btn-ghost hidden" style="margin-top:14px;">Load more</button>
+        <div class="empty-note hidden" id="historyEndNote">That's everything for this search.</div>
+      </div>
+    </div>
+
+    <div class="dash-panel hidden" id="shop-messages"><div id="inboxRoot" class="ib-root"><p class="meta">Open this page to see customer messages.</p></div></div>
+    <div class="dash-panel hidden" id="shop-invoices">
+      <div class="section">
+        <div class="section-head"><h2>Estimates &amp; invoices</h2><span class="meta" id="docSummary"></span><button type="button" class="ghost-btn" id="docNewBtn">+ New estimate or invoice</button></div>
+        <nav class="fleet-tabs doc-tabs" id="docTabs" aria-label="Show"></nav>
+        <div class="fd-bar"><input type="search" id="docSearch" class="fd-search" placeholder="Search number, customer or unit — or type a date like 03.03.2026" aria-label="Search estimates and invoices" autocomplete="off"></div>
+        <div class="fd-dates" id="docDates"></div>
+        <div class="fd-active" id="docActive"></div>
+        <div class="cw-wrap"><table class="cw-table doc-table"><thead><tr><th>Number</th><th>Customer</th><th>Date</th><th>Status</th><th class="num">Total</th><th></th></tr></thead><tbody id="invoiceList"></tbody></table></div>
+        <button id="docLoadMore" class="btn-ghost hidden" style="margin-top:14px;">Load more</button>
+      </div>
+      <div id="docNewBox" class="hidden"><div class="card new-job-form">
+            <h3 id="invFormTitle">New estimate or invoice</h3>
+            <div class="field">
+              <label>Type</label>
+              <div class="kind-toggle">
+                <button type="button" class="kind-toggle-btn active" data-kind="invoice" id="kindInvoiceBtn">Invoice</button>
+                <button type="button" class="kind-toggle-btn" data-kind="estimate" id="kindEstimateBtn">Estimate</button>
+              </div>
+            </div>
+            <div class="field"><label for="invCustomerName">Customer name</label><input type="text" id="invCustomerName" list="companyList" autocomplete="off" placeholder="e.g. FedEx"></div>
+            <div class="field"><label for="invCustomerAddress">Customer address (optional)</label><textarea id="invCustomerAddress" rows="2" placeholder="Company legal address for billing"></textarea></div>
+            <div class="field"><label for="invUnitNumber">Unit number (optional)</label><input type="text" id="invUnitNumber" placeholder="e.g. TR-4521"></div>
+            <div class="field"><label for="invJobSelect">Link to a job (optional)</label><select id="invJobSelect"><option value="">— No linked job —</option></select></div>
+            <div class="field">
+              <label for="invItemPicker">Line items</label>
+              <select id="invItemPicker" style="margin-bottom:8px;"><option value="">+ Add from price list...</option></select>
+              <div id="invItemRows"></div>
+              <button type="button" class="text-btn" id="addInvItemBtn">+ Add line item</button>
+            </div>
+            <div class="inv-total-row">Total: <b id="invTotalDisplay">$0.00</b></div>
+            <div class="field"><label for="invNotes">Notes (optional)</label><textarea id="invNotes" rows="2" placeholder="e.g. Net 30 — thank you for your business"></textarea></div>
+            <button id="createInvoiceBtn">Save invoice</button>
+          </div></div>
+    </div>
+
+    <div class="dash-panel hidden" id="shop-inventory">
+      <div id="invRoot"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w50"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w65"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div></div></div>
+    </div>
+
+    <div class="dash-panel hidden" id="shop-billing">
+      <div class="section hidden" id="exportBox"></div>
+      <div class="section hidden" id="mfaBox"></div>
+      <div class="section">
+        <div class="section-head"><h2>Billing info</h2></div>
+        <p class="meta" style="margin:-4px 0 16px;">This appears on every invoice you send — logo, address, and how customers should pay you.</p>
+        <div class="card new-job-form set-form" id="billingCard">
+          <h3 class="set-h">Company</h3>
+          <div class="set-grid">
+          <div class="field">
+            <label>Logo</label>
+            <div style="display:flex;align-items:center;gap:12px;">
+              <img id="billingLogoPreview" src="" alt="" style="width:56px;height:56px;object-fit:contain;border-radius:8px;background:rgba(255,255,255,0.06);display:none;">
+              <input type="file" id="billingLogoInput" accept="image/png,image/jpeg">
+            </div>
+          </div>
+          <div id="mailAddressBox"></div>
+          <div class="field"><label for="billingEmail">Billing email</label><input type="email" id="billingEmail" placeholder="billing@yourshop.com"></div>
+          <div class="field"><label for="billingPhone">Phone number</label><input type="text" id="billingPhone" placeholder="(555) 123-4567"></div>
+          <div class="set-wide"><div class="field"><label for="billingAddress">Shop address</label><textarea id="billingAddress" rows="2" placeholder="123 Main St, City, ST 12345"></textarea></div></div>
+          </div>
+          <h3 class="set-h">Invoices</h3>
+          <div class="set-grid">
+          <div class="field"><label for="billingPaymentInstructions">Payment methods</label><textarea id="billingPaymentInstructions" rows="3" placeholder="e.g. Zelle: billing@yourshop.com&#10;Check payable to Your Shop LLC&#10;Net 30 from invoice date"></textarea></div>
+          <div class="field"><label for="billingInvoiceTerms">Warranty &amp; terms on every invoice</label><textarea id="billingInvoiceTerms" rows="4" maxlength="2000" placeholder="e.g. All parts and labor are warranted for 12 months or 12,000 miles, whichever comes first. Warranty does not cover misuse or accident damage. Customer-supplied parts are not warranted."></textarea><p class="meta">Printed at the bottom of every invoice and estimate. A repair's own warranty (months / miles) is set on its work order and prints above this.</p></div>
+          <div class="field"><label for="billingReviewLink">Review link (optional)</label><input type="text" id="billingReviewLink" placeholder="Your Google Business review link"><p class="meta">Your review page link (e.g. Google). Review requests use it (Customer updates).</p></div>
+          <div class="set-note"><p class="meta">How invoices and estimates look (layout, colour, logo, what is printed, including the repair story) is in <button type="button" class="link" data-settab="style">Document style</button>.</p></div>
+          </div>
+          <h3 class="set-h">Rates &amp; fees</h3>
+          <div class="set-grid set-3">
+          <div class="field"><label for="billingTaxRate">Default sales tax rate (%)</label><input type="number" id="billingTaxRate" min="0" max="30" step="0.001" inputmode="decimal" placeholder="e.g. 7.75"><p class="meta">Used to pre-fill new estimates. Tax-exempt customers start at 0%.</p></div>
+          <div class="field"><label for="billingLaborRate">Labor rate ($ per hour)</label><input type="number" id="billingLaborRate" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 135"></div>
+          <div class="field" id="billingCardFeeField"><label for="billingCardFee">Card fee (%)</label><input type="number" id="billingCardFee" min="0" max="10" step="0.01" inputmode="decimal" placeholder="e.g. 3.5">
+            <p class="meta">When a customer pays by card. It is added to the invoice as its own line ("Card fee"), worked out from the invoice total, and the customer sees it. Leave empty or 0 for no card fee.</p></div>
+          </div>
+          <div class="field set-fees hidden" id="billingFeesField"><label>Your fees</label>
+            <p class="meta">Percent fees you can add to an invoice, such as a card fee or an EFS fee. Each one is its own line the customer sees, worked out from the work (never a fee on a fee). Leave the percent empty for no fee.</p>
+            <div class="fee-head" aria-hidden="true"><span>Name</span><span>Percent</span><span>Offer it when paid by</span><span></span></div>
+            <div id="billingFees" class="fee-rows"></div>
+            <button type="button" class="ghost-btn" id="billingFeeAdd">+ Add a fee</button></div>
+          <button id="saveBillingProfileBtn">Save billing info</button>
+        </div>
+      </div>
+      <div id="notifySettings"></div>
+      <div id="reminderSettings" class="section"></div>
+      <div id="summarySettings" class="section"></div>
+      <div id="stdJobsBox" class="section"></div>
+      <div id="tvLinkBox" class="section"></div>
+      <div id="baySettings"></div>
+      <div id="docStyleBox" class="section ds-box"></div>
+    </div>
+
+    <div class="dash-panel hidden" id="shop-team">
+      <div class="section">
+        <div class="card">
+          <h3 style="font-family:var(--font-display); font-size:0.92rem; margin-bottom:6px;">Your invite code</h3>
+          <p style="font-size:0.8rem; color:var(--ink-soft); margin-bottom:10px;">Share this with the next mechanic or fleet manager you want to join. It's single-use — it automatically changes as soon as someone signs up with it, so you'll always need the latest code shown here.</p>
+          <div class="invite-code-box" id="inviteCodeBox"><span class="skel w40" role="status" aria-label="Loading"></span></div>
+          <button class="text-btn" id="regenerateInviteBtn" style="margin-top:10px;">Generate a new code now</button>
+        </div>
+        <div class="card" style="margin-top:18px;">
+          <h3 style="font-family:var(--font-display); font-size:0.92rem; margin-bottom:12px;">Team</h3>
+          <div id="teamList"></div>
+          <div id="skillsEditor" class="hidden" style="margin-top:14px;"></div>
+          <div id="teamRoles"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="dash-panel hidden" id="shop-trash"><div id="trashRoot" class="tr-root"><p class="meta">Open this page to see what was deleted.</p></div></div>
+    <div class="dash-panel hidden" id="shop-finance"><div id="finRoot" class="fin-root"><p class="meta">Open this page to see your finances.</p></div></div>
+
+    <div class="dash-panel hidden" id="shop-analytics">
+      <div id="anRoot">
+        <div class="rec-toolbar an-toolbar">
+          <div class="fleet-tabs an-ranges" id="anRanges">
+            <button type="button" class="fleet-tab" data-r="today">Today</button>
+            <button type="button" class="fleet-tab" data-r="7">7 days</button>
+            <button type="button" class="fleet-tab active" data-r="30">30 days</button>
+            <button type="button" class="fleet-tab" data-r="90">90 days</button>
+            <button type="button" class="fleet-tab" data-r="year">This year</button>
+            <button type="button" class="fleet-tab" data-r="custom">Custom</button>
+          </div>
+          <span id="anCustom" class="hidden"><input type="date" id="anFrom" aria-label="From"> – <input type="date" id="anTo" aria-label="To"> <button type="button" class="ghost-btn" id="anApply">Show</button></span>
+          <button type="button" class="ghost-btn an-pay-btn" id="anPayBtn">Mechanic pay</button>
+        </div>
+        <div id="anOut"><p class="meta">Open this tab to calculate.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FLEET MANAGER ================= -->
+  <div id="fleetView" class="hidden">
+    <div class="hint-banner" id="fleetHint"></div>
+    <nav class="dash-tabs fleet-nav" aria-label="Fleet portal">
+      <div class="nav-group">Overview</div>
+      <button type="button" class="dash-tab fleet-tab active" data-ftab="dash" title="Dashboard" aria-current="page"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Dashboard</span></button>
+      <button type="button" class="dash-tab fleet-tab" data-ftab="repairs" title="Repairs"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span class="nav-label">Repairs</span></button>
+      <button type="button" class="dash-tab fleet-tab" data-ftab="units" title="Units"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="7" width="13" height="10" rx="1"/><path d="M14 10h4l3 3v4h-7"/><circle cx="5.5" cy="18.5" r="1.8"/><circle cx="17.5" cy="18.5" r="1.8"/></svg><span class="nav-label">Units</span></button>
+      <button type="button" class="dash-tab fleet-tab" data-ftab="history" title="History"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg><span class="nav-label">History</span></button>
+      <button type="button" class="dash-tab fleet-tab" data-ftab="invoices" title="Invoices"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h8M8 9h2"/></svg><span class="nav-label">Invoices</span></button>
+      <div class="nav-group">Shops</div>
+      <button type="button" class="dash-tab fleet-tab" data-ftab="vin" title="VIN lookup"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/></svg><span class="nav-label">VIN lookup</span></button>
+      <button type="button" class="dash-tab fleet-tab" data-ftab="shops" title="My shops"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg><span class="nav-label">My shops</span></button>
+      <button type="button" class="dash-tab fleet-tab" data-ftab="findshops" title="Find shops"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg><span class="nav-label">Find shops</span></button>
+    </nav>
+
+    <div class="fleet-panel" id="fp-dash">
+      <div class="fleet-stats" id="fleetStats"></div>
+      <div class="section-head" style="margin-top:22px;"><h2>Needs your attention</h2></div>
+      <div id="fleetAttention"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div></div></div>
+    </div>
+
+    <div class="fleet-panel hidden" id="fp-repairs">
+      <div class="section-head"><h2>Active repairs</h2></div>
+      <div id="fleetJobs"></div>
+    </div>
+
+    <div class="fleet-panel hidden" id="fp-units">
+      <div class="rec-toolbar"><input type="search" id="fleetUnitSearch" placeholder="Search by unit number, VIN, plate, type, shop" aria-label="Search units"></div>
+      <div id="fleetUnitDetail" class="hidden"></div>
+      <div class="rec-list" id="fleetUnits"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w50"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w65"></span><span class="skel w25"></span></div></div></div>
+    </div>
+
+    <div class="fleet-panel hidden" id="fp-findshops"></div>
+    <div class="fleet-panel hidden" id="fp-vin"></div>
+    <div class="fleet-panel hidden" id="fp-history">
+      <div class="section-head"><h2>Completed repairs</h2></div>
+      <div id="fleetHistory"></div>
+    </div>
+
+    <div class="fleet-panel hidden" id="fp-invoices">
+      <div class="section-head"><h2>Estimates &amp; invoices</h2></div>
+      <div id="fleetInvoices"><div class="skel-wrap" role="status" aria-busy="true" aria-label="Loading"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w40"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w75"></span><span class="skel w25"></span></div><div class="skel-row"><span class="skel w50"></span><span class="skel w25"></span></div></div></div>
+    </div>
+
+    <div class="fleet-panel hidden" id="fp-shops">
+      <div class="card" style="margin-bottom:22px;">
+      <h3 style="font-family:var(--font-display); font-size:0.92rem; margin-bottom:6px;">Your shops</h3>
+      <p style="font-size:0.8rem; color:var(--ink-soft); margin-bottom:10px;">Find a shop under <b>Find shops</b>, then ask it for its fleet code to become a regular customer. Join as many shops as you use — you'll see all your units in one place.</p>
+      <div id="fleetShopList" style="margin-bottom:12px;"></div>
+      <div class="address-search">
+        <input type="text" id="fleetAddShopCode" placeholder="Enter the shop's fleet code (starts with F)" aria-label="Shop fleet code" autocapitalize="characters">
+        <button type="button" id="fleetAddShopBtn">Join</button>
+      </div>
+      <div class="auth-error" id="fleetAddShopError"></div>
+    </div>
+      <div class="section-head"><h2>Request service</h2></div>
+      <div id="fleetShopActions"></div>
+    </div>
+  </div>
+
+  <!-- ================= ADMIN ================= -->
+  <div id="adminView" class="hidden">
+    <nav class="dash-tabs" aria-label="Admin">
+      <button class="dash-tab active" data-target="admin-overview" title="Overview" aria-current="page"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Overview</span></button>
+      <div class="nav-group">Shops and people</div>
+      <button class="dash-tab" data-target="admin-shops" title="Shops"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v8h14v-8"/><path d="M10 21v-5h4v5"/></svg><span class="nav-label">Shops</span></button>
+      <button class="dash-tab" data-target="admin-usage" title="Usage"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span class="nav-label">Usage</span></button>
+      <button class="dash-tab" data-target="admin-accounts" title="Accounts"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="nav-label">Accounts</span></button>
+      <button class="dash-tab" data-target="admin-requests" title="Requests"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg><span class="nav-label">Requests</span> <span id="requestsBadge" class="req-badge hidden">0</span></button>
+      <button class="dash-tab" data-target="admin-messages" title="Email"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span class="nav-label">Email</span><span class="nav-badge hidden" aria-label="unread"></span></button>
+      <div class="nav-group">Sales</div>
+      <button class="dash-tab" data-target="admin-saleshub" data-saleshub title="Sales"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg><span class="nav-label">Sales</span></button>
+      <button class="dash-tab sales-sub" tabindex="-1" aria-hidden="true" data-target="admin-crm" title="Sales · Pipeline"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1"/><rect x="10" y="4" width="5" height="11" rx="1"/><rect x="17" y="4" width="4" height="7" rx="1"/></svg><span class="nav-label">Sales</span></button>
+      <button class="dash-tab sales-sub" tabindex="-1" aria-hidden="true" data-target="admin-sales" title="Sales · Calls"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.4 5.6a9 9 0 0 1 0 12.8"/></svg><span class="nav-label">Sales</span></button>
+      <button class="dash-tab sales-sub" tabindex="-1" aria-hidden="true" data-target="admin-demos" title="Sales · Calendar"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M9 15l2 2 4-4"/></svg><span class="nav-label">Sales</span></button>
+      <div class="nav-group">Phone and billing</div>
+      <button class="dash-tab" data-target="admin-lines" title="AI phone lines"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span class="nav-label">AI phone lines</span></button>
+      <button class="dash-tab" data-target="admin-subs" title="Subscriptions"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg><span class="nav-label">Subscriptions</span></button>
+      <div class="nav-group">Operations</div>
+      <button class="dash-tab" data-target="admin-jobs" title="Jobs"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg><span class="nav-label">Jobs</span></button>
+      <button class="dash-tab" data-target="admin-invoices" title="Invoices"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h8M8 9h2"/></svg><span class="nav-label">Invoices</span></button>
+      <button class="dash-tab" data-target="admin-vin" title="VIN lookup"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6M11 8v6"/></svg><span class="nav-label">VIN lookup</span></button>
+      <div class="nav-group">System</div>
+      <button class="dash-tab" data-target="admin-settings" title="Settings"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="nav-label">Settings</span></button>
+      <button class="dash-tab" data-target="admin-feedback" title="Feedback"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="nav-label">Feedback</span><span class="nav-badge hidden" id="feedbackBadge"></span></button>
+      <button class="dash-tab" data-target="admin-errors" title="Errors"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3.1l-8-14a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg><span class="nav-label">Errors</span> <span id="errorsBadge" class="req-badge hidden">0</span></button>
+      <button type="button" class="nav-foot nav-install hidden" title="Install the Relay app"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg><span class="nav-label">Install app</span></button>
+      <button type="button" class="nav-foot nav-help" title="Help &amp; support"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span class="nav-label">Help &amp; support</span></button>
+    </nav>
+
+    <div class="dash-panel" id="admin-overview">
+      <div class="stat-strip" id="adminStats"></div>
+      <div class="admin-ov-grid">
+        <div class="section" id="adminOvShops"></div>
+        <div class="section" id="adminOvLines"></div>
+      </div>
+      <div class="section" id="adminOvAttention"></div>
+    </div>
+
+    <div class="dash-panel hidden" id="admin-shops">
+      <div class="section" id="adminShopsBox"></div>
+    </div>
+
+    <div class="dash-panel hidden" id="admin-usage">
+      <div class="section" id="adminUsageMain"></div>
+    </div>
+
+    <div class="dash-panel hidden" id="admin-demos">
+      <div class="sales-hubbar"></div>
+      <div class="section" id="adminDemoBox"></div>
+    </div>
+
+    <div class="dash-panel hidden" id="admin-crm">
+      <div class="sales-hubbar"></div>
+      <div class="section" id="adminCrmBox"></div>
+    </div>
+
+    <div class="dash-panel hidden" id="admin-sales">
+      <div class="sales-hubbar"></div>
+      <div class="section" id="adminSalesBox"></div>
+    </div>
+
+    <div class="dash-panel hidden" id="admin-lines">
+      <div class="section" id="adminLinesBox"></div>
+    </div>
+
+    <div class="dash-panel hidden" id="admin-messages"><div id="adminInboxRoot" class="ib-root"><p class="meta">Open this page to see Relay's email (douglas@relayfleet.us).</p></div></div>
+
+    <div class="dash-panel hidden" id="admin-requests">
+      <div class="section">
+        <div class="section-head"><h2>Pending company requests</h2></div>
+        <div id="adminRequests"></div>
+      </div>
+    </div>
+
+    <div class="dash-panel hidden" id="admin-vin">
+      <div id="adminVinHolder"></div>
+    </div>
+    <div class="dash-panel hidden" id="admin-settings">
+      <div class="section" id="adminSettingsBox"></div>
+    </div>
+    <div class="dash-panel hidden" id="admin-subs">
+      <div class="section" id="adminSubsBox"></div>
+    </div>
+    <div class="dash-panel hidden" id="admin-accounts">
+      <div class="section">
+        <div class="section-head"><h2>Current users</h2></div>
+        <div class="field" style="max-width:280px; margin-bottom:18px;">
+          <label for="accountsRoleFilter">Showing</label>
+          <select id="accountsRoleFilter">
+            <option value="mechanic">Mechanics</option>
+            <option value="fleet">Fleet managers</option>
+            <option value="shop">Shop owners</option>
+            <option value="admin">Admins</option>
+          </select>
+        </div>
+        <div id="adminAccounts"></div>
+      </div>
+    </div>
+
+    <div class="dash-panel hidden" id="admin-jobs">
+      <div class="section">
+        <div class="section-head"><h2>All jobs</h2></div>
+        <div class="job-list" id="adminJobList"></div>
+        <div class="section-head" style="margin-top:26px;"><h2>Completed history</h2></div>
+        <div class="job-list" id="adminHistoryList"></div>
+      </div>
+    </div>
+
+    <div class="dash-panel hidden" id="admin-invoices">
+      <div class="section">
+        <div class="section-head"><h2>All invoices</h2></div>
+        <p style="font-size:0.82rem; color:var(--ink-soft); margin-bottom:16px;">Every invoice across every company on Relay, most recent first. Read-only here — paid/unpaid status and sending stay with the shop that created each one.</p>
+        <div class="job-list" id="adminInvoiceList"></div>
+      </div>
+    </div>
+
+    <div class="dash-panel hidden" id="admin-feedback">
+      <div class="section" id="adminFeedbackBox"></div>
+    </div>
+    <div class="dash-panel hidden" id="admin-errors">
+      <div class="section">
+        <div class="section-head"><h2>Recent errors</h2></div>
+        <p style="font-size:0.82rem; color:var(--ink-soft); margin-bottom:16px;">Anything that breaks in a customer's browser shows up here automatically.</p>
+        <div id="adminErrors"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="completeToast" class="complete-toast hidden">
+    <div class="complete-toast-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div>
+    <div>
+      <div class="complete-toast-title">Job complete</div>
+      <div class="complete-toast-sub" id="completeToastSub"></div>
+    </div>
+  </div>
+
+</main>
+
+<footer>© 2026 Relay — Shop management and dispatch for truck and trailer repair · <a href="/terms.html">Terms</a> · <a href="/privacy.html">Privacy</a></footer>
+
+<script src="vendor-leaflet-1.9.4.js?v=1db10cdc26" defer></script>
+<script src="vendor-supabase-2.119.0.js?v=4bc1644cb4" defer></script>
+<div id="fatalError" style="display:none; position:fixed; top:70px; left:50%; transform:translateX(-50%); z-index:999; background:#FFEAE4; color:#C23A1E; border:1px solid #F3B7A8; padding:12px 18px; border-radius:10px; font-family:var(--font-mono); font-size:0.8rem; max-width:90vw; box-shadow:0 8px 24px rgba(0,0,0,0.12);"></div>
+<div id="roModal" class="modal-overlay ro-overlay hidden" role="dialog" aria-modal="true" aria-label="Work order">
+  <div class="modal-card ro-card">
+    <button class="modal-close" id="roClose" aria-label="Close">×</button>
+    <div id="roBody"></div>
+  </div>
+</div>
+<div id="inspModal" class="modal-overlay ro-overlay insp-overlay hidden" role="dialog" aria-modal="true" aria-label="Inspection">
+  <div class="modal-card ro-card insp-card">
+    <button class="modal-close" id="inspClose" aria-label="Close">×</button>
+    <div id="inspBody"></div>
+  </div>
+</div>
+<div id="estModal" class="modal-overlay ro-overlay est-overlay hidden" role="dialog" aria-modal="true" aria-label="Estimate">
+  <div class="modal-card ro-card est-card">
+    <button class="modal-close" id="estClose" aria-label="Close">×</button>
+    <div id="estBody"></div>
+  </div>
+</div>
+<div id="workModal" class="modal-overlay ro-overlay work-overlay hidden" role="dialog" aria-modal="true" aria-label="Work screen">
+  <div class="modal-card ro-card work-card">
+    <button class="modal-close" id="workClose" aria-label="Close">×</button>
+    <div id="workBody"></div>
+  </div>
+</div>
+<div id="unitModal" class="modal-overlay ro-overlay unit-overlay hidden" role="dialog" aria-modal="true" aria-label="Unit history">
+  <div class="modal-card ro-card unit-card">
+    <button class="modal-close" id="unitClose" aria-label="Close">×</button>
+    <div id="unitBody"></div>
+  </div>
+</div>
+<script src="old-ui-dialogs.js?v=d3c4c793d1" defer></script>
+<script src="old-dom-patch.js?v=e2d340749d" defer></script>
+<script src="old-schedule.js?v=434487356b" defer></script>
+<script src="old-live.js?v=d14d2a574d" defer></script>
+<script src="old-phoneline.js?v=bb1c26463d" defer></script>
+<script src="old-fmcsa-form.js?v=d1326b3a3a" defer></script>
+<script src="old-setup-gate.js?v=5769da0b03" defer></script>
+<script src="old-track-share.js?v=e9c22b7dcb" defer></script>
+<script src="old-wo-side.js?v=f349490875" defer></script>
+<script src="old-board-plus.js?v=ad9cef39e9" defer></script>
+<script src="old-tour.js?v=c10097940a" defer></script>
+<script src="old-header.js?v=b2756049d1" defer></script>
+<script src="old-nav-subs.js?v=2be83ed5ea" defer></script>
+<script src="old-route.js?v=df3522a548" defer></script>
+<script src="old-classic.js?v=bb1c094ac1" defer></script>
+<script src="old-script.js?v=a3ac4dc836" defer></script>
+<script src="old-ro.js?v=6877ce674d" defer></script>
+<script src="old-wo2.js?v=9ba1fdb2af" defer></script>
+<script src="old-insp.js?v=6ec88dab28" defer></script>
+<script src="old-est.js?v=0ed29eb9a0" defer></script>
+<script src="old-multi.js?v=38fe8f87c9" defer></script>
+<script src="old-credit.js?v=68829a97f5" defer></script>
+<script src="old-tech.js?v=8fc5618b28" defer></script>
+<script src="old-fleet.js?v=4c40e61bcd" defer></script>
+<script src="old-unit.js?v=a7ad463000" defer></script>
+<script src="old-inv.js?v=0d697fab9a" defer></script>
+<script src="old-partcat.js?v=d8085f5cf6" defer></script>
+<script src="old-analytics.js?v=ff888a4b45" defer></script>
+<script src="old-comms.js?v=4e847f1787" defer></script>
+<script src="old-roles.js?v=afaa48e502" defer></script>
+<div id="custModal" class="modal-overlay ro-overlay unit-overlay hidden" role="dialog" aria-modal="true" aria-label="Customer">
+  <div class="modal-card ro-card unit-card">
+    <button class="modal-close" id="custClose" aria-label="Close">×</button>
+    <div id="custBody"></div>
+  </div>
+</div>
+<script src="old-shop.js?v=ae4e8aa63b" defer></script>
+<script src="old-insights.js?v=3da33b84cc" defer></script>
+<script src="old-pagehead.js?v=02d2aa3703" defer></script>
+<script src="old-sale.js?v=a180c8e205" defer></script>
+<script src="old-navrail.js?v=2599923de9" defer></script>
+<script src="old-custpick.js?v=4a98229bce" defer></script>
+<script src="old-ops.js?v=6c3904d826" defer></script>
+<script src="old-pay.js?v=10a2864c13" defer></script>
+<script src="old-mechpay.js?v=7e16b86339" defer></script>
+<script src="old-story.js?v=01d79daf88" defer></script>
+<script src="old-finbank.js?v=f22d5e8479" defer></script>
+<script src="old-fleetcare.js?v=0a50979cea" defer></script>
+<script src="old-shopkit.js?v=b8bcfd1fd0" defer></script>
+<script src="old-inbox.js?v=688964ceb6" defer></script>
+<script src="old-mailconnect.js?v=fbeb9ebd18" defer></script>
+<script src="old-trash.js?v=7ba471bb7a" defer></script>
+<script src="old-glass2.js?v=ea3ca8870b" defer></script>
+<script src="old-docstyle.js?v=2d25783aec" defer></script>
+<script src="old-finance.js?v=3b8183f1de" defer></script>
+<script src="old-dispatch.js?v=d696d666d1" defer></script>
+<button type="button" id="assistFab" class="assist-fab hidden" aria-label="Ask Natasha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Ask Natasha</span></button>
+<div id="assistPanel" class="assist-panel hidden" role="dialog" aria-label="Ask Natasha">
+  <div class="assist-head"><b>Natasha</b><span class="meta">Your Relay assistant · answers from your shop's data</span><button type="button" class="text-btn" id="assistNew">New</button><button type="button" class="modal-close" id="assistClose" aria-label="Close">×</button></div>
+  <div class="assist-log" id="assistLog"></div>
+  <form class="assist-form" id="assistForm" autocomplete="off">
+    <button type="button" class="assist-mic" id="assistMic" aria-label="Speak your question"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <input id="assistInput" maxlength="2000" placeholder="e.g. Find the last brake repair on trailer 7790" aria-label="Your question">
+    <button type="submit" class="assist-send">Ask</button>
+  </form>
+</div>
+<script src="old-r4.js?v=fb9ecc6b46" defer></script>
+<script src="old-qbo.js?v=934ea997e8" defer></script>
+<div id="scanModal" class="modal-overlay ro-overlay hidden" role="dialog" aria-modal="true" aria-label="Scan vendor invoice">
+  <div class="modal-card ro-card scan-card">
+    <button class="modal-close" id="scanClose" aria-label="Close">×</button>
+    <div id="scanBody"></div>
+  </div>
+</div>
+<script src="old-assist.js?v=2ba7b10005" defer></script>
+<script src="old-scan.js?v=cb6a66aa69" defer></script>
+<script src="old-r6.js?v=56bb09176c" defer></script>
+<script src="old-profit.js?v=9284a0bb14" defer></script>
+<script src="old-loc.js?v=ce7e7e7ba6" defer></script>
+<script src="old-voice.js?v=9a61eb07c6" defer></script>
+<script src="old-pdfview.js?v=5b7d5bbe4e" defer></script>
+<script src="old-map.js?v=0cd2bd894c" defer></script>
+<script src="old-sheet.js?v=a06a81f102" defer></script>
+<script src="old-parts.js?v=78cb99fa19" defer></script>
+<script src="old-vin.js?v=c2fe2bff8f" defer></script>
+<script src="old-migrate.js?v=acd66e88ae" defer></script>
+<script src="old-training.js?v=13bdd37312" defer></script>
+<script src="old-ux.js?v=93aab6546a" defer></script>
+<script src="old-subs.js?v=6abde4f6ef" defer></script>
+<script src="old-nav.js?v=30a8ee2309" defer></script>
+<script src="old-safety.js?v=59cbe0a228" defer></script>
+<script src="old-offline.js?v=59b2632a55" defer></script>
+<script src="old-account.js?v=8b08c5fd91" defer></script>
+<script src="old-completed.js?v=8576c5a1b9" defer></script>
+<script src="old-docs.js?v=68688f9f46" defer></script>
+<script src="old-shop-tools.js?v=c335ed43dd" defer></script>
+<script src="old-lang.js?v=be41c8fd3a" defer></script>
+<script src="old-natasha.js?v=f224fb953e" defer></script>
+<script src="old-plans.js?v=f7908877c2" defer></script>
+<script src="old-landing.js?v=3270af1b1f" defer></script>
+<script src="old-pwa.js?v=d2673f834b" defer></script>
+
+</body>
+</html>
