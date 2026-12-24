@@ -137,7 +137,8 @@
 
 // v2.69: these shops sign in like everybody and then see the old version (/old.html, v2.47, tools/build-old-version.py).
 // Way back: take the shop out of the list. Not a security wall: the database decides who may see what.
-window.RELAY_OLD_SHOPS = ['59b5cf4b-99b3-4cf8-9071-b64fe257ad0a'];   // the test shop. GK (4aa169d3-a8b1-4172-b98f-bb55cdc5c603) is added after Douglas has checked it
+window.RELAY_OLD_SHOPS = ['4aa169d3-a8b1-4172-b98f-bb55cdc5c603',   // GK Truck Trailer Repair
+  '59b5cf4b-99b3-4cf8-9071-b64fe257ad0a'];   // Dustin LLC, Douglas's test shop
 window.relayGoOld = function(s){   // true = this person is on the way to the old version
   var yes = !!(s && RELAY_OLD_SHOPS.indexOf(s.orgId) >= 0 && (s.role === 'shop' || s.role === 'mechanic'));
   try { if(yes) localStorage.setItem('relay.old', '1'); else localStorage.removeItem('relay.old'); } catch(e){}
