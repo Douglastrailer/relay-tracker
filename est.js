@@ -380,7 +380,7 @@ function sendChecklist(cur, emailing){
 function showSendChecklist(miss){
   const box = document.getElementById('estCheck'); if(!box) return;
   if(!miss.length){ box.classList.add('hidden'); box.innerHTML = ''; return; }
-  box.classList.remove('hidden');
+  box.classList.remove('hidden'); setTimeout(() => { if(box.scrollIntoView) box.scrollIntoView({ block: 'center' }); }, 0);   // v2.70: never off the screen
   box.innerHTML = '<b>Before it can be sent:</b> ' + miss.map((m, i) => `<button type="button" class="text-btn est-check-item" data-i="${i}">${esc(m.msg)}</button>`).join(' · ');
   box.querySelectorAll('.est-check-item').forEach(b => b.onclick = () => {
     const m = miss[Number(b.dataset.i)];
@@ -390,11 +390,12 @@ function showSendChecklist(miss){
   });
 }
 // checks before sending; true = go ahead (a $0 invoice is sent only when the shop says it is meant to be $0)
-async function sendCheckOk(emailing){
+async function sendCheckOk(emailing, paying){
   const cur = estCurrent; if(!cur) return false;
   const miss = sendChecklist(cur, emailing);
   // feature 4: an invoice says who did the work (a mechanic, or None) before it is sent
-  if(cur.doc.kind === 'invoice' && typeof invoiceLaborAsked === 'function' && typeof mpCan === 'function' && mpCan() && !(await invoiceLaborAsked(cur.doc.id)))
+  // v2.70: not when a payment is taken on a draft: that question can wait until the invoice is sent
+  if(!paying && cur.doc.kind === 'invoice' && typeof invoiceLaborAsked === 'function' && typeof mpCan === 'function' && mpCan() && !(await invoiceLaborAsked(cur.doc.id)))
     miss.push({ msg: 'Which mechanic did the work', field: 'laborPick' });
   if(!estCurrent || estCurrent !== cur) return false;
   showSendChecklist(miss);
@@ -742,13 +743,13 @@ function addRecommendedLines(){
 function showEstError(msg){ const e = document.getElementById('estError'); if(e) e.textContent = msg; else relayNotice(msg, { kind: 'error' }); }
 
 // v2.39: a draft invoice is finalized without emailing anyone (the same step "Email invoice" takes: draft -> unpaid), so a
-// payment can be recorded at once. The same checks as before sending (customer, mechanic, a $0 total) still apply.
+// payment can be recorded at once. The same checks as before sending (customer, a line, a $0 total) apply, but not the mechanic (v2.70).
 async function finalizeDraftInvoice(){
   const cur = estCurrent;
   if(!cur || cur.doc.kind !== 'invoice') return false;
   if(cur.doc.status !== 'draft') return true;
   collectEditor();
-  if(!(await sendCheckOk(false)) || !estCurrent) return false;
+  if(!(await sendCheckOk(false, true)) || !estCurrent) return false;
   if(!(await saveEstimate()) || !estCurrent) return false;
   if(!(await relayConfirm({ title: relayFmt('Finalize the invoice?'), message: relayFmt('To take a payment the invoice is finalized. Nothing is emailed. You can still change it later with Edit.'), confirmText: relayFmt('Finalize') }))) return false;
   const id = estCurrent.doc.id;

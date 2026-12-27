@@ -24,7 +24,7 @@ function friendlyError(err, action){
     say = "There's no connection right now. Check your signal and try again.";
   } else if(/jwt|session|not authenticated|sign in|expired/.test(lower)){
     say = 'Your sign-in has ended. Sign in again to continue.';
-  } else if(code === 'P0001' || (!code && /^[A-Z][^_\n]{2,160}$/.test(raw) && !/violates|relation|column|syntax|constraint|duplicate key|null value|permission denied|function .* does not exist/i.test(raw))){
+  } else if(code === 'P0001' || code === 'P0120' || (!code && /^[A-Z][^_\n]{2,160}$/.test(raw) && !/violates|relation|column|syntax|constraint|duplicate key|null value|permission denied|function .* does not exist/i.test(raw))){
     // a sentence the app itself wrote for this case, such as "This inspection is finished." — shown exactly
     say = raw;
   } else {
