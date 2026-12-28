@@ -29,17 +29,21 @@ function wdStatus(d, withInvoice){   // [colour, words]
 const wdTag = (d) => { const [c, l] = wdStatus(d); return `<span class="wd-t${c ? ' is-' + c : ''}">${esc(WD(l))}</span>`; };
 
 // ---------------- the paper: the PDF the customer gets, drawn in any box ----------------
-const wdPdfs = new Map();   // a paper looked at a moment ago shows at once
+const wdPdfs = new Map();   // a paper looked at (or, v2.71, asked for in advance) a moment ago shows at once: { ask: the request, ready }
 function wdPdfForget(id){ if(id == null) wdPdfs.clear(); else wdPdfs.delete(Number(id)); }
 async function wdBlob(id){
-  const c = wdPdfs.get(Number(id)); if(c && Date.now() - c.at < 90000) return c.blob;
-  const blob = await fetchInvoicePdfBlob(id);
+  id = Number(id); const c = wdPdfs.get(id); if(c && Date.now() - c.at < 90000) return c.ask;   // also while it is on its way: never asked for twice
+  if(typeof loadPdfJs === 'function') loadPdfJs().catch(() => {});   // the reader loads at the same time, not after the paper
   if(wdPdfs.size > 15) wdPdfs.delete(wdPdfs.keys().next().value);
-  wdPdfs.set(Number(id), { blob, at: Date.now() }); return blob;
+  const n = { at: Date.now(), ready: false }; n.ask = fetchInvoicePdfBlob(id).then(b => { n.ready = true; return b; }, e => { if(wdPdfs.get(id) === n) wdPdfs.delete(id); throw e; });
+  wdPdfs.set(id, n); return n.ask;
 }
+// v2.71: the paper of a row is asked for when the mouse rests on it (or a finger touches it), and the next one while you read this one
+const wdRowDoc = r => { const d = r && (r.inv && r.inv.status !== 'void' ? r.inv : r.est || r.inv); return d ? Number(d.id) : null; };
+function wdAhead(r){ const id = wdRowDoc(r), net = navigator.connection; if(!id || (net && net.saveData)) return; wdBlob(id).catch(() => {}); }
 async function wdPaper(box, id){
   const mine = box.dataset.paper = id + '-' + (wdPaper.n = (wdPaper.n || 0) + 1), on = () => box.isConnected && box.dataset.paper === mine;
-  if(!wdPdfs.has(Number(id))) box.innerHTML = `<div class="wd-wait" role="status"><span class="scan-spin"></span>${esc(WD('Getting the document…'))}</div>`;
+  if(!(wdPdfs.get(Number(id)) || {}).ready) box.innerHTML = `<div class="wd-wait" role="status"><span class="scan-spin"></span>${esc(WD('Getting the document…'))}</div>`;
   try { const blob = await wdBlob(id); if(on()) await renderPdfInto(box, blob, on); }
   catch(e){ if(on()){ box.innerHTML = `<div class="wd-wait"><b>${esc(WD('The document could not be shown here.'))}</b><span class="meta">${esc(e && e.message ? e.message : '')}</span><button type="button" class="ghost-btn" data-again>${esc(WD('Try again'))}</button></div>`; box.querySelector('[data-again]').onclick = () => wdPaper(box, id); } }
 }
@@ -82,11 +86,13 @@ function wdRail(box, c){
     : x.status === 'paid' ? (x.paid_at ? WD('Paid {d}', { d: wdDay(x.paid_at) }) : '') : ['unpaid', 'sent'].includes(x.status) ? WD('Owes {m}', { m: wdMoney(wdOwes(x)) }) + (x.due_date ? ' · ' + WD('due {d}', { d: wdDay(x.due_date) }) : '') : '';
   const card = (x, k, label) => x ? `<button type="button" class="wd-card${k === kind ? ' is-on' : ''}" data-wdkind="${k}" aria-pressed="${k === kind}"><span class="wd-l">${esc(WD(label))}</span><b class="wd-no">${esc(x.doc_number || '#' + x.id)}</b>${wdTag(x)}<b class="wd-sum">${wdMoney(x.total)}</b>${info(x) ? `<span class="wd-i">${esc(info(x))}</span>` : ''}</button>`
     : `<div class="wd-card is-none"><span class="wd-l">${esc(WD(label))}</span><b class="wd-no">${esc(WD('Not made yet'))}</b>${k === 'invoice' && make ? `<button type="button" class="wd-pri" id="wdMake">${esc(WD('Make the invoice'))}</button>` : ''}</div>`;
-  const owe = d.kind === 'invoice' && ['unpaid', 'sent'].includes(d.status), send = wdCanSend(d) && !closed, change = wdCanChange(d, live, closed), why = wdWhy(d, live);
+  const owe = d.kind === 'invoice' && ['unpaid', 'sent'].includes(d.status), send = wdCanSend(d) && !closed,
+    pay = owe || (d.kind === 'invoice' && d.status === 'draft' && Number(d.total) > 0 && !closed && (typeof can !== 'function' || can('billing'))),   // v2.71: a draft takes a payment too (wo3PayWindow asks to finalize it first)
+    change = wdCanChange(d, live, closed), why = wdWhy(d, live);
   const del = (typeof canDeleteDocs !== 'function' || canDeleteDocs()) && !(Number(d.credited_amount) > 0) && !(d.kind === 'estimate' && live);
   box.innerHTML = `${job || est ? card(est, 'estimate', 'Estimate') : ''}${card(inv && !(inv.status === 'void' && make) ? inv : null, 'invoice', 'Invoice')}
     <div class="wd-acts">${send ? `<button type="button" class="wd-pri" id="wdSend">${relayIc('send')} ${esc(WD('Send'))}</button>` : ''}
-      ${owe ? `<button type="button" class="${send ? 'ghost-btn' : 'wd-pri'}" id="wdPay">${esc(WD('Record payment'))}</button>` : ''}
+      ${pay ? `<button type="button" class="${send ? 'ghost-btn' : 'wd-pri'}" id="wdPay">${esc(WD('Record payment'))}</button>` : ''}
       ${change ? `<button type="button" class="ghost-btn" id="wdChange">${relayIc('pen')} ${esc(WD('Edit'))}</button>` : ''}
       <div class="wd-half"><button type="button" class="ghost-btn" id="wdPdf">${relayIc('down')} ${esc(WD('PDF'))}</button><button type="button" class="ghost-btn" id="wdPrint">${relayIc('print')} ${esc(WD('Print'))}</button></div>
       ${why ? `<p class="wd-note">${esc(why)}</p>` : ''}
@@ -130,7 +136,7 @@ function wdView(r, kind, list){
   v.querySelector('[data-x]').onclick = wdViewClose;
   v.querySelectorAll('[data-wdzoom]').forEach(b => b.onclick = () => { wdView.whole = b.dataset.wdzoom === '1'; v.querySelector('#wdVPaper').classList.toggle('is-whole', wdView.whole); v.querySelectorAll('[data-wdzoom]').forEach(x => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-pressed', String(x === b)); }); });
   v.querySelectorAll('[data-wdgo]').forEach(b => b.onclick = () => { const n = wdL.rows[wdL.rows.findIndex(x => x.key === r.key) + Number(b.dataset.wdgo)]; if(n){ wdL.sel = n.key; wdDraw(); wdView(n, null, true); } });
-  wdPaper(v.querySelector('#wdVPaper'), d.id);
+  wdPaper(v.querySelector('#wdVPaper'), d.id).then(() => { clearTimeout(wdView.next); wdView.next = setTimeout(() => { if(wdV && wdV.r === r && i >= 0 && innerWidth > 1000) wdAhead(wdL.rows[i + 1]); }, 700); });
 }
 wdView.keys = {};
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && document.getElementById('wdView') && !document.querySelector('.sd-modal, .wo3-modal, .relay-dlg-backdrop')){ e.stopImmediatePropagation(); wdViewClose(); } }, true);
@@ -239,8 +245,13 @@ function wdBuild(old){
     if(e.target.closest('[data-wdwo]')) return wdOpen(r, 'work');
     const c = e.target.closest('[data-wdk]'); wdL.sel = r.key; wdDraw(); wdView(r, c ? c.dataset.wdk : null, true); };
   body.onkeydown = e => { if(e.key === 'Enter' && e.target.dataset.wdrow) e.target.click(); };
+  const row = e => { const tr = e.target.closest && e.target.closest('[data-wdrow]'); return tr && !e.target.closest('[data-wdwo]') ? wdL.rows.find(x => x.key === tr.dataset.wdrow) : null; }; let rest = null;
+  body.addEventListener('pointerover', e => { clearTimeout(rest); const r = e.pointerType === 'mouse' && row(e); if(r) rest = setTimeout(() => wdAhead(r), 150); });
+  body.addEventListener('pointerleave', () => clearTimeout(rest));
+  body.addEventListener('pointerdown', e => { const r = row(e); if(r) wdAhead(r); });
 }
 async function wdOpen(r, tab, kind){
+  wdPdfForget();   // it may be changed there
   if(!r.job_id) return openEstimateEditor(Number((r.inv || r.est).id));
   wdSel = { job: r.job_id, kind: kind || null };
   await openRepairOrder(r.job_id); if(typeof wpWrap === 'function' && wpWrap()) wpTab(tab);

@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.70', date: '2026-12-26', note: 'Record payment on a draft' };
+const RELAY_VERSION = { n: '2.71', date: '2026-12-27', note: 'Record payment on drafts, invoices open faster' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.71', '27 Dec 2026', ['Record payment is now also beside a draft invoice, under Send: on Estimates & invoices and on the work order. Relay finalizes the invoice first; nothing is emailed.', 'Estimates and invoices open faster.']],
   ['2.70', '26 Dec 2026', ['Record payment and Mark paid work at once on a draft invoice: Relay no longer asks first which mechanic did the work. If something is missing, the page moves to it.', 'When a work order already has an estimate or an invoice, Relay says so and gives its number.']],
   ['2.69', '23 Dec 2026', ['Changes behind the scenes. Nothing moves or looks different.']],
   ['2.68', '23 Dec 2026', ['Prices for one customer: on the customer’s form, set an own labor rate and a discount in percent. Every new estimate and invoice uses them by itself, and one click goes back to shop prices.', 'Team & time: time cards by week, one line per technician. Click a technician for the time card of the week, and print it.', 'Finance opens faster, with clearer numbers and a cleaner chart.']],
