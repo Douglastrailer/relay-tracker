@@ -3,8 +3,8 @@
 //
 // Only the screen that is open loads. Opening a tab loads that tab, the 2-minute
 // refresh and live updates refresh only the open tab, and nothing else is fetched
-// until someone opens it. Overview = KPI row, Shops beside AI phone lines,
-// "Needs your attention", then the map and billing.
+// until someone opens it. Overview = who needs an invoice and this month's profit (admin-money.js),
+// a line of numbers, "Needs your attention", Shops beside AI phone lines, then the map.
 // ============================================================
 
 function adminActiveTab(){
@@ -26,6 +26,7 @@ async function runAdminTabLoad(tab){
       ]);
       return;
     case 'admin-usage':    return renderAdminUsage();
+    case 'admin-finance':  if(typeof renderAdminFinance === 'function') return renderAdminFinance(); return;   // v2.72: admin-money.js
     case 'admin-subs':     if(typeof renderSubscriptions === 'function') return renderSubscriptions(); return;
     case 'admin-settings': if(typeof renderAdminSettings === 'function') return renderAdminSettings(); return;
     case 'admin-feedback': if(typeof renderAdminFeedback === 'function') return renderAdminFeedback(); return;
@@ -82,6 +83,7 @@ async function loadAdminOverview(){
   renderOverviewShops(active, rows.length - active.length);
   renderOverviewLines(linesOn, busy, failed);
   renderOverviewAttention({ pending, failed, overdue, overdueCount, overdueTotal, total: attentionCount, quiet });
+  if(typeof renderAdminHome === 'function') await renderAdminHome(pending.length);   // v2.72: who needs an invoice, this month's profit
   wireOverviewGo();
 }
 

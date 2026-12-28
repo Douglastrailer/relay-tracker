@@ -903,11 +903,12 @@ function showPublicView(which){
   if(which === 'home'){ homeView.classList.remove('hidden'); navHome.classList.add('active'); }
   if(which === 'contact'){ contactView.classList.remove('hidden'); navContact.classList.add('active'); }
   if(which === 'signin'){ publicAuthView.classList.remove('hidden'); navSignin.classList.add('active'); }
+  if(which !== 'home') window.scrollTo(0, 0);   // from far down the front page, the next page opens at its top
 }
 navHome.onclick = ()=> showPublicView('home');
 navContact.onclick = ()=> showPublicView('contact');
 navSignin.onclick = ()=> { showPublicView('signin'); showAuthForm('login'); };
-{ const ns = document.getElementById('navStart'); if(ns) ns.onclick = () => { showPublicView('signin'); showAuthForm('signup'); }; }
+{ const ns = document.getElementById('navStart'); if(ns) ns.onclick = () => { showPublicView('home'); const b = document.querySelector('#homeView [data-nx-demo]'); if(b) b.click(); }; }   // v2.72: Book a demo, from any public page
 { const fc = document.getElementById('faqContact'); if(fc) fc.onclick = () => { showPublicView('contact'); window.scrollTo(0, 0); }; }
 document.getElementById('brandHome').onclick = ()=>{ if(!appEntered && !requestOrgId) showPublicView('home'); };
 document.getElementById('landingLogin').onclick = ()=> { showPublicView('signin'); showAuthForm('login'); };
