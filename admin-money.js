@@ -231,18 +231,23 @@ function amnHeadline(due, pending){
   if(soon) return soon === 1 ? 'One shop pays this week.' : `${amnWord(soon)} shops pay this week.`;
   return 'Every shop is paid up.';
 }
-async function renderAdminHome(pending){
+async function renderAdminHome(asked, more){   // asked = shops that asked to join; more = { failed lines, quiet shops }
   const box = document.getElementById('adminHome'); if(!box) return;
-  const year = new Date().getFullYear();
+  const year = new Date().getFullYear(), list = Array.isArray(asked) ? asked : [], pending = Array.isArray(asked) ? asked.length : Number(asked || 0), { failed = [], quiet = [] } = more || {};
   const [shops, money] = await Promise.all([sb.rpc('admin_shop_table'), amnLoad(year).then(() => null, e => e.message)]);
   const rows = (!shops.error && Array.isArray(shops.data) && shops.data) || [];
   if(rows.length){ astState.rows = rows; if(typeof subState !== 'undefined') subState.rows = rows; }   // the invoice form and the billing panel read the shop from here
   const due = amnDueRows(rows), pays = rows.filter(r => AST_PAYING.includes(r.state) && r.billing_status !== 'trial' && Number(r.monthly_price) > 0);
+  const comp = new Set(rows.filter(r => r.billing_status === 'comp').map(r => r.org_id)), bad = failed.filter(f => !comp.has(f.org_id));
+  const also = [ ...list.map(p => [p.name, 'Asked to join Relay', 'Review', 'admin-requests', true]),
+    ...bad.map(f => [f.name, 'The AI phone line could not be set up', 'Open phone lines', 'admin-lines']),
+    ...(quiet.length ? [[quiet.length === 1 ? quiet[0].name : amnWord(quiet.length) + ' quiet shops', (quiet.length === 1 ? '' : quiet.slice(0, 4).map(q => q.name).join(', ') + (quiet.length > 4 ? ' and ' + (quiet.length - 4) + ' more' : '') + '. ') + 'Nobody used Relay for 7 days or more', 'Open usage', 'admin-usage']] : []) ];
+  const alsoHtml = also.map(([n, t, act, go, main]) => `<li class="also"><div><b>${esc(n)}</b><span>${esc(t)}</span></div><i></i><button type="button" class="rm-btn${main ? '' : ' soft'}" data-go="${go}">${act}</button></li>`).join('');
   const cur = amnToday().slice(0, 7), s = amnSum(cur), kv = (a, b) => `<div><span>${a}</span><b>${b}</b></div>`;
   box.innerHTML = `<p class="rm-soft">${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
     <h1 class="rm-hero">${shops.error ? 'The shops could not be loaded.' : amnHeadline(due, pending)}</h1>
-    <div class="rm-home"><div>${shops.error ? `<p class="form-error">${esc(shops.error.message)}</p>` : due.length ? `<ul class="rm-due">${due.map((d, i) => `<li><div><button type="button" class="rm-name" data-amopen="${i}">${esc(d.r.name)}</button><span>${esc(d.text)}</span></div>
-        <b>${d.amount == null ? 'No price' : amnMoney(d.amount)}</b><button type="button" class="rm-btn${d.main ? '' : ' soft'}" data-amdo="${i}">${d.act}</button></li>`).join('')}</ul>`
+    <div class="rm-home"><div>${shops.error ? `<p class="form-error">${esc(shops.error.message)}</p>` : due.length || also.length ? `<ul class="rm-due">${list.length ? alsoHtml : ''}${due.map((d, i) => `<li><div><button type="button" class="rm-name" data-amopen="${i}">${esc(d.r.name)}</button><span>${esc(d.text)}</span></div>
+        <b>${d.amount == null ? 'No price' : amnMoney(d.amount)}</b><button type="button" class="rm-btn${d.main ? '' : ' soft'}" data-amdo="${i}">${d.act}</button></li>`).join('')}${list.length ? '' : alsoHtml}</ul>`
         : '<p class="rm-say">Nobody needs an invoice in the next 7 days.</p>'}</div>
       <aside class="rm-side">${money ? `<p class="rm-soft">Net profit</p><p>${esc(money)}</p>` : `<p class="rm-soft">Net profit, ${amnMonthName(cur)}</p><p class="rm-mid${s.net < 0 ? ' neg' : ''}">${amnMoney(s.net)}</p>${kv('Money in', amnMoney(s.in))}${kv('Costs', s.out ? '− ' + amnMoney(s.out) : amnMoney(0))}`}
         ${kv('Paying shops', pays.length)}${kv('A month, if all pay', amnMoney(pays.reduce((t, r) => t + Number(r.monthly_price), 0)))}

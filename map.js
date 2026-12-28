@@ -119,7 +119,7 @@ async function renderAdminShopMap(){
 function initShopMaps(){
   const ft = document.querySelector('#fleetView .fleet-tab[data-ftab="findshops"]');
   if(ft) ft.addEventListener('click', () => setTimeout(renderFleetShopMap, 0));
-  const ov = document.getElementById('admin-overview');
+  const ov = document.getElementById('admin-shops');   // v2.73: under the shop list, not on the Overview
   if(ov && !document.getElementById('adminShopMapBox')){
     ov.insertAdjacentHTML('beforeend', '<div class="section" id="adminShopMapBox"></div>'); adminShopMapShell();
   }

@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.72', date: '2026-12-28', note: 'New front page' };
+const RELAY_VERSION = { n: '2.73', date: '2026-12-28', note: 'Admin pages cleaned up' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.73', '28 Dec 2026', ['Changes behind the scenes. Nothing moves or looks different.']],
   ['2.72', '28 Dec 2026', ['relayfleet.us has a new front page. Nothing changed inside your shop.']],
   ['2.71', '27 Dec 2026', ['Record payment is now also beside a draft invoice, under Send: on Estimates & invoices and on the work order. Relay finalizes the invoice first; nothing is emailed.', 'Estimates and invoices open faster.']],
   ['2.70', '26 Dec 2026', ['Record payment and Mark paid work at once on a draft invoice: Relay no longer asks first which mechanic did the work. If something is missing, the page moves to it.', 'When a work order already has an estimate or an invoice, Relay says so and gives its number.']],
