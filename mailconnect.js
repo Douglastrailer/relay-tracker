@@ -1,107 +1,136 @@
 // ============================================================
-// RelayFleet v2.35 phase A — Settings → Company → "Connect your email" (migration 0103, Edge Function "mailbox").
-// Douglas (11 Dec 2026): shops "should also be able to connect their email address too": everything in the Inbox except spam,
-// and Relay sends from the shop's own address once connected (the Relay address stays the backup).
-// The OWNER connects Gmail, Yahoo, iCloud (read only), Zoho, GoDaddy or any other mailbox with an APP PASSWORD (made in that
-// email account's own security settings). Relay's server tests the login before saving; the password is kept encrypted
-// (Supabase Vault) and is never shown again. Office staff see the status; only the owner connects or disconnects.
+// RelayFleet — Settings → Company → "Your own email" (v2.35, migration 0103, Edge Function "mailbox"; v2.74 made simple).
+// Douglas (28 Dec 2026): "i just enter my email address and password thats it … simplify it". The owner types the address;
+// Relay finds the email company and its servers itself (function action "lookup") and asks for one thing only: the password,
+// or the app password where that company takes nothing else (Google, Yahoo, AOL, AT&T, iCloud, Fastmail). It all happens on
+// the page, no pop-up. Microsoft takes no passwords from other apps: its sign-in button comes later, and the screen says so.
+// Relay's server tests the login before saving; the password is kept encrypted (Supabase Vault) and never shown again.
 // ============================================================
-const MC_PROVIDERS = [
-  { k: 'gmail', name: 'Gmail', note: 'Also Google Workspace (your own domain on Gmail).', link: 'https://myaccount.google.com/apppasswords',
-    steps: ['Turn on 2-Step Verification in your Google Account (Security).', 'Open Google\'s App passwords page (button below), name it "Relay" and press Create.', 'Copy the 16 letters Google shows and paste them here.'] },
-  { k: 'yahoo', name: 'Yahoo', link: 'https://login.yahoo.com/account/security',
-    steps: ['Open Yahoo Account Security (button below).', 'Choose "Generate app password", name it "Relay".', 'Copy the password Yahoo shows and paste it here.'] },
-  { k: 'icloud', name: 'iCloud', note: 'Read only: iCloud lets apps send only on a port Relay\'s server cannot use, so emails go out from your Relay address.', link: 'https://account.apple.com',
-    steps: ['Sign in at account.apple.com (button below).', 'Sign-In and Security → App-Specific Passwords → add one named "Relay".', 'Copy it and paste it here.'] },
-  { k: 'zoho', name: 'Zoho Mail', link: 'https://accounts.zoho.com/home#security/app_password',
-    steps: ['In Zoho Mail settings, turn on IMAP access.', 'In your Zoho account (button below): Security → App Passwords → generate one for "Relay".', 'Paste it here.'] },
-  { k: 'godaddy', name: 'GoDaddy email', note: 'For GoDaddy Workspace Email. Microsoft 365 from GoDaddy connects with "Sign in with Microsoft" (coming next).',
-    steps: ['Use the email address and its password (the one you use at email.secureserver.net).'] },
-  { k: 'other', name: 'Other', note: 'Any email that offers IMAP (port 993) and SMTP over SSL (port 465). Your email provider\'s help pages list the server names.',
-    steps: ['Find your incoming (IMAP) and outgoing (SMTP) server names in your email provider\'s help.', 'Use an app password if your provider offers one.'] }];
-const MC = { status: null };
+// where each company makes an app password
+const MC_APP = {
+  google: { link: 'https://myaccount.google.com/apppasswords', steps: ['Press the button. If Google says it is not available, turn on 2-Step Verification in your Google Account first.', 'Name it "Relay" and press Create.', 'Copy the 16 letters and paste them here.'] },
+  yahoo: { link: 'https://login.yahoo.com/account/security' }, aol: { link: 'https://login.aol.com/account/security' }, att: { link: 'https://www.att.com/myatt' },
+  icloud: { link: 'https://account.apple.com' }, fastmail: { link: 'https://app.fastmail.com/settings/security' } };
+const MC = { status: null, step: null };   // step: null = closed; { at: 'address' | 'password' | 'microsoft', email, lk, servers, err }
 const mcAgo = ts => { if(!ts) return relayFmt('not yet'); const m = Math.round((Date.now() - Date.parse(ts)) / 60000); return m < 1 ? relayFmt('just now') : m < 60 ? relayFmt('{n} min ago', { n: m }) : m < 1440 ? relayFmt('{n} h ago', { n: Math.round(m / 60) }) : new Date(ts).toLocaleDateString(); };
 
 async function mcInvoke(body){
   const { data, error } = await sb.functions.invoke('mailbox', { body });
   if(error){
-    let msg = null;
-    try { const r = error.context; if(r && typeof r.json === 'function'){ const j = await r.clone().json(); msg = j && (j.error || j.message); } } catch(_){}
-    return { data: null, error: { message: msg || error.message || 'No answer from the server' } };
+    let msg = null, more = null;
+    try { const r = error.context; if(r && typeof r.json === 'function'){ const j = await r.clone().json(); msg = j && (j.error || j.message); more = j; } } catch(_){}
+    return { data: null, error: { message: msg || error.message || 'No answer from the server', need_servers: !!(more && more.need_servers) } };
   }
   if(!data || data.ok === false) return { data: null, error: { message: (data && data.error) || 'No answer from the server' } };
   return { data, error: null };
 }
 
+
 async function mcBox(){
   const host = document.getElementById('mailAddressBox'); if(!host || typeof session === 'undefined' || !session || session.role !== 'shop') return;
   let box = document.getElementById('mailConnectBox');
   if(!box){ box = document.createElement('div'); box.id = 'mailConnectBox'; box.className = 'mc-box'; host.after(box); }
+  if(MC.step && box.querySelector('form')) return;   // someone is typing in it
   const { data, error } = await sb.rpc('mail_account_status');
   if(error || !data){ box.innerHTML = ''; return; }   // before migration 0103, or not someone who uses Email
-  MC.status = data;
+  MC.status = data; mcDraw();
+}
+const mcGo = step => { MC.step = step; mcDraw(); const f = document.querySelector('#mailConnectBox form input:not([type="hidden"])'); if(f) f.focus(); };
+
+function mcDraw(){
+  const box = document.getElementById('mailConnectBox'), data = MC.status, st = MC.step; if(!box || !data) return;
+  if(st && data.can_manage){ mcDrawStep(box, st); return; }
   const a = data.account;
   if(!a){
     box.innerHTML = `<div class="field"><label>Your own email</label>
-      <p class="meta">Connect your shop's own email (Gmail, Yahoo, iCloud and others). Its Inbox comes into Relay → Email (never spam), and invoices, estimates and answers go out from it, so customers see the address they know.</p>
-      ${data.can_manage ? '<button type="button" class="ghost-btn" id="mcConnect">Connect your email</button>' : '<p class="meta">The shop owner can connect it.</p>'}</div>`;
+      <p class="meta">Connect your shop's own email. Invoices, estimates and answers go out from it, and its Inbox comes into Relay → Email (never spam).</p>
+      ${data.can_manage ? '<button type="button" class="btn-primary" id="mcConnect">Connect your email</button>' : '<p class="meta">The shop owner can connect it.</p>'}</div>`;
   } else {
-    const prov = (MC_PROVIDERS.find(p => p.k === a.provider) || MC_PROVIDERS[5]).name;
+    const bad = a.status === 'error' || !!a.send_error;
     box.innerHTML = `<div class="field"><label>Your own email</label>
-      <div class="mc-card${a.status === 'error' ? ' bad' : ''}">
-        <div class="mc-line"><b>${esc(a.email)}</b><span class="meta">${esc(prov)}</span></div>
-        <div class="meta">${a.status === 'error' ? '' : esc(relayFmt(a.first_done ? 'Reading your Inbox every 5 minutes' : 'Bringing in the last 30 days…')) + ' · '}${esc(relayFmt('last checked {t}', { t: mcAgo(a.last_sync_at) }))}</div>
-        <div class="meta">${a.can_send ? 'Invoices, estimates and answers go out from this address.' : esc(relayFmt('Read only: emails go out from {a}.', { a: data.relay_address || 'your Relay address' }))}</div>
+      <div class="mc-on"><b class="mc-mail"><i class="mc-dot${bad ? ' bad' : ''}"></i>${esc(a.email)}</b>
+        ${bad ? '' : `<p class="meta">${a.can_send ? 'Invoices, estimates and answers go out from this address.' : esc(relayFmt('Read only: emails go out from {a}.', { a: data.relay_address || 'your Relay address' }))}</p>`}
+        <p class="meta">${a.status === 'error' ? '' : esc(relayFmt(a.first_done ? 'Reading your Inbox every 5 minutes' : 'Bringing in the last 30 days…')) + ' · '}${esc(relayFmt('last checked {t}', { t: mcAgo(a.last_sync_at) }))}</p>
         ${a.status === 'error' && a.last_error ? `<p class="form-error">${esc(relayFmt('Relay cannot read it: {e}', { e: a.last_error }))}</p>` : ''}
         ${a.send_error ? `<p class="form-error">${esc(relayFmt('The last email could not go from it (it went from your Relay address instead): {e}', { e: a.send_error }))}</p>` : ''}
-        ${data.can_manage ? `<div class="mc-acts"><button type="button" class="ghost-btn" id="mcConnect">${a.status === 'error' || a.send_error ? 'Fix the connection' : 'Change'}</button>
-          <button type="button" class="text-btn danger" id="mcDisconnect">Disconnect</button></div>` : ''}
+        ${bad ? `<p class="meta">Until it is fixed, emails go out from your Relay address.</p>` : ''}
+        ${MC.note ? `<p class="mc-note" role="status">${esc(MC.note)}</p>` : ''}
+        ${data.can_manage ? `<div class="mc-acts">${bad ? '<button type="button" class="btn-primary" id="mcConnect">Connect again</button>' : a.can_send ? '<button type="button" class="ghost-btn" id="mcTest">Send me a test</button>' : ''}
+          ${bad ? '' : '<button type="button" class="text-btn" id="mcConnect">Use another email</button>'}<button type="button" class="text-btn danger" id="mcDisconnect">Disconnect</button></div>` : ''}
       </div></div>`;
+    const t = document.getElementById('mcTest'); if(t) t.onclick = async () => {
+      t.disabled = true; t.textContent = 'Sending…';
+      const r = await mcInvoke({ action: 'test' });
+      MC.note = r.error ? null : relayFmt('Sent. Look in {e}.', { e: r.data.to });
+      if(r.error) relayFail(r.error, 'Could not send the test');
+      mcBox();
+    };
+    const dc = document.getElementById('mcDisconnect'); if(dc) dc.onclick = async () => {
+      if(!(await relayConfirm({ message: relayFmt('Disconnect {e}? Relay stops reading it and forgets its password. The emails already in Email stay.', { e: a.email }), confirmText: 'Disconnect', danger: true }))) return;
+      const { error: e2 } = await mcInvoke({ action: 'disconnect' });
+      if(e2){ relayFail(e2, 'Could not disconnect'); return; }
+      MC.note = null; recordsToast('Disconnected'); mcBox();
+    };
+    if(bad){ document.querySelectorAll('#mcConnect').forEach(b => b.onclick = () => { mcGo({ at: 'address', email: a.email }); mcFind(); }); return; }
   }
-  const c = document.getElementById('mcConnect'); if(c) c.onclick = () => mcDialog(a);
-  const dc = document.getElementById('mcDisconnect'); if(dc) dc.onclick = async () => {
-    if(!(await relayConfirm({ message: relayFmt('Disconnect {e}? Relay stops reading it and forgets its password. The emails already in Email stay.', { e: a.email }), confirmText: 'Disconnect', danger: true }))) return;
-    const { error: e2 } = await mcInvoke({ action: 'disconnect' });
-    if(e2){ relayFail(e2, 'Could not disconnect'); return; }
-    recordsToast('Disconnected'); mcBox();
-  };
+  const c = document.getElementById('mcConnect'); if(c) c.onclick = () => { MC.note = null; mcGo({ at: 'address', email: '' }); };
 }
 
-function mcDialog(cur){
-  let k = cur ? cur.provider : 'gmail';
-  const f = document.createElement('form'); f.className = 'sales-form mc-form'; f.autocomplete = 'off';
-  const draw = () => {
-    const p = MC_PROVIDERS.find(x => x.k === k);
-    f.innerHTML = `<div class="mc-provs" role="radiogroup" aria-label="Your email">${MC_PROVIDERS.map(x => `<button type="button" role="radio" class="mc-prov${x.k === k ? ' on' : ''}" aria-checked="${x.k === k}" data-mcprov="${x.k}">${esc(x.name)}</button>`).join('')}</div>
-      ${p.note ? `<p class="meta">${esc(p.note)}</p>` : ''}
-      <ol class="mc-steps">${p.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
-      ${p.link ? `<a class="ghost-btn mc-link" href="${esc(p.link)}" target="_blank" rel="noopener">${esc(relayFmt('Open {p}\'s page', { p: p.name }))}</a>` : ''}
-      <label>Email address<input type="email" id="mcEmail" maxlength="254" autocomplete="off" value="${esc(cur && cur.provider === k ? cur.email : '')}" required></label>
-      <label>${k === 'godaddy' ? 'Password' : 'App password'}<input type="password" id="mcPass" maxlength="200" autocomplete="new-password" required></label>
-      ${k === 'other' ? `<div class="sales-two"><label>Incoming server (IMAP)<input type="text" id="mcImap" maxlength="120" placeholder="mail.yourshop.com"></label>
-        <label>Outgoing server (SMTP, port 465)<input type="text" id="mcSmtp" maxlength="120" placeholder="mail.yourshop.com"></label></div>` : ''}
-      <p class="meta">Relay tests it before saving. The password is kept encrypted and never shown again. Only your Inbox is read, never spam.</p>
-      <p class="form-error" id="mcErr" role="alert"></p>
-      <div class="form-actions"><button type="submit" class="btn-primary" id="mcGo">Connect</button></div>`;
-    f.querySelectorAll('[data-mcprov]').forEach(b => b.onclick = () => { k = b.dataset.mcprov; draw(); });
-  };
-  draw();
-  f.onsubmit = async e => {
-    e.preventDefault();
-    const g = id => (f.querySelector(id) || {}).value || '';
-    const err = f.querySelector('#mcErr'), go = f.querySelector('#mcGo'); err.textContent = '';
-    if(!g('#mcEmail').trim() || !g('#mcPass')){ err.textContent = 'Fill in the email address and the password.'; return; }
-    if(k === 'other' && !g('#mcImap').trim()){ err.textContent = 'Type the incoming (IMAP) server.'; return; }
-    go.disabled = true; go.textContent = 'Testing the login…';
-    const { data, error } = await mcInvoke({ action: 'connect', provider: k, email: g('#mcEmail').trim(), password: g('#mcPass'), imap_host: g('#mcImap').trim(), smtp_host: g('#mcSmtp').trim() });
-    go.disabled = false; go.textContent = 'Connect';
-    const pass = f.querySelector('#mcPass'); if(pass) pass.value = '';      // never left on screen
-    if(error){ err.textContent = error.message; return; }
-    closeFormSheet(true);
-    if(data.note) relayNotice(data.note, { kind: 'info', title: 'Connected' }); else recordsToast('Connected. Your Inbox is coming into Email.');
-    mcBox();
-  };
-  openFormSheet(cur ? 'Your email' : 'Connect your email', [f]);
+function mcDrawStep(box, st){
+  const lk = st.lk || {}, name = lk.name || '', app = MC_APP[lk.company], err = `<p class="form-error" id="mcErr" role="alert">${esc(st.err || '')}</p>`;
+  const who = `<div class="mc-who"><b>${esc(st.email)}</b><button type="button" class="text-btn" id="mcBack">Change</button></div>`;
+  const cancel = '<button type="button" class="text-btn" id="mcCancel">Cancel</button>';
+  const servers = st.servers ? `<label>Incoming mail server<input type="text" id="mcImap" maxlength="120" placeholder="mail.yourshop.com" autocapitalize="none" spellcheck="false"></label>
+      <label>Outgoing mail server<input type="text" id="mcSmtp" maxlength="120" placeholder="mail.yourshop.com" autocapitalize="none" spellcheck="false"></label>` : '';
+  box.innerHTML = st.at === 'address' ? `<form class="mc-form" autocomplete="off" novalidate><h4>What is your shop's email?</h4>
+      <p class="meta">Your invoices and estimates will go out from it.</p>
+      <label>Email address<input type="email" id="mcEmail" maxlength="254" autocomplete="off" value="${esc(st.email || '')}"></label>${err}
+      <div class="mc-acts"><button type="submit" class="btn-primary" id="mcGo">Continue</button>${cancel}</div></form>`
+    : st.at === 'microsoft' ? `<form class="mc-form">${who}<h4>This email is with Microsoft</h4>
+      <p class="meta">Microsoft does not accept passwords from other apps. Sign in with Microsoft is coming to Relay soon. Until then your emails go out from your Relay address.</p>
+      <div class="mc-acts">${cancel}</div></form>`
+    : `<form class="mc-form" autocomplete="off" novalidate>${who}<h4>${lk.app_password ? esc(relayFmt('{p} needs an app password', { p: name })) : 'Type your email password'}</h4>
+      <p class="meta">${lk.app_password ? esc(relayFmt('{p} does not let other apps use your normal password. It makes a special one for Relay.', { p: name })) : 'The one you use to open this mailbox.'}</p>
+      ${lk.company === 'icloud' ? '<p class="meta">Relay can read iCloud but not send from it: emails keep going out from your Relay address.</p>' : ''}
+      ${app ? `<a class="ghost-btn mc-link" href="${esc(app.link)}" target="_blank" rel="noopener">${esc(relayFmt('Get it from {p}', { p: name }))}</a>${app.steps ? `<ol class="mc-steps">${app.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}` : ''}
+      <label>${lk.app_password ? 'Paste it here' : 'Password'}<input type="password" id="mcPass" maxlength="200" autocomplete="new-password"></label>${servers}${err}
+      <div class="mc-acts"><button type="submit" class="btn-primary" id="mcGo">Connect</button>${cancel}</div>
+      <p class="meta">Relay tests it before saving. The password is kept encrypted and never shown again.</p></form>`;
+  const on = (id, fn) => { const e = document.getElementById(id); if(e) e.onclick = fn; };
+  on('mcBack', () => mcGo({ at: 'address', email: st.email }));
+  on('mcCancel', () => { MC.step = null; mcDraw(); });
+  box.querySelector('form').onsubmit = e => { e.preventDefault(); if(st.at === 'address') mcFind(); else if(st.at === 'password') mcSave(); };
+}
+const mcBusy = t => { const b = document.getElementById('mcGo'); if(b){ b.disabled = true; b.textContent = t; } };
+
+async function mcFind(){
+  const st = MC.step, email = (document.getElementById('mcEmail').value || '').trim().toLowerCase();
+  st.email = email;
+  if(!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email)){ mcGo({ ...st, err: 'Type your email address, e.g. office@yourshop.com.' }); return; }
+  mcBusy('Looking…');
+  const { data, error } = await mcInvoke({ action: 'lookup', email });
+  if(MC.step !== st) return;   // cancelled meanwhile
+  if(error){ mcGo({ ...st, err: error.message }); return; }
+  mcGo({ at: data.company === 'microsoft' ? 'microsoft' : 'password', email, lk: data, servers: !data.found });
+}
+
+async function mcSave(){
+  const st = MC.step, g = id => ((document.getElementById(id) || {}).value || ''), password = g('mcPass'), imap = g('mcImap').trim(), smtp = g('mcSmtp').trim();
+  const say = m => { const e = document.getElementById('mcErr'); if(e) e.textContent = m; };
+  if(!password.trim()){ say(st.lk.app_password ? 'Paste the app password.' : 'Type the password.'); return; }
+  if(st.servers && !imap){ say('Type the incoming mail server.'); return; }
+  mcBusy('Testing the login…');
+  const { data, error } = await mcInvoke(st.servers ? { action: 'connect', provider: 'other', email: st.email, password, imap_host: imap, smtp_host: smtp } : { action: 'connect', auto: true, email: st.email, password });
+  if(MC.step !== st){ if(!error) mcBox(); return; }
+  if(error){                                                 // the password never stays on screen; typed server names do
+    mcGo({ ...st, err: error.message, servers: st.servers || error.need_servers });
+    if(imap){ document.getElementById('mcImap').value = imap; document.getElementById('mcSmtp').value = smtp; }
+    return;
+  }
+  MC.step = null; MC.note = data.note || null;
+  const box = document.getElementById('mailConnectBox'); if(box) box.innerHTML = '';
+  recordsToast('Connected. Your Inbox is coming into Email.');
+  mcBox();
 }
 
 document.addEventListener('click', e => {
