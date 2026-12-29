@@ -26,53 +26,88 @@
 <body>
 <header><a href="/">Relay</a></header>
 <main>
-<div class="todo"><b>Not yet reviewed by a lawyer.</b> This is a working draft written to describe how Relay actually behaves. Everything in [SQUARE BRACKETS] needs your details, and the whole document needs a lawyer's review before you rely on it.</div><h1>Privacy Policy</h1>
-<p class="meta">Last updated: [DATE]. This describes how [LEGAL COMPANY NAME] handles personal information in Relay.</p>
+<h1>Privacy Policy</h1>
+<p class="meta">Last updated: December 28, 2026. This describes how RelayFleet LLC ("Relay", "we") handles personal information in Relay, at relayfleet.us.</p>
 
 <h2>Two kinds of people</h2>
-<p>Relay holds information about <b>our customers</b> (shops, mechanics and fleets who sign in) and about <b>their customers</b> (the people and companies a shop does work for). For the second group, the shop decides what is collected and why; we hold it on the shop's behalf.</p>
+<p>Relay holds information about <b>our customers</b> (shops, mechanics and fleets who sign in) and about <b>their customers</b> (the people and companies a shop does work for). For the second group, the shop decides what is collected and why; we hold it on the shop's behalf. If a shop did work for you and you have a question about your information, please ask that shop first.</p>
 
 <h2>What we collect</h2>
 <ul>
-<li><b>Account:</b> name, email, phone, role, which shop you belong to.</li>
-<li><b>Work:</b> work orders, units and VINs, inspections, photos, estimates, invoices, parts, time entries, notes.</li>
-<li><b>Location:</b> a mechanic's location while they are on a road call and have turned sharing on. Shown to their own shop and to the fleet customer waiting for that job.</li>
-<li><b>Technical:</b> sign-in times, browser error reports, and basic usage needed to keep the service working.</li>
+<li><b>Account:</b> name, email, phone, role, and which shop or fleet you belong to.</li>
+<li><b>Work:</b> customers and their contact details, work orders, units and VINs, inspections, photos and files, estimates, invoices, payments a shop records, expenses, parts, time entries and notes.</li>
+<li><b>Email:</b> messages a shop sends and receives through Relay, with their attachments.</li>
+<li><b>Phone calls:</b> if a shop uses Relay's AI phone line, the caller's number, the time, length and language of the call, and the request they made. The call may be recorded; the greeting says so when recording is on.</li>
+<li><b>Location:</b> a mechanic's location, only after they turn sharing on. It is shown to their own shop and to the fleet customer waiting for that job.</li>
+<li><b>Technical:</b> sign-in times, error reports, and, if you turn on alerts, what is needed to send them to your device. Relay keeps some information in your browser so it can keep you signed in and open faster. We do not use advertising or tracking cookies.</li>
+<li><b>Businesses we contact about Relay:</b> business name, contact details and notes. We may call with an AI assistant; those calls are recorded and written down.</li>
 </ul>
+<p>Relay does not process card payments and does not ask for card numbers.</p>
 
 <h2>What we do with it</h2>
-<p>We use it to run Relay: showing your work, sending the repair updates and invoices you ask us to send, supporting you, keeping the service secure, and billing. We do not sell personal information, and we do not use your shop's data to advertise to anyone.</p>
+<p>We use it to run Relay: showing your work, sending the updates, estimates and invoices a shop asks us to send, supporting you, keeping the service secure, and billing. We do not sell personal information, we do not use a shop's data to advertise to anyone, and we do not use it to train AI models.</p>
+
+<h2>When a shop signs in with Google or Microsoft to send email</h2>
+<p>A shop owner can connect the shop's email address, so that estimates, invoices and messages go out from that address.</p>
+<ul>
+<li><b>What we ask for:</b> the email address of the account, and permission to send email from it. We never see the password.</li>
+<li><b>What we do with it:</b> send the emails the shop sends from Relay, and a test email when the owner asks for one. Nothing else.</li>
+<li><b>What we do not do:</b> this sign-in does not let Relay read, change or delete anything in the mailbox.</li>
+<li><b>What we keep:</b> the email address, and the key Google or Microsoft gives us, which is stored encrypted. Relay also keeps a record of the emails sent from it.</li>
+<li><b>Who gets it:</b> we do not sell this information, use it for advertising, or use it to train AI models. We share it only as needed to send the email, for security, or if the law requires it.</li>
+<li><b>How to stop:</b> the owner can press Disconnect in Relay at any time, and we delete the key. For Google, we also ask Google to cancel it. You can also remove Relay in your Google or Microsoft account settings.</li>
+</ul>
+<p>Relay's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+<h2>When a shop connects an email address with a password</h2>
+<p>For other email companies, a shop owner can connect the mailbox with a password or app password. We store it encrypted and never show it again. Relay then copies new email from the Inbox into the shop's Relay account, starting with the last 30 days, and, where the email company allows it, sends from that address. It does not open the spam folder. Disconnecting deletes the password; emails already copied stay in the shop's Relay account.</p>
+
+<h2>AI features</h2>
+<p>When someone uses Relay's assistant, asks it to write or improve text, or scans a parts invoice, the question and the shop information or file needed to answer are sent to Anthropic, which runs the AI. The assistant can only look up what the person asking is allowed to see. Calls to the AI phone line are handled by Vapi.</p>
 
 <h2>Who else sees it</h2>
 <ul>
-<li><b>Other shops never see your data.</b> Separation is enforced in the database, not only on screen.</li>
+<li><b>Other shops do not see your data.</b> Separation is enforced in the database, not only on screen.</li>
 <li><b>A fleet customer</b> sees only their own units, requests, estimates and invoices, from the shops they are linked to.</li>
-<li><b>Companies that help us run Relay:</b> [Supabase] for hosting and database, [Resend] for email, [Cloudflare] for the website, [OpenStreetMap] for maps, [NHTSA] for free VIN lookups. They process data for us under their own terms.</li>
+<li><b>People with a link:</b> a shop can send a customer a private link to an estimate, invoice or repair. Anyone who has the link can open it while it works.</li>
+<li><b>The people who run Relay</b> can see a shop's information when needed to support it, fix a problem or keep the service secure.</li>
+<li><b>Companies that help us run Relay:</b>
+<ul>
+<li>Supabase: hosting, database, files and sign-in</li>
+<li>Resend: sending and receiving email</li>
+<li>Cloudflare and GitHub: delivering the website</li>
+<li>Anthropic: AI features</li>
+<li>Vapi: AI phone calls</li>
+<li>Google: our own company email, and fonts on our pages</li>
+<li>OpenStreetMap and Esri: maps, and finding an address you type</li>
+<li>NHTSA (US government): looking up a VIN and recalls</li>
+</ul></li>
+<li><b>Services a shop chooses to connect:</b> for example Intuit QuickBooks. If a shop connects it, customers, invoices and payments are sent there.</li>
 <li><b>Authorities,</b> if the law requires it.</li>
 </ul>
 
 <h2>How long we keep it</h2>
-<p>While your account is open, and for [X] after it closes, unless the law says longer. Photos uploaded with a service request but never sent are deleted automatically after 24 hours.</p>
+<p>While the shop's account is open, and for 90 days after it closes, unless the law says longer. Things a shop deletes go to its Trash. Some are erased from there after 90 days. Others, such as customers, units, parts, sent invoices and payments, stay so the shop can put them back. Write to us if you want something erased. Photos added to a public service request that is never sent are deleted automatically, about 24 hours after they were added.</p>
 
 <h2>Your choices</h2>
 <ul>
-<li>A shop's customer can turn off email updates; the shop sets this on the customer's record.</li>
+<li>A shop's customer can ask the shop to turn off email updates; the shop sets this on the customer's record.</li>
 <li>Mechanics choose when to share location, and can stop at any time.</li>
-<li>You can ask for a copy of your data, or ask us to correct or delete it, by writing to [PRIVACY EMAIL].</li>
-<li>[LAWYER: GDPR and CCPA rights, if they apply, and the lawful basis for each use.]</li>
+<li>A shop owner can download the shop's data from Relay.</li>
+<li>You can ask for a copy of your information, or ask us to correct or delete it, by writing to <a href="mailto:info@relayfleet.us">info@relayfleet.us</a>. Depending on where you live, the law may give you more rights, and we will respect them.</li>
 </ul>
 
 <h2>Security</h2>
-<p>Data travels encrypted. Passwords are handled by our sign-in provider and we never see them. Photos and files are private and reachable only through short-lived links. Separation between shops is enforced by the database and tested automatically.</p>
+<p>Data travels encrypted. Relay sign-in passwords are handled by our sign-in provider and we never see them. Photos and files are private and opened through short-lived links; a shop's logo is public, because it appears on its papers and emails. No system is perfectly secure; if something happens to your information, we will tell you as the law requires.</p>
 
 <h2>Children</h2>
 <p>Relay is for business use and is not intended for anyone under 16.</p>
 
 <h2>Where data is held</h2>
-<p>Relay runs on servers in [REGION]. [LAWYER: international transfer wording, if needed.]</p>
+<p>Relay's database and files are held in the United States (Ohio). Some of the companies listed above may handle data in other places.</p>
 
 <h2>Changes and contact</h2>
-<p>We will post changes here and, for material changes, email account holders. Questions: [PRIVACY EMAIL], [LEGAL COMPANY NAME], [COMPANY ADDRESS].</p>
+<p>We will post changes here and, for material changes, email account holders. Questions: <a href="mailto:info@relayfleet.us">info@relayfleet.us</a>, RelayFleet LLC, 1855 W State Rd 434, Longwood, FL 32750, United States.</p>
 </main>
 <footer class="meta"><a href="/terms.html">Terms of Service</a> · <a href="/privacy.html">Privacy Policy</a> · <a href="/">Relay</a></footer>
 </body>
