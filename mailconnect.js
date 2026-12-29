@@ -3,8 +3,10 @@
 // Douglas (28 Dec 2026): "i just enter my email address and password thats it … simplify it". The owner types the address;
 // Relay finds the email company and its servers itself (function action "lookup") and asks for one thing only: the password,
 // or the app password where that company takes nothing else (Google, Yahoo, AOL, AT&T, iCloud, Fastmail). It all happens on
-// the page, no pop-up. Microsoft takes no passwords from other apps: its sign-in button comes later, and the screen says so.
-// Relay's server tests the login before saving; the password is kept encrypted (Supabase Vault) and never shown again.
+// the page, no pop-up. While a sign-in is not set up on Relay's side, Google falls back to the app password and Microsoft says it is coming.
+// v2.75: Google and Microsoft get their own sign-in button, no password at all ("like QuickBooks, HubSpot"). It only lets Relay
+// send; answers come to the Relay address. The browser comes back through mail-connected.html and the same owner finishes it here.
+// Relay's server tests a password login before saving; the password is kept encrypted (Supabase Vault) and never shown again.
 // ============================================================
 // where each company makes an app password
 const MC_APP = {
@@ -12,6 +14,10 @@ const MC_APP = {
   yahoo: { link: 'https://login.yahoo.com/account/security' }, aol: { link: 'https://login.aol.com/account/security' }, att: { link: 'https://www.att.com/myatt' },
   icloud: { link: 'https://account.apple.com' }, fastmail: { link: 'https://app.fastmail.com/settings/security' } };
 const MC = { status: null, step: null };   // step: null = closed; { at: 'address' | 'password' | 'microsoft', email, lk, servers, err }
+// back from Google or Microsoft: read once
+let MC_BACK = (() => { try { const v = sessionStorage.getItem('relay_mail_back'); sessionStorage.removeItem('relay_mail_back'); return v ? JSON.parse(v) : null; } catch(_){ return null; } })();
+const MC_LOGO = { google: '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.500c0-1.600-.2-3.100-.4-4.500H24v9h12.900c-.6 3-2.300 5.500-4.800 7.200l7.700 6C44.400 38 47 31.800 47 24.500z"/><path fill="#FBBC05" d="M10.500 28.600a14.500 14.500 0 010-9.200l-8-6.200a24 24 0 000 21.600z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-8 6.200C6.500 42.600 14.600 48 24 48z"/></svg>',
+  microsoft: '<svg width="20" height="20" viewBox="0 0 21 21" aria-hidden="true"><path fill="#f25022" d="M0 0h10v10H0z"/><path fill="#7fba00" d="M11 0h10v10H11z"/><path fill="#00a4ef" d="M0 11h10v10H0z"/><path fill="#ffb900" d="M11 11h10v10H11z"/></svg>' };
 const mcAgo = ts => { if(!ts) return relayFmt('not yet'); const m = Math.round((Date.now() - Date.parse(ts)) / 60000); return m < 1 ? relayFmt('just now') : m < 60 ? relayFmt('{n} min ago', { n: m }) : m < 1440 ? relayFmt('{n} h ago', { n: Math.round(m / 60) }) : new Date(ts).toLocaleDateString(); };
 
 async function mcInvoke(body){
@@ -34,6 +40,18 @@ async function mcBox(){
   const { data, error } = await sb.rpc('mail_account_status');
   if(error || !data){ box.innerHTML = ''; return; }   // before migration 0103, or not someone who uses Email
   MC.status = data; mcDraw();
+  if(MC_BACK && data.can_manage) mcFinish();
+}
+// the last step of a sign-in: the server swaps the one-time answer for a key
+async function mcFinish(){
+  const back = MC_BACK; MC_BACK = null;
+  const box = document.getElementById('mailConnectBox'), fail = m => { MC.step = { at: 'address', email: '', err: m }; mcDraw(); };
+  if(box) box.scrollIntoView({ block: 'center' });
+  if(back.no || !back.code){ fail('You pressed Cancel, so nothing was connected.'); return; }
+  if(box) box.innerHTML = '<div class="field"><label>Your own email</label><p class="meta" role="status">Connecting your email…</p></div>';
+  const { error } = await mcInvoke({ action: 'oauth_finish', state: back.state, code: back.code });
+  if(error){ fail(error.message); return; }
+  MC.step = null; MC.note = null; recordsToast('Your email is connected.'); mcBox();
 }
 const mcGo = step => { MC.step = step; mcDraw(); const f = document.querySelector('#mailConnectBox form input:not([type="hidden"])'); if(f) f.focus(); };
 
@@ -50,7 +68,7 @@ function mcDraw(){
     box.innerHTML = `<div class="field"><label>Your own email</label>
       <div class="mc-on"><b class="mc-mail"><i class="mc-dot${bad ? ' bad' : ''}"></i>${esc(a.email)}</b>
         ${bad ? '' : `<p class="meta">${a.can_send ? 'Invoices, estimates and answers go out from this address.' : esc(relayFmt('Read only: emails go out from {a}.', { a: data.relay_address || 'your Relay address' }))}</p>`}
-        <p class="meta">${a.status === 'error' ? '' : esc(relayFmt(a.first_done ? 'Reading your Inbox every 5 minutes' : 'Bringing in the last 30 days…')) + ' · '}${esc(relayFmt('last checked {t}', { t: mcAgo(a.last_sync_at) }))}</p>
+        ${a.auth && a.auth !== 'password' ? "<p class=\"meta\">Customers' answers come into Relay, Email.</p>" : `<p class="meta">${a.status === 'error' ? '' : esc(relayFmt(a.first_done ? 'Reading your Inbox every 5 minutes' : 'Bringing in the last 30 days…')) + ' · '}${esc(relayFmt('last checked {t}', { t: mcAgo(a.last_sync_at) }))}</p>`}
         ${a.status === 'error' && a.last_error ? `<p class="form-error">${esc(relayFmt('Relay cannot read it: {e}', { e: a.last_error }))}</p>` : ''}
         ${a.send_error ? `<p class="form-error">${esc(relayFmt('The last email could not go from it (it went from your Relay address instead): {e}', { e: a.send_error }))}</p>` : ''}
         ${bad ? `<p class="meta">Until it is fixed, emails go out from your Relay address.</p>` : ''}
@@ -86,6 +104,10 @@ function mcDrawStep(box, st){
       <p class="meta">Your invoices and estimates will go out from it.</p>
       <label>Email address<input type="email" id="mcEmail" maxlength="254" autocomplete="off" value="${esc(st.email || '')}"></label>${err}
       <div class="mc-acts"><button type="submit" class="btn-primary" id="mcGo">Continue</button>${cancel}</div></form>`
+    : st.at === 'signin' ? `<form class="mc-form">${who}<h4>${esc(relayFmt('This email is with {p}', { p: name }))}</h4>
+      <p class="meta">${esc(relayFmt('{p} opens, you choose this address and allow Relay to send. Relay never sees your password.', { p: name }))}</p>${err}
+      <button type="submit" class="mc-signin" id="mcGo">${MC_LOGO[lk.sign_in]}<span>${lk.sign_in === 'google' ? 'Sign in with Google' : 'Sign in with Microsoft'}</span></button>
+      <div class="mc-acts">${cancel}</div></form>`
     : st.at === 'microsoft' ? `<form class="mc-form">${who}<h4>This email is with Microsoft</h4>
       <p class="meta">Microsoft does not accept passwords from other apps. Sign in with Microsoft is coming to Relay soon. Until then your emails go out from your Relay address.</p>
       <div class="mc-acts">${cancel}</div></form>`
@@ -99,7 +121,7 @@ function mcDrawStep(box, st){
   const on = (id, fn) => { const e = document.getElementById(id); if(e) e.onclick = fn; };
   on('mcBack', () => mcGo({ at: 'address', email: st.email }));
   on('mcCancel', () => { MC.step = null; mcDraw(); });
-  box.querySelector('form').onsubmit = e => { e.preventDefault(); if(st.at === 'address') mcFind(); else if(st.at === 'password') mcSave(); };
+  box.querySelector('form').onsubmit = e => { e.preventDefault(); if(st.at === 'address') mcFind(); else if(st.at === 'signin') mcSignIn(); else if(st.at === 'password') mcSave(); };
 }
 const mcBusy = t => { const b = document.getElementById('mcGo'); if(b){ b.disabled = true; b.textContent = t; } };
 
@@ -111,8 +133,17 @@ async function mcFind(){
   const { data, error } = await mcInvoke({ action: 'lookup', email });
   if(MC.step !== st) return;   // cancelled meanwhile
   if(error){ mcGo({ ...st, err: error.message }); return; }
-  mcGo({ at: data.company === 'microsoft' ? 'microsoft' : 'password', email, lk: data, servers: !data.found });
+  mcGo({ at: data.sign_in ? 'signin' : data.company === 'microsoft' ? 'microsoft' : 'password', email, lk: data, servers: !data.found });
 }
+
+async function mcSignIn(){
+  const st = MC.step, b = document.getElementById('mcGo'); b.disabled = true;
+  const { data, error } = await mcInvoke({ action: 'oauth_start', sign_in: st.lk.sign_in, email: st.email });
+  if(MC.step !== st) return;
+  if(error || !/^https:\/\/(accounts\.google\.com|login\.microsoftonline\.com)\//.test(data.url || '')){ mcGo({ ...st, err: error ? error.message : 'No answer from the server' }); return; }
+  mcLeave(data.url);
+}
+const mcLeave = url => { (window.relayGoTo || (u => window.location.assign(u)))(url); };
 
 async function mcSave(){
   const st = MC.step, g = id => ((document.getElementById(id) || {}).value || ''), password = g('mcPass'), imap = g('mcImap').trim(), smtp = g('mcSmtp').trim();
@@ -136,3 +167,12 @@ async function mcSave(){
 document.addEventListener('click', e => {
   if(e.target.closest && e.target.closest('.dash-tab[data-target="shop-billing"], [data-settab="company"]')) setTimeout(mcBox, 80);
 });
+// back from a sign-in: once the shop is on screen, open Settings → Company and finish
+if(MC_BACK){
+  let n = 0; const t = setInterval(() => {
+    if(!MC_BACK || ++n > 120){ clearInterval(t); return; }
+    if(typeof session === 'undefined' || !session) return;
+    clearInterval(t); if(session.role !== 'shop') return;
+    setTimeout(() => { const tab = document.querySelector('.dash-tab[data-target="shop-billing"]'); if(tab) tab.click(); const c = document.querySelector('[data-settab="company"]'); if(c) c.click(); setTimeout(() => { if(MC_BACK) mcBox(); }, 400); }, 500);
+  }, 500);
+}

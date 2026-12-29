@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Connecting your email · Relay</title>
+<script>
+// v2.75: Google or Microsoft sends the shop owner back here. Keep the one-time answer for this tab only, take it out of the
+// address, and go on to Settings, where the signed-in owner finishes it (mailconnect.js).
+(function(){
+  var q = new URLSearchParams(location.search), go = '/';
+  try { if(q.get('state')){ sessionStorage.setItem('relay_mail_back', JSON.stringify({ state: q.get('state'), code: q.get('code') || '', no: !!q.get('error') })); go = '/#v=shop-billing&s=company'; } } catch(e){}
+  location.replace(go);
+})();
+</script></head><body><p style="font:16px sans-serif;margin:40px">Connecting your email… <a href="/">Open Relay</a></p></body></html>
