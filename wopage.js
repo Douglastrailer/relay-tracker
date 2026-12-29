@@ -164,12 +164,12 @@ function wpMoreMenu(menu, more){
 document.addEventListener('click', e => { if(!wpWrap()) return; document.querySelectorAll('.wp details.row-more[open]').forEach(d => { if(!d.contains(e.target)) d.open = false; }); });
 
 // ---------------- windows become pages ----------------
-const WP_SMALL = '.w6-why, .pg-mark, .w5-tpl, .w6-profit';   // small ones sit next to the button instead
+const WP_SMALL = '.w6-why, .pg-mark, .w5-tpl, .w6-profit';   // v2.79: small ones open in the middle over the blurred page
 function wpView(ov){
-  if(!wpOn() || !ov.matches || !ov.matches('.wo3-modal, .sd-modal') || ov.classList.contains('wp-view') || ov.classList.contains('wp-near')) return;
+  if(!wpOn() || !ov.matches || !ov.matches('.wo3-modal, .sd-modal') || ov.classList.contains('wp-view') || ov.classList.contains('is-quick')) return;
   pgGeometry();
   const card = ov.firstElementChild; if(!card) return;
-  if(ov.matches(WP_SMALL) || ov.querySelector(WP_SMALL)){ ov.classList.add('wp-near'); wpNearPlace(card); return; }
+  if(ov.matches(WP_SMALL) || ov.querySelector(WP_SMALL)){ ov.classList.add('is-quick'); return; }
   ov.classList.add('wp-view'); ov.removeAttribute('aria-modal');
   const fs = document.getElementById('formSheet'), insp = document.getElementById('inspModal');
   ov.style.zIndex = fs && !fs.classList.contains('hidden') ? 2950 : insp && !insp.classList.contains('hidden') ? 1210 : 899;
@@ -179,27 +179,15 @@ function wpView(ov){
 }
 if(typeof MutationObserver !== 'undefined') new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(n => { if(n.nodeType === 1) wpView(n); }))).observe(document.body, { childList: true });
 
-// ---------------- questions and messages next to the button ----------------
-document.addEventListener('click', e => { const t = e.target && e.target.closest ? e.target.closest('button, a, summary, select, input, tr, [role="button"], .wo3-st') : null;
-  if(t && !t.closest('.relay-dlg-backdrop')) wp.near = { el: t, r: t.getBoundingClientRect(), at: Date.now() }; }, true);
-function wpNearRect(){ const n = wp.near; if(!n || Date.now() - n.at > 60000) return null; const r = n.el.isConnected ? n.el.getBoundingClientRect() : n.r; return r.width && r.bottom > 0 && r.top < innerHeight ? r : (n.r.width ? n.r : null); }
-function wpNearPlace(card){
-  const r = wpNearRect(), W = innerWidth, H = innerHeight, w = Math.min(card.offsetWidth || 380, W - 24), h = card.offsetHeight || 200;
-  let left = (W - w) / 2, top = Math.max(70, H * .16);
-  if(r && W > 760){ left = Math.min(Math.max(12, r.left + r.width / 2 - w / 2), W - w - 12); top = r.bottom + 8 + h <= H - 8 ? r.bottom + 8 : r.top - h - 8 >= 8 ? r.top - h - 8 : Math.max(8, Math.min(H - h - 8, r.top)); }
-  card.style.position = 'fixed'; card.style.left = Math.round(left) + 'px'; card.style.top = Math.round(top) + 'px'; card.style.margin = '0';
-}
-// ui-dialogs.js calls it for a question / message it has just shown; danger ones keep the window in the middle
+// ---------------- questions and messages: in the middle, over the blurred page (v2.79) ----------------
+// ui-dialogs.js calls it for a question / message it has just shown. A click beside it = Cancel, except for a permanent delete and once something is typed
 function wpDialog(wrap, opts){
-  if(!wpOn() || (opts && opts.danger)) return;
-  const card = wrap.querySelector('.relay-dlg'); if(!card) return;
-  wrap.classList.add('wp-near'); wpNearPlace(card);
-  const no = wrap.querySelector('.relay-dlg-no, .relay-dlg-ok');
-  setTimeout(() => { const out = e => { if(!wrap.isConnected){ document.removeEventListener('mousedown', out, true); return; } if(!card.contains(e.target)){ document.removeEventListener('mousedown', out, true); no.click(); } }; document.addEventListener('mousedown', out, true); }, 0);   // a click elsewhere = Cancel
+  if(opts && opts.danger) return;
+  wrap.addEventListener('mousedown', e => { if(e.target !== wrap || [...wrap.querySelectorAll('input, textarea')].some(i => i.value !== i.defaultValue)) return; wrap.querySelector('.relay-dlg-no, .relay-dlg-ok').click(); });
 }
 
 // ---------------- the menu leaves a page (and asks once when a form has something typed in it) ----------------
-document.addEventListener('input', e => { const f = e.target.closest && e.target.closest('#formSheet, #estModal'); if(f) f.dataset.wpDirty = '1'; }, true);
+document.addEventListener('input', e => { const f = e.target.closest && e.target.closest('#formSheet, #estModal'); if(f && e.target.type !== 'search') f.dataset.wpDirty = '1'; }, true);
 // the forms on screen that the menu would leave: an edit form, or the invoice editor with something typed in it
 const wpTyping = () => [['formSheet', () => closeFormSheet()], ['estModal', () => closeEstimateEditor()]].filter(([id]) => { const o = document.getElementById(id); return o && !o.classList.contains('hidden') && (id === 'formSheet' || o.dataset.wpDirty === '1'); });
 async function wpLeave(link){

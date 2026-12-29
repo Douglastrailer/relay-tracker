@@ -43,7 +43,7 @@ function setPresent(kids){
 }
 const setAttr = k => (k === 'integrations' ? 'data-navfly="tab:shop-integrations"' : `data-settab="${k}"`);
 function setListHtml(present, active){
-  return SETTINGS_PAGES.map(([h, ps]) => { const items = ps.filter(p => present.includes(p[0])).map(([k, n]) => `<button type="button" class="fleet-tab${k === active ? ' active' : ''}" ${setAttr(k)} aria-pressed="${k === active}">${esc(ST(n))}</button>`).join('');
+  return SETTINGS_PAGES.map(([h, ps]) => { const items = ps.filter(p => present.includes(p[0])).map(([k, n, , ico]) => `<button type="button" class="fleet-tab${k === active ? ' active' : ''}" ${setAttr(k)} aria-pressed="${k === active}">${setIco(ico)}<span>${esc(ST(n))}</span></button>`).join('');
     return items ? `<div class="set-group"><span class="set-group-h">${esc(ST(h))}</span>${items}</div>` : ''; }).join('');
 }
 // "← All settings", the list, and the page's title: the same on every page (Integrations too)
@@ -93,26 +93,47 @@ function setDrawHome(box, present){
       if(q && !inside.length && !hit(n) && !hit(d)) return '';
       const st = SET.states[k];
       return `<button type="button" class="set-card-b" ${setAttr(k)}${inside.length ? ` data-setfield="${inside[0][1]}"` : ''}><i>${setIco(ico)}</i><span><b>${esc(ST(n))}</b><span>${esc(ST(d))}</span>${
-        inside.length ? `<em>${esc(inside.map(x => ST(x[0])).join(', '))}</em>` : st ? `<em class="${st.w ? 'is-w' : ''}">${esc(st.t)}</em>` : ''}</span></button>`; }).join('');
+        inside.length ? `<em>${esc(inside.map(x => ST(x[0])).join(', '))}</em>` : st ? `<em class="${st.w === true ? 'is-w' : st.w ? 'is-n' : ''}">${esc(st.t)}</em>` : ''}</span></button>`; }).join('');
     return cards ? `<h2 class="set-gh">${esc(ST(h))}</h2><div class="set-g">${cards}</div>` : ''; }).join('') || `<p class="meta set-none">${esc(ST('Nothing found. Try another word.'))}</p>`;
   const c = box.querySelector('.set-cards'); if(c.dataset.sig !== html){ c.innerHTML = html; c.dataset.sig = html; }
 }
-// the small line on a card: what is set, or what is missing. Every answer comes by itself; a missing answer shows nothing
+// the small line on a card: green = set, amber = missing or broken, grey = off. Every answer comes by itself; a missing answer shows nothing
 async function setStates(){
   if(typeof session === 'undefined' || !session || session.role !== 'shop') return;
-  const put = (k, t, w) => { if(t) SET.states[k] = { t, w: !!w }; else delete SET.states[k]; if(!document.querySelector('#shop-billing > .set-home.hidden')) uxSettingsTabs(); };
+  const put = (k, t, w) => { if(t) SET.states[k] = { t, w: w || false }; else delete SET.states[k]; if(!document.querySelector('#shop-billing > .set-home.hidden')) uxSettingsTabs(); };
   const n = (c, one, many) => (typeof relayFmt === 'function' ? relayFmt(c === 1 ? one : many, { n: c }) : String(c));
-  const quiet = p => Promise.resolve(p).then(r => (r && !r.error ? r : null)).catch(() => null);
+  const quiet = p => Promise.resolve(p).then(r => (r && !r.error ? r : null)).catch(() => null), rpc = f => quiet(sb.rpc(f)).then(r => r && r.data);
+  const month = new Date(); month.setDate(month.getDate() - 30);
   await Promise.all([
-    quiet(sb.from('organizations').select('logo_path, billing_address, labor_rate, labor_rates').eq('id', session.orgId).maybeSingle()).then(r => { const o = r && r.data; if(!o) return;
-      put('company', !o.logo_path ? ST('Logo is missing') : !o.billing_address ? ST('Address is missing') : '', true);
-      if(o.labor_rate == null) put('rates', ST('Labor rate is missing'), true); else put('rates', n(1 + (Array.isArray(o.labor_rates) ? o.labor_rates.length : 0), '{n} labor rate', '{n} labor rates')); }),
+    quiet(sb.from('organizations').select('logo_path, billing_address, billing_phone, labor_rate, labor_rates, payment_instructions, invoice_terms, tech_cost_rate, billing_status').eq('id', session.orgId).maybeSingle()).then(r => { const o = r && r.data; if(!o) return;
+      const gap = !o.logo_path ? 'Logo is missing' : !o.billing_address ? 'Address is missing' : !o.billing_phone ? 'Phone is missing' : ''; put('company', ST(gap || 'All set'), !!gap);
+      if(o.labor_rate == null) put('rates', ST('Labor rate is missing'), true); else put('rates', n(1 + (Array.isArray(o.labor_rates) ? o.labor_rates.length : 0), '{n} labor rate', '{n} labor rates'));
+      const doc = !o.payment_instructions ? 'How to pay you is missing' : !o.invoice_terms ? 'Terms are missing' : ''; put('style', ST(doc || 'All set'), !!doc);
+      put('costs', ST(o.tech_cost_rate == null ? 'Not set' : 'All set'), o.tech_cost_rate == null ? 'off' : false);
+      if(o.billing_status === 'comp') put('plan', ST('No charge')); }),
     quiet(sb.from('shop_bays').select('id', { count: 'exact', head: true }).eq('org_id', session.orgId).eq('active', true)).then(r => { if(!r) return;
       const l = (typeof relayLocations !== 'undefined' && relayLocations || []).length || 1; put('locations', n(l, '{n} location', '{n} locations') + ', ' + n(r.count || 0, '{n} bay', '{n} bays')); }),
-    quiet(sb.rpc('mail_account_status')).then(r => { const a = r && r.data && r.data.account; if(!r || !r.data) return;
+    quiet(sb.from('work_requests').select('id', { count: 'exact', head: true }).eq('org_id', session.orgId).gte('created_at', month.toISOString())).then(r => { if(r) put('request', n(r.count || 0, '{n} request in 30 days', '{n} requests in 30 days'), r.count ? false : 'off'); }),
+    rpc('mail_account_status').then(d => { if(!d) return; const a = d.account;
       put('email', !a ? ST('Your Relay address') : a.status === 'error' || a.send_error ? ST('Needs to be connected again') : ST('Connected'), !!a && (a.status === 'error' || !!a.send_error)); }),
-    document.getElementById('voiceSettings') ? quiet(sb.from('voice_lines').select('managed, active, provision_status')).then(r => { if(r) put('phone', (r.data || []).some(x => x.managed && x.active !== false && x.provision_status === 'live') ? ST('On') : ST('Off')); }) : null]);
+    rpc('wo_auto_get').then(d => { if(!d || typeof d !== 'object' || typeof WD_RULES === 'undefined') return; const on = WD_RULES.filter(([k]) => d[k] !== false).length; put('status', n(on, '{n} step moves by itself', '{n} steps move by themselves'), on ? false : 'off'); }),
+    rpc('standard_jobs_list').then(d => { if(d && Array.isArray(d.jobs)) put('jobs', n(d.jobs.length, '{n} job', '{n} jobs'), d.jobs.length ? false : 'off'); }),
+    rpc('get_reminder_settings').then(d => { if(d) put('updates', ST(d.enabled ? 'Payment reminders are on' : 'Payment reminders are off'), d.enabled ? false : 'off'); }),
+    rpc('qbo_overview').then(d => { if(d) put('integrations', ST(d.connected ? 'QuickBooks is connected' : 'QuickBooks is not connected'), d.connected ? false : 'off'); }),
+    typeof mfaFactors === 'function' ? mfaFactors().then(r => { if(r && r.factors){ const on = r.factors.some(f => f.status === 'verified'); put('safety', ST(on ? 'Two-step sign-in is on' : 'Two-step sign-in is off'), on ? false : 'off'); } }).catch(() => {}) : null,
+    document.getElementById('voiceSettings') ? quiet(sb.from('voice_lines').select('managed, active, provision_status')).then(r => { if(!r) return; const on = (r.data || []).some(x => x.managed && x.active !== false && x.provision_status === 'live'); put('phone', ST(on ? 'On' : 'Off'), on ? false : 'off'); }) : null]);
 }
+// ---------- the Company page: the logo, and the top of an invoice as you type ----------
+function setPreview(){
+  const v = id => (document.getElementById(id) || {}).value || '', put = (id, t) => { const e = document.getElementById(id); if(e && e.textContent !== t) e.textContent = t; };
+  put('setPvName', (document.getElementById('setName') || {}).textContent || ''); put('setPvAddr', v('billingAddress')); put('setPvPhone', v('billingPhone')); put('setPvMail', v('billingEmail'));
+  const img = document.getElementById('billingLogoPreview'), pv = document.getElementById('setPvLogo'); if(!img || !pv) return;
+  const has = !!img.getAttribute('src') && img.style.display !== 'none'; if(has && pv.src !== img.src) pv.src = img.src;
+  pv.classList.toggle('hidden', !has); document.getElementById('setNoLogo').classList.toggle('hidden', has);
+  const pick = document.querySelector('.set-pick'), t = ST(has ? 'Change the logo' : 'Choose a logo'); if(pick && pick.textContent !== t) pick.textContent = t;
+}
+// "Not saved yet" beside Save as soon as something changes on that page (script.js calls setSaid after a save)
+function setSaid(part, text, wait){ const b = document.querySelector(`[data-billsave="${part}"]`), n = b && b.parentElement.querySelector('.set-saynote'); if(n){ n.textContent = ST(text); n.classList.toggle('is-wait', !!wait); } }
 // open one page from anywhere; field = the box or input to go to
 function openSetting(key, field){
   setGoTo(SETTINGS_WAS[key] || key);
@@ -141,6 +162,8 @@ document.addEventListener('click', e => {
 (function(){
   const panel = document.getElementById('shop-billing'); if(!panel) return;
   const go = (id, to) => { const b = document.getElementById(id); if(b) b.onclick = () => { const t = document.getElementById(to); if(t) t.click(); }; };
+  const typed = e => { const b = e.target.closest('.section') && e.target.closest('.section').querySelector('[data-billsave]'); if(b) setSaid(b.dataset.billsave, 'Not saved yet', true); if(e.target.closest('#setCompany')) setPreview(); };
+  panel.addEventListener('input', typed); panel.addEventListener('change', typed); panel.addEventListener('click', e => { if(e.target.closest('.fee-del, #billingFeeAdd')) typed(e); });
   go('setNameBtn', 'editCompanyBtn'); go('setPwBtn', 'changePassBtn');
   let q = false; new MutationObserver(() => { if(q) return; q = true; requestAnimationFrame(() => { q = false; uxSettingsTabs(); }); }).observe(panel, { childList: true });
   uxSettingsTabs();

@@ -68,7 +68,7 @@ async function loadRoEstimates(job, opts){
   if(nb) nb.onclick = () => newEstimateForJob(job);
   const ob = document.getElementById('authOverrideBtn');
   if(ob) ob.onclick = async () => {
-    const reason = prompt('Why is repair going ahead without customer approval? (This is recorded.)');
+    const reason = await relayAsk({ title: 'Go ahead without approval?', message: 'Why is repair going ahead without customer approval? (This is recorded.)', label: 'Reason', confirmText: 'Go ahead' });
     if(reason === null) return;
     const { error } = await sb.rpc('override_job_authorization', { p_job: job.id, p_reason: reason });
     if(error){ relayFail(error.message); return; }
@@ -706,7 +706,7 @@ function wireEditor(editable){
   // a paid invoice can always be emailed by hand (the automatic receipt can be off, skipped or waiting)
   on('estEmailPaid', async () => {
     const id = estCurrent.doc.id, typed = ((document.getElementById('estEmail') || {}).value || estCurrent.doc.customer_email || '').trim();
-    const email = typed || (prompt('Send the paid invoice to which email address?') || '').trim();
+    const email = typed || (await relayAsk({ title: 'Send the paid invoice', message: 'Send the paid invoice to which email address?', label: 'Email', type: 'email', confirmText: 'Send' }) || '');
     if(!email) return;
     if(email !== estCurrent.doc.customer_email){ try { await sb.from('invoices').update({ customer_email: email }).eq('id', id); } catch(_){} }   // remember it on the invoice (not required)
     await emailDoc(id, email);
@@ -829,7 +829,7 @@ async function recordPhoneApproval(){
   if(!estCurrent) return;
   const id = estCurrent.doc.id;
   if(docEditable(estCurrent.doc) && !(await saveEstimate())) return;
-  const name = prompt('Who approved it? (name, and how — e.g. "Dan, by phone")');
+  const name = await relayAsk({ title: 'Record the approval', label: 'Who approved it?', placeholder: 'e.g. Dan, by phone', type: 'text', confirmText: 'Save' });
   if(name === null) return;
   const { error } = await sb.rpc('record_shop_approval', { p_invoice: id, p_name: name, p_note: null, p_declined_items: [] });
   if(error){ showEstError(error.message); return; }

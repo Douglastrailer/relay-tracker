@@ -5296,9 +5296,6 @@ select.wp-sel{ min-height:30px; max-width:170px; padding:0 22px 0 8px; border-ra
 .wo3-modal.wp-view, .sd-modal.wp-view{ position:fixed; inset:var(--pg-top,0) 0 0 var(--pg-left,0); display:block; padding:20px 26px 60px; overflow-y:auto; }
 .wp-view > .wo3-modal-card, .wp-view > .sd-card{ width:min(1240px,100%) !important; max-width:none !important; max-height:none !important; margin:0; overflow:visible; border:0; border-radius:16px; box-shadow:0 14px 34px -28px rgba(13,60,70,.7); } .wp-view .wo3-modal-head, .wp-view .sd-head{ display:flex; align-items:center; gap:10px; } .wp-view .wp-x{ display:none; }
 .wp-view .w6-paper, .wp-view .w5-frame{ height:max(560px, calc(100vh - 260px)); } .wp-view.w6-pay > .wo3-modal-card, .wp-view.w6-isend > .wo3-modal-card, .wp-view.pg-pick > .wo3-modal-card{ width:min(860px,100%) !important; }
-/* a question next to the button: nothing is dimmed */
-.wo3-modal.wp-near, .relay-dlg-backdrop.wp-near{ background:none !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; pointer-events:none; display:block; padding:0; } .wo3-modal.wp-near{ z-index:3600; }
-.wp-near > *{ pointer-events:auto; border:1px solid #F0D69B !important; box-shadow:0 22px 50px -18px rgba(10,40,50,.5) !important; animation:none !important; } .relay-dlg-backdrop.wp-near .relay-dlg{ width:min(380px, calc(100vw - 24px)); padding:16px 18px; } .relay-dlg-backdrop.wp-near .relay-dlg h2{ font-size:16px; margin:0 0 4px; } .relay-dlg-backdrop.wp-near .relay-dlg p{ font-size:13.5px; } .wo3-modal.wp-near > .wo3-modal-card{ width:min(460px, calc(100vw - 24px)); }
 /* forms (edit a customer, a part, a purchase order …) are pages too, on a computer */
 @media (min-width:761px){ body.in-app.has-sidebar #formSheet.form-overlay{ inset:var(--pg-top,57px) 0 0 var(--pg-left,0); padding:20px 26px; align-items:flex-start; justify-content:center; overflow-y:auto; background:linear-gradient(135deg,#DFF1F4,#EAF0FB 55%,#E3F6EE); backdrop-filter:none !important; -webkit-backdrop-filter:none !important; } html[data-theme="dark"] body.in-app.has-sidebar #formSheet.form-overlay{ background:#0F1B21; } body.in-app.has-sidebar #formSheet .form-card{ max-height:none; box-shadow:0 14px 34px -28px rgba(13,60,70,.7); } }
 @media (max-width:760px){
@@ -5566,3 +5563,40 @@ html[data-theme="dark"] .set-card-b > i{ color:#8FD3DF; background:rgba(143,211,
 .set-flash{ outline:2px solid var(--accent); outline-offset:6px; border-radius:10px; }
 #billingRates > .ghost-btn{ align-self:flex-start; } #billingRatesField{ margin:0; padding-top:11px; border-top:1px solid var(--line); } #billingFeesField{ padding-top:14px; border-top:1px solid var(--line); margin-bottom:0; }
 @media (max-width:1250px){ .set-row{ grid-template-columns:minmax(0,1fr) 140px; } .set-row .meta{ grid-column:1; } .set-row .meta:empty{ display:none; } .set-num{ grid-column:2; grid-row:1 / span 2; } }
+
+/* ===== v2.79 (Douglas, 29 Dec): blur behind help windows and quick actions only (sheet.js SHEET_QUICK, questions, small windows). Pages have none ===== */
+html body .relay-dlg-backdrop, html[data-design="2"] body.in-app :is(.relay-dlg-backdrop, #formSheet.is-quick, .wo3-modal.is-quick, .modal-overlay:not(.ro-overlay)){
+  background:rgba(12,38,46,.17) !important; -webkit-backdrop-filter:blur(14px) saturate(125%) !important; backdrop-filter:blur(14px) saturate(125%) !important; }
+html[data-theme="dark"] body .relay-dlg-backdrop, html[data-design="2"][data-theme="dark"] body.in-app :is(.relay-dlg-backdrop, #formSheet.is-quick, .wo3-modal.is-quick, .modal-overlay:not(.ro-overlay)){ background:rgba(4,14,18,.5) !important; }
+@media (prefers-reduced-transparency:reduce){ html body .relay-dlg-backdrop, html[data-design="2"] body.in-app :is(.relay-dlg-backdrop, #formSheet.is-quick, .wo3-modal.is-quick, .modal-overlay:not(.ro-overlay)){ background:rgba(12,38,46,.62) !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; } }
+body .relay-dlg{ border-top:0; border-radius:18px; box-shadow:0 30px 70px -24px rgba(8,40,50,.55); } body .relay-dlg-error h2{ color:var(--danger); }
+.relay-dlg .field input{ width:100%; min-height:44px; } .relay-dlg-eye{ margin-top:6px; padding:4px 0; }
+.wo3-modal.is-quick{ z-index:3600; } .wo3-modal.is-quick > .wo3-modal-card{ width:min(500px, calc(100vw - 24px)); border-radius:18px; }
+@media (min-width:761px){
+  html body.in-app.has-sidebar #formSheet.form-overlay.is-quick, html body.in-app #formSheet.form-overlay.is-quick{ inset:0; padding:32px 20px; align-items:center; justify-content:center; overflow:hidden; }
+  html body.in-app #formSheet.is-quick .form-card{ width:min(640px, 100%); max-height:min(760px, calc(100vh - 64px)); border-radius:18px; box-shadow:0 30px 70px -24px rgba(8,40,50,.55); }
+}
+/* v2.79 Settings, second pass */
+#shop-billing, #shop-integrations{ padding-bottom:96px; }
+#shop-billing .set-card-b{ min-height:104px; } .set-card-b em.is-n{ color:var(--ink-soft); font-weight:600; } html[data-theme="dark"] .set-card-b em.is-n{ color:#A9BCC2; }
+#shop-billing .set-card-b:hover{ box-shadow:0 14px 28px -22px rgba(13,60,70,.8); }
+@media (min-width:1000px){
+  .dash-panel.set-in > *:not(.settings-tabs){ max-width:1000px; }
+  .dash-panel.set-in > .settings-tabs{ top:74px; max-height:calc(100vh - 92px); overflow-y:auto; scrollbar-width:thin; }
+  .dash-panel.set-in > .settings-tabs .set-group{ gap:1px; } .dash-panel.set-in > .settings-tabs .set-group + .set-group{ margin-top:4px; }
+  .dash-panel.set-in > .settings-tabs .set-group-h{ font-size:.72rem !important; padding:2px 10px 1px; }
+  .dash-panel.set-in > .settings-tabs .fleet-tab{ display:flex; align-items:center; gap:10px; min-height:34px !important; height:auto; padding:5px 10px !important; font-size:.88rem; line-height:1.25; white-space:normal; }
+  .dash-panel.set-in > .settings-tabs .fleet-tab svg{ flex:none; width:17px; height:17px; opacity:.75; }
+  .dash-panel.set-in > .settings-tabs .fleet-tab:not(.active):hover{ background:rgba(127,150,158,.12) !important; color:var(--ink) !important; }
+  .dash-panel.set-in > .settings-tabs .fleet-tab.active{ box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent) !important; } .dash-panel.set-in > .settings-tabs .fleet-tab.active svg{ opacity:1; }
+}
+.set-logo{ gap:16px; margin-top:6px; } .set-logo-box{ flex:none; display:grid; place-items:center; width:112px; height:112px; padding:6px; border:1px solid var(--line); border-radius:14px; background:#fff; } .set-logo-box img{ width:100%; height:100%; border:0; border-radius:8px; }
+.set-logo-box em{ font-style:normal; font-size:.8rem; color:#53666E; text-align:center; } .set-logo .meta{ margin:8px 0 0; }
+.set-pick{ display:inline-flex !important; align-items:center; min-height:42px; padding:0 16px; border-radius:10px; font-size:.92rem; font-weight:700; text-transform:none; letter-spacing:0; cursor:pointer; margin:0 !important; } .set-pick:hover{ border-color:var(--accent) !important; }
+#shop-billing input.set-file{ position:absolute; width:1px; height:1px; min-height:0; padding:0; opacity:0; pointer-events:none; } .set-logo:has(.set-file:focus-visible) .set-pick{ outline:2px solid var(--accent); outline-offset:2px; }
+.set-name{ margin-top:2px; } .set-name button{ min-height:38px; padding:0 14px; }
+.set-pv > .meta{ margin:0 0 10px; font-weight:600; } .set-paper{ background:#fff; color:#17252B; border:1px solid var(--line); border-radius:12px; padding:20px 22px; }
+.set-pv-top{ display:flex; gap:14px; align-items:flex-start; } .set-pv-top img{ width:60px; height:60px; object-fit:contain; flex:none; } .set-pv-top > div{ flex:1; min-width:0; } .set-pv-top b, .set-pv-top span{ display:block; overflow-wrap:anywhere; } .set-pv-top b{ font-size:1rem; } .set-pv-top span{ font-size:.82rem; line-height:1.45; color:#53666E; white-space:pre-line; } .set-pv-top strong{ font-size:1rem; letter-spacing:.06em; color:#0D5C6E; }
+.set-paper > i{ display:block; height:8px; margin-top:12px; border-radius:4px; background:#EDF2F4; } .set-paper > i:nth-of-type(1){ margin-top:20px; background:#DDE8EB; } .set-paper > i:last-child{ width:62%; }
+html[data-design="2"] body.in-app #shop-billing .set-save .btn-primary{ background:var(--accent) !important; box-shadow:none !important; text-shadow:none; animation:none !important; min-width:104px; font-size:.95rem; border-radius:12px; } html[data-design="2"] body.in-app #shop-billing .set-save .btn-primary:hover:not(:disabled){ filter:brightness(1.1); }
+.set-saynote.is-wait{ color:#8A4B00; font-weight:700; } html[data-theme="dark"] .set-saynote.is-wait{ color:#FFC98A; }

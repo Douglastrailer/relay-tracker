@@ -88,7 +88,7 @@ function relayConfirm(opts){
 }
 
 // A question that needs a short typed answer (e.g. the reason for voiding). Resolves the trimmed text, or null on Cancel.
-// opts: { title, message, label, placeholder, confirmText, danger, minLength }
+// opts: { title, message, label, placeholder, confirmText, danger, minLength, minText, value, type } (type: 'text' | 'password' | 'number' | 'email' = one line; nothing = a small text box)
 function relayAsk(opts){
   opts = opts || {};
   const text = opts.message || '';
@@ -101,22 +101,24 @@ function relayAsk(opts){
     wrap.innerHTML = `<div class="relay-dlg relay-dlg-confirm" role="dialog" aria-modal="true" aria-labelledby="${id}t">
       <h2 id="${id}t">${relayEsc(opts.title || 'Please confirm')}</h2>
       ${text ? `<p>${relayEsc(text)}</p>` : ''}
-      <div class="field"><label for="${id}i">${relayEsc(opts.label || 'Reason')}</label><textarea id="${id}i" rows="2" maxlength="500" placeholder="${relayEsc(opts.placeholder || '')}"></textarea></div>
+      <div class="field"><label for="${id}i">${relayEsc(opts.label || 'Reason')}</label>${opts.type ? `<input id="${id}i" type="${opts.type}"${opts.type === 'number' ? ' step="any" min="0"' : ''}${opts.type === 'password' ? ' autocomplete="new-password"' : ''} maxlength="500" value="${relayEsc(opts.value == null ? '' : opts.value)}" placeholder="${relayEsc(opts.placeholder || '')}">` : `<textarea id="${id}i" rows="2" maxlength="500" placeholder="${relayEsc(opts.placeholder || '')}"></textarea>`}</div>
       <p class="form-error" id="${id}e" role="alert"></p>
       <div class="relay-dlg-actions"><button type="button" class="relay-dlg-no">Cancel</button><button type="button" class="relay-dlg-yes${opts.danger ? ' is-danger' : ''}">${relayEsc(opts.confirmText || 'OK')}</button></div></div>`;
     document.body.appendChild(wrap);
-    const input = wrap.querySelector('textarea');
+    const input = wrap.querySelector('#' + id + 'i');
     const done = (v) => { document.removeEventListener('keydown', onKey); wrap.remove(); resolve(v); };
     const onKey = (e) => { if(e.key === 'Escape') done(null); };
     wrap.querySelector('.relay-dlg-no').onclick = () => done(null);
     wrap.querySelector('.relay-dlg-yes').onclick = () => {
-      const v = input.value.trim();
-      if(v.length < min){ wrap.querySelector('#' + id + 'e').textContent = min > 1 ? `Please write at least ${min} characters.` : 'Please fill this in.'; input.focus(); return; }
+      const v = opts.type === 'password' ? input.value : input.value.trim();
+      if(v.length < min){ wrap.querySelector('#' + id + 'e').textContent = opts.minText || (min > 1 ? `Please write at least ${min} characters.` : 'Please fill this in.'); input.focus(); return; }
       done(v);
     };
     document.addEventListener('keydown', onKey);
     if(typeof wpDialog === 'function') wpDialog(wrap, opts);   // v2.64
-    input.focus();
+    if(opts.type === 'password'){ const eye = document.createElement('button'); eye.type = 'button'; eye.className = 'text-btn relay-dlg-eye'; eye.textContent = 'Show password'; eye.onclick = () => { const hid = input.type === 'password'; input.type = hid ? 'text' : 'password'; eye.textContent = hid ? 'Hide password' : 'Show password'; input.focus(); }; input.after(eye); }
+    if(opts.type) input.onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); wrap.querySelector('.relay-dlg-yes').click(); } };
+    input.focus(); if(opts.value && input.select) input.select();
   });
 }
 

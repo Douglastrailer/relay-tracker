@@ -325,6 +325,7 @@ function initGlobalSearch(){
   });
   out.addEventListener('click', (e) => { const b = e.target.closest('[data-gs]'); if(b) openSearchResult(b.dataset.gs, Number(b.dataset.id)); });
   document.addEventListener('click', (e) => { if(!e.target.closest('#gSearchWrap')) closeGlobalSearch(); });
+  { const kb = document.querySelector('.gsearch-kbd'); if(kb && /Mac|iPhone|iPad/.test(navigator.platform || '')) kb.textContent = '⌘ K'; }   // the key a Mac has
   document.addEventListener('keydown', (e) => { if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); input.focus(); input.select(); } });
 }
 

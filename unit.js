@@ -208,7 +208,7 @@ async function loadRoWarranty(job, opts){
       </div><div class="job-actions"><button type="button" class="ghost-btn" id="wSave">Save warranty</button></div>`
       : hasTerms ? `<p>${esc(warrantyTermsText(job))}</p>` : ''}`;
   const decide = async (decision) => {
-    const note = prompt(decision === 'warranty' ? 'Note (optional): why it is covered' : 'Note (optional): why it is not covered');
+    const note = await relayAsk({ title: decision === 'warranty' ? 'Warranty claim' : 'Not warranty', label: decision === 'warranty' ? 'Note (optional): why it is covered' : 'Note (optional): why it is not covered', confirmText: 'Save' });
     if(note === null) return;
     const { error } = await sb.rpc('decide_warranty', { p_job: job.id, p_decision: decision, p_note: note });
     if(error){ relayFail(error.message); return; }

@@ -360,7 +360,7 @@ async function loadRoParts(job, opts){
     recordsToast('Part added'); loadRoParts(job, opts);
   };
   box.querySelectorAll('[data-ret]').forEach(b => b.onclick = async () => {
-    const q = prompt(`How many to return to stock? (up to ${b.dataset.max})`, b.dataset.max);
+    const q = await relayAsk({ title: 'Return to stock', label: relayFmt('How many? (up to {n})', { n: b.dataset.max }), type: 'number', value: b.dataset.max, confirmText: 'Return', minLength: 1 });
     if(q === null) return;
     const { error } = await sb.rpc('return_part', { p_job_part: Number(b.dataset.ret), p_qty: parseFloat(q) });
     if(error){ relayFail(error.message); return; }

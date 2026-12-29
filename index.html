@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="vendor-leaflet-1.9.4.css?v=1eb6360632"/>
 <script src="look.js?v=abf63d8e86"></script>
 <script src="design2.js?v=1c00e19cc6"></script>
-<link rel="stylesheet" href="style.css?v=6cb33fc7df"/>
+<link rel="stylesheet" href="style.css?v=7a05e4df43"/>
 <link rel="stylesheet" href="admin-v3.css?v=4f5a5f8b8b">
 <link rel="stylesheet" href="fmcsa.css?v=4ce216b70d">
 <link rel="stylesheet" href="glass.css?v=9a1209bb09">
@@ -76,7 +76,7 @@
     <div class="gsearch hidden" id="gSearchWrap" role="search">
       <svg class="gsearch-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input id="gSearch" type="search" autocomplete="off" placeholder="Search work orders, units, VIN, customers, invoices, parts…" aria-label="Search everything">
-      <kbd class="gsearch-kbd">Ctrl K</kbd>
+      <kbd class="gsearch-kbd" data-no-i18n>Ctrl K</kbd>
       <div id="gSearchResults" class="gsearch-results hidden" role="listbox"></div>
     </div>
     <div class="topbar-right-group">
@@ -801,16 +801,18 @@
           <div class="set-grid">
           <div class="field set-wide" id="setNameRow"><span class="lbl">Company name</span><div class="set-name"><b id="setName" data-no-i18n></b><button type="button" class="ghost-btn" id="setNameBtn">Change</button></div></div>
           <div class="field set-wide">
-            <label for="billingLogoInput">Logo</label>
+            <span class="lbl">Logo</span>
             <div class="set-logo">
-              <img id="billingLogoPreview" src="" alt="Your logo" style="display:none;">
-              <input type="file" id="billingLogoInput" accept="image/png,image/jpeg">
+              <span class="set-logo-box"><img id="billingLogoPreview" src="" alt="Your logo" style="display:none;"><em id="setNoLogo">No logo yet</em></span>
+              <div><label class="ghost-btn set-pick" for="billingLogoInput">Choose a logo</label><p class="meta" id="setLogoNote">PNG or JPG, up to 3 MB.</p></div>
+              <input type="file" id="billingLogoInput" class="set-file" accept="image/png,image/jpeg">
             </div>
           </div>
           <div class="field"><label for="billingEmail">Billing email</label><input type="email" id="billingEmail" placeholder="billing@yourshop.com"></div>
           <div class="field"><label for="billingPhone">Phone number</label><input type="text" id="billingPhone" placeholder="(555) 123-4567"></div>
           <div class="field set-wide"><label for="billingAddress">Shop address</label><textarea id="billingAddress" rows="2" placeholder="123 Main St, City, ST 12345"></textarea></div>
-          </div></div><div class="set-save"><button type="button" class="btn-primary" data-billsave="company">Save</button><span class="meta">Saving here changes only this page.</span></div></div>
+          </div></div><div class="set-save"><button type="button" class="btn-primary" data-billsave="company">Save</button><span class="meta set-saynote" role="status">Saving here changes only this page.</span></div><div class="card set-card set-pv" aria-hidden="true"><p class="meta">On your invoices</p>
+          <div class="set-paper"><div class="set-pv-top"><img id="setPvLogo" alt="" class="hidden"><div><b id="setPvName" data-no-i18n></b><span id="setPvAddr" data-no-i18n></span><span id="setPvPhone" data-no-i18n></span><span id="setPvMail" data-no-i18n></span></div><strong data-no-i18n>INVOICE</strong></div><i></i><i></i><i></i></div></div></div>
       <div class="section" id="setRates"><div class="card new-job-form set-form set-card">
           <h3>Labor rates</h3><p class="meta">Per hour. The first one is used unless you pick another.</p>
           <div class="field set-row"><label for="billingLaborRate">Shop labor</label><p class="meta">Used by default</p><span class="set-num"><i>$</i><input type="number" id="billingLaborRate" inputmode="decimal" min="0" step="0.01" placeholder="e.g. 135"></span></div>
@@ -829,12 +831,12 @@
         </div><div class="card new-job-form set-form set-card">
           <h3>Tax</h3><p class="meta">New estimates and invoices start with it. Tax-exempt customers start at 0%.</p>
           <div class="field set-row"><label for="billingTaxRate">Sales tax</label><p class="meta"></p><span class="set-num"><input type="number" id="billingTaxRate" inputmode="decimal" min="0" max="30" step="0.001" placeholder="e.g. 7.75"><i>%</i></span></div>
-        </div><div class="set-save"><button type="button" class="btn-primary" data-billsave="rates">Save</button><span class="meta">Saving here changes only this page.</span></div></div>
+        </div><div class="set-save"><button type="button" class="btn-primary" data-billsave="rates">Save</button><span class="meta set-saynote" role="status">Saving here changes only this page.</span></div></div>
       <div class="section" id="setInvoices"><div class="card new-job-form set-form set-card">
           <h3>What they say</h3>
           <div class="field"><label for="billingPaymentInstructions">Payment methods</label><textarea id="billingPaymentInstructions" rows="3" placeholder="e.g. Zelle: billing@yourshop.com&#10;Check payable to Your Shop LLC&#10;Net 30 from invoice date"></textarea></div>
           <div class="field"><label for="billingInvoiceTerms">Warranty &amp; terms on every invoice</label><textarea id="billingInvoiceTerms" rows="4" maxlength="2000" placeholder="e.g. All parts and labor are warranted for 12 months or 12,000 miles, whichever comes first. Warranty does not cover misuse or accident damage. Customer-supplied parts are not warranted."></textarea><p class="meta">Printed at the bottom of every invoice and estimate. A repair's own warranty (months / miles) is set on its work order and prints above this.</p></div>
-        </div><div class="set-save"><button type="button" class="btn-primary" data-billsave="invoices">Save</button><span class="meta">Saving here changes only this page.</span></div></div>
+        </div><div class="set-save"><button type="button" class="btn-primary" data-billsave="invoices">Save</button><span class="meta set-saynote" role="status">Saving here changes only this page.</span></div></div>
       <div class="section" id="setEmail"><div class="card new-job-form set-form set-card"><div id="mailAddressBox"></div></div></div>
       <div class="section" id="setRequest"><div class="card set-form set-card" id="setShare"></div></div>
       <div class="section" id="setPassword"><div class="card set-form set-card"><h3>Password</h3><p class="meta">Use one you do not use anywhere else.</p><button type="button" class="ghost-btn" id="setPwBtn">Change password</button></div></div>
@@ -843,7 +845,7 @@
       <div id="summarySettings" class="section"></div>
       <div class="section" id="setReview"><div class="section-head"><h2>Review link</h2></div><div class="card new-job-form set-form set-card">
           <div class="field"><label for="billingReviewLink">Review link (optional)</label><input type="text" id="billingReviewLink" placeholder="Your Google Business review link"><p class="meta">Your review page link (e.g. Google). It goes out with paid invoices and review requests.</p></div>
-        </div><div class="set-save"><button type="button" class="btn-primary" data-billsave="review">Save</button><span class="meta">Saving here changes only this page.</span></div></div>
+        </div><div class="set-save"><button type="button" class="btn-primary" data-billsave="review">Save</button><span class="meta set-saynote" role="status">Saving here changes only this page.</span></div></div>
       <div id="stdJobsBox" class="section"></div>
       <div id="tvLinkBox" class="section"></div>
       <div id="baySettings"></div>
@@ -1123,7 +1125,7 @@
     <div id="unitBody"></div>
   </div>
 </div>
-<script src="ui-dialogs.js?v=c27c29cea3" defer></script>
+<script src="ui-dialogs.js?v=1bcff9bb22" defer></script>
 <script src="dom-patch.js?v=e2d340749d" defer></script>
 <script src="schedule.js?v=434487356b" defer></script>
 <script src="live.js?v=d14d2a574d" defer></script>
@@ -1150,28 +1152,28 @@
 <script src="header.js?v=a41ef9ac30" defer></script>
 <script src="nav-subs.js?v=5a5ba0f0d6" defer></script>
 <script src="route.js?v=df3522a548" defer></script>
-<script src="script.js?v=e2485a3bb5" defer></script>
+<script src="script.js?v=9baaa2aa61" defer></script>
 <script src="ro.js?v=3d3d5dcdc9" defer></script>
 <script src="wo3.js?v=c3bf60dd6c" defer></script>
 <script src="wo3cv.js?v=5b73922bd3" defer></script>
 <script src="rewrite.js?v=61c9e97b1a" defer></script>
-<script src="wo5.js?v=f9f50b4b43" defer></script>
+<script src="wo5.js?v=e985727621" defer></script>
 <script src="wo6.js?v=2af887ffab" defer></script>
 <script src="timecards.js?v=bca563d15a" defer></script>
 <script src="custprices.js?v=4813b16aa6" defer></script>
 <script src="shoppages.js?v=e73e9f987c" defer></script>
-<script src="wopage.js?v=0aebf42af7" defer></script>
+<script src="wopage.js?v=0500be4c8f" defer></script>
 <script src="wodocs.js?v=36546ce294" defer></script>
 <script src="wo4.js?v=c8a0117c83" defer></script>
 <script src="wo2.js?v=e487f71866" defer></script>
 <script src="insp.js?v=f8e9cc9293" defer></script>
-<script src="est.js?v=1d86c32234" defer></script>
+<script src="est.js?v=84ee206c82" defer></script>
 <script src="multi.js?v=38fe8f87c9" defer></script>
 <script src="credit.js?v=68829a97f5" defer></script>
 <script src="tech.js?v=1443105df2" defer></script>
 <script src="fleet.js?v=4c40e61bcd" defer></script>
-<script src="unit.js?v=125fc898c1" defer></script>
-<script src="inv.js?v=c21911e86d" defer></script>
+<script src="unit.js?v=10557a2692" defer></script>
+<script src="inv.js?v=4750989211" defer></script>
 <script src="partcat.js?v=f14cc72450" defer></script>
 <script src="analytics.js?v=17612a8846" defer></script>
 <script src="comms.js?v=b40cacbd4a" defer></script>
@@ -1182,7 +1184,7 @@
     <div id="custBody"></div>
   </div>
 </div>
-<script src="shop.js?v=3c64ca6e5e" defer></script>
+<script src="shop.js?v=7d63d8c05b" defer></script>
 <script src="insights.js?v=3da33b84cc" defer></script>
 <script src="overview.js?v=18b38fc651" defer></script>
 <script src="pagehead.js?v=02d2aa3703" defer></script>
@@ -1202,7 +1204,7 @@
 <script src="glass2.js?v=dcedf524c5" defer></script>
 <script src="docstyle.js?v=2d25783aec" defer></script>
 <script src="finance.js?v=82437880fb" defer></script>
-<script src="dispatch.js?v=691f318644" defer></script>
+<script src="dispatch.js?v=87b6951b2a" defer></script>
 <button type="button" id="assistFab" class="assist-fab hidden" aria-label="Ask Natasha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Ask Natasha</span></button>
 <div id="assistPanel" class="assist-panel hidden" role="dialog" aria-label="Ask Natasha">
   <div class="assist-head"><b>Natasha</b><span class="meta">Your Relay assistant · answers from your shop's data</span><button type="button" class="text-btn" id="assistNew">New</button><button type="button" class="modal-close" id="assistClose" aria-label="Close">×</button></div>
@@ -1230,15 +1232,15 @@
 <script src="pdfview.js?v=afd132b3a2" defer></script>
 <script src="senddoc.js?v=fd9278d70b" defer></script>
 <script src="map.js?v=4bd4a9ffce" defer></script>
-<script src="sheet.js?v=35e4c58fe7" defer></script>
+<script src="sheet.js?v=6acd21a619" defer></script>
 <script src="parts.js?v=78cb99fa19" defer></script>
 <script src="vin.js?v=c2fe2bff8f" defer></script>
 <script src="migrate.js?v=acd66e88ae" defer></script>
 <script src="training.js?v=0cf4d24a57" defer></script>
 <script src="ux.js?v=ffea9a9b01" defer></script>
-<script src="settings.js?v=338c0b8c5f" defer></script>
+<script src="settings.js?v=824743e6ac" defer></script>
 <script src="subs.js?v=6abde4f6ef" defer></script>
-<script src="nav.js?v=1ccdf564cc" defer></script>
+<script src="nav.js?v=527e5f0134" defer></script>
 <script src="safety.js?v=59cbe0a228" defer></script>
 <script src="offline.js?v=59b2632a55" defer></script>
 <script src="account.js?v=8b08c5fd91" defer></script>

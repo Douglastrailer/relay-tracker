@@ -607,7 +607,7 @@ function w5AfterStatus(job){
     let reason = null;
     if(draft){ if(!(await relayConfirm({ title: W5('Convert from Invoice?'), message: W5('The invoice goes back to the work order’s estimate, so reports stop counting it. This draft invoice is removed.'), confirmText: W5('Convert back') }))) return; }
     else {
-      reason = typeof relayAsk === 'function' ? await relayAsk({ title: W5('Convert from Invoice?'), message: W5('The invoice is voided (kept in your records, stamped VOID) and the work order goes back to its estimate, so reports stop counting it.'), label: W5('Why?'), placeholder: W5('e.g. Invoiced by mistake'), confirmText: W5('Convert back'), minLength: 3 }) : prompt(W5('Why?'));
+      reason = await relayAsk({ title: W5('Convert from Invoice?'), message: W5('The invoice is voided (kept in your records, stamped VOID) and the work order goes back to its estimate, so reports stop counting it.'), label: W5('Why?'), placeholder: W5('e.g. Invoiced by mistake'), confirmText: W5('Convert back'), minLength: 3 });
       if(!reason) return;
     }
     const { error } = await sb.rpc('wo_unconvert', { p_invoice: Number(W.doc.id), p_reason: reason });

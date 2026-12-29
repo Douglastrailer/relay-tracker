@@ -1262,21 +1262,21 @@ contactModalOverlay.onclick = (e)=>{ if(e.target === contactModalOverlay) contac
 
 document.getElementById('editCompanyBtn').onclick = async ()=>{
   moreMenu.classList.add('hidden');
-  const newName = prompt('Enter your new company / shop name:', session.orgName || '');
+  const newName = await relayAsk({ title: 'Company name', message: 'Customers see it on your invoices, emails and request page.', label: 'Company name', type: 'text', value: session.orgName || '', confirmText: 'Save', minLength: 1 });
   if(!newName || !newName.trim()) return;
   const { error } = await sb.from('organizations').update({ name: newName.trim() }).eq('id', session.orgId);
   if(error){ relayFail(error, 'Could not update company name'); return; }
   session.orgName = newName.trim();
   document.getElementById('whoOrg').textContent = session.orgName || '';
   { const n = document.getElementById('setName'); if(n) n.textContent = session.orgName; }
-  relayNotice('Company name updated.', { kind: 'info' });
+  { const n = document.getElementById('setPvName'); if(n) n.textContent = session.orgName; }
+  recordsToast('Company name updated.');
 };
 
 document.getElementById('changePassBtn').onclick = async ()=>{
   moreMenu.classList.add('hidden');
-  const newPass = prompt('Enter a new password (at least 8 characters):');
+  const newPass = await relayAsk({ title: 'Change password', message: 'Use one you do not use anywhere else.', label: 'New password', placeholder: 'At least 8 characters', type: 'password', confirmText: 'Save', minLength: 8, minText: 'Password must be at least 8 characters.' });
   if(!newPass) return;
-  if(newPass.length < 8){ relayNotice('Password must be at least 8 characters.', { kind: 'info' }); return; }
   const { error } = await sb.auth.updateUser({ password: newPass });
   if(error) relayFail(error, 'Could not change password'); else relayNotice('Password updated.', { kind: 'success' });
 };
@@ -2197,6 +2197,7 @@ function billingFillCompany(profile){
   } else {
     preview.style.display = 'none';
   }
+  if(typeof setPreview === 'function') setPreview();
 }
 async function billingFillRates(profile){
   const tr = document.getElementById('billingTaxRate'); if(tr) tr.value = profile.default_tax_rate != null ? Number(profile.default_tax_rate) : '';
@@ -2329,6 +2330,7 @@ async function saveBillingProfile(part){
   if(on('review')) cachedReviewLink = val('billingReviewLink');
   if(on('company') && typeof refreshInvoices === 'function') refreshInvoices();
   if(typeof setStates === 'function') setStates();
+  if(part && typeof setSaid === 'function') setSaid(part, 'Saved');
   recordsToast('Saved');
 }
 

@@ -117,7 +117,7 @@ document.addEventListener('click', async (e) => {
   if(a){ a.disabled = true; const { error } = await sb.rpc('respond_to_assignment', { p_job: Number(a.dataset.accept), p_accept: true }); a.disabled = false;
     if(error){ relayFail(error.message); return; } recordsToast('Job accepted'); if(typeof renderMechJobs === 'function') renderMechJobs(); if(typeof renderWorkScreen === 'function' && typeof workJobId !== 'undefined' && workJobId) renderWorkScreen(); return; }
   const d = e.target.closest('[data-decline]');
-  if(d){ const reason = prompt('Why can\'t you take this job? (The shop will see this.)');
+  if(d){ const reason = await relayAsk({ title: 'Decline this job', label: 'Why can\'t you take this job? (The shop will see this.)', confirmText: 'Decline' });
     if(reason === null) return;
     const { error } = await sb.rpc('respond_to_assignment', { p_job: Number(d.dataset.decline), p_accept: false, p_reason: reason });
     if(error){ relayFail(error.message); return; } recordsToast('The shop has been told'); if(typeof renderMechJobs === 'function') renderMechJobs(); }
