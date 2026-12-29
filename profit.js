@@ -49,7 +49,7 @@ function renderProfit(){
       (d.least_profitable || []).map(j => `<tr class="pf-job" data-job="${j.id}"><td><span class="ro-num">${esc(j.ro_number || '#' + j.id)}</span></td><td>${esc(j.customer || '')}</td><td>${esc(j.vehicle || '')}</td><td>${esc(j.complaint || '')}${j.parts_cost_unknown ? ' <span class="rec-tag">parts cost unknown</span>' : ''}</td><td>${pfMoney(j.revenue)}</td><td>${pfMoney(j.cost)}</td><td><b class="${Number(j.profit) < 0 ? 'neg' : ''}">${pfMoney(j.profit)}</b></td><td class="${mcls(j.margin_pct)}">${pfPct(j.margin_pct)}</td></tr>`), 'No invoiced work in this period.')}`;
   box.querySelectorAll('.pf-job').forEach(r => r.onclick = () => openRepairOrder(Number(r.dataset.job)));
   box.querySelectorAll('[data-pfcsv]').forEach(b => b.onclick = () => downloadProfitCsv(b.dataset.pfcsv));
-  const gs = document.getElementById('pfGoSettings'); if(gs) gs.onclick = () => { const t = document.querySelector('.dash-tab[data-target="shop-billing"]'); if(t) t.click(); };
+  const gs = document.getElementById('pfGoSettings'); if(gs) gs.onclick = () => { openSetting('costs'); };
 }
 function downloadProfitCsv(key){
   const d = pfState.data || {};

@@ -1268,6 +1268,7 @@ document.getElementById('editCompanyBtn').onclick = async ()=>{
   if(error){ relayFail(error, 'Could not update company name'); return; }
   session.orgName = newName.trim();
   document.getElementById('whoOrg').textContent = session.orgName || '';
+  { const n = document.getElementById('setName'); if(n) n.textContent = session.orgName; }
   relayNotice('Company name updated.', { kind: 'info' });
 };
 
@@ -2169,16 +2170,35 @@ function billingLogoPublicUrl(logoPath){
   return data ? data.publicUrl : '';
 }
 
-async function populateBillingForm(){
+// v2.78: each Settings page fills and saves only its own fields (part: company | rates | invoices | review; nothing = all)
+let billingLoaded = false;
+async function populateBillingForm(part){
   const profile = await fetchBillingProfile();
   if(!profile) return;
+  const on = k => !part || part === k;
+  billingLoaded = true;
+  if(on('company')) billingFillCompany(profile);
+  if(on('invoices')){
+    document.getElementById('billingPaymentInstructions').value = profile.payment_instructions || '';
+    { const it = document.getElementById('billingInvoiceTerms'); if(it) it.value = profile.invoice_terms || ''; }
+  }
+  if(on('review')) document.getElementById('billingReviewLink').value = profile.review_link || '';
+  if(on('rates')) await billingFillRates(profile);
+}
+function billingFillCompany(profile){
   document.getElementById('billingEmail').value = profile.billing_email || '';
   document.getElementById('billingPhone').value = profile.billing_phone || '';
   document.getElementById('billingAddress').value = profile.billing_address || '';
-  document.getElementById('billingPaymentInstructions').value = profile.payment_instructions || '';
-  { const it = document.getElementById('billingInvoiceTerms'); if(it) it.value = profile.invoice_terms || ''; }
-  { const so = document.getElementById('billingStoryOnInvoice'); if(so) so.checked = profile.story_on_invoice !== false; }   // v2 feature 12: on unless turned off
-  document.getElementById('billingReviewLink').value = profile.review_link || '';
+  { const n = document.getElementById('setName'); if(n) n.textContent = profile.name || session.orgName || ''; }
+  const preview = document.getElementById('billingLogoPreview');
+  if(profile.logo_path){
+    preview.src = billingLogoPublicUrl(profile.logo_path);
+    preview.style.display = 'block';
+  } else {
+    preview.style.display = 'none';
+  }
+}
+async function billingFillRates(profile){
   const tr = document.getElementById('billingTaxRate'); if(tr) tr.value = profile.default_tax_rate != null ? Number(profile.default_tax_rate) : '';
   const lr = document.getElementById('billingLaborRate'); if(lr) lr.value = profile.labor_rate != null ? Number(profile.labor_rate) : '';
   { const ef = document.getElementById('billingEpaFee'), wf = document.getElementById('billingWasteTire');   // v2.52 (0113): EPA and waste tire fee
@@ -2210,13 +2230,6 @@ async function populateBillingForm(){
         cf.dataset.ready = fe ? '' : '1'; if(cff) cff.classList.toggle('hidden', !!fe);
         cf.value = !fe && f && Number(f.card_fee_percent) > 0 ? Number(f.card_fee_percent) : ''; }
     } }
-  const preview = document.getElementById('billingLogoPreview');
-  if(profile.logo_path){
-    preview.src = billingLogoPublicUrl(profile.logo_path);
-    preview.style.display = 'block';
-  } else {
-    preview.style.display = 'none';
-  }
 }
 
 // ---- v2.19 (Douglas, 6 Dec 2026): each shop's own percent fees (card fee, EFS fee, ...). Migration 0090: table shop_fees,
@@ -2279,46 +2292,44 @@ function billingRatesUpdate(){
   if(sf && sf.dataset.ready === '1'){ const v = parseFloat(sf.value); out.shop_supplies_pct = Number.isFinite(v) && v > 0 ? Math.round(Math.min(50, v) * 10) / 10 : 0; }
   return out;
 }
-async function saveBillingProfile(){
-  const btn = document.getElementById('saveBillingProfileBtn');
-  const fees = billingFeesCollect();   // v2.19: checked first, so nothing is half saved
+async function saveBillingProfile(part){
+  if(typeof part !== 'string') part = '';
+  const on = k => !part || part === k, val = id => document.getElementById(id).value.trim() || null;
+  const btn = part ? document.querySelector(`[data-billsave="${part}"]`) : null;
+  const busy = b => { if(btn){ btn.disabled = b; btn.textContent = relayFmt(b ? 'Saving…' : 'Save'); } };
+  if(!billingLoaded){ relayNotice(relayFmt('Still loading. Try again in a moment.'), { kind: 'info' }); populateBillingForm(); return; }   // never save empty boxes over the shop's details
+  const fees = on('rates') ? billingFeesCollect() : { list: null };   // v2.19: checked first, so nothing is half saved
   if(fees.error){ relayNotice(fees.error, { kind: 'info' }); if(fees.row) fees.row.querySelector(fees.field).focus(); return; }
-  btn.disabled = true; btn.textContent = 'Saving…';
+  busy(true);
 
   const fileInput = document.getElementById('billingLogoInput');
-  const file = fileInput.files[0];
-  let logoPathUpdate = {};
+  const file = on('company') ? fileInput.files[0] : null;
+  const row = {};
   if(file){
-    if(file.size > 3*1024*1024){ relayNotice('Logo is too big — 3MB max.', { kind: 'info' }); btn.disabled=false; btn.textContent='Save billing info'; return; }
+    if(file.size > 3*1024*1024){ relayNotice('Logo is too big — 3MB max.', { kind: 'info' }); busy(false); return; }
     const path = `${session.orgId}/${Date.now()}-${file.name}`;
     const { error: upErr } = await sb.storage.from('shop-logos').upload(path, file);
-    if(upErr){ relayFail(upErr, 'Logo upload failed'); btn.disabled=false; btn.textContent='Save billing info'; return; }
-    logoPathUpdate = { logo_path: path };
+    if(upErr){ relayFail(upErr, 'Logo upload failed'); busy(false); return; }
+    row.logo_path = path;
   }
+  if(on('company')) Object.assign(row, { billing_email: val('billingEmail'), billing_phone: val('billingPhone'), billing_address: val('billingAddress') });
+  if(on('invoices')) Object.assign(row, { payment_instructions: val('billingPaymentInstructions'), invoice_terms: val('billingInvoiceTerms') });
+  if(on('review')) row.review_link = val('billingReviewLink');
+  if(on('rates')) Object.assign(row, billingRatesUpdate());
 
-  const { error } = await sb.from('organizations').update({
-    billing_email: document.getElementById('billingEmail').value.trim() || null,
-    billing_phone: document.getElementById('billingPhone').value.trim() || null,
-    billing_address: document.getElementById('billingAddress').value.trim() || null,
-    payment_instructions: document.getElementById('billingPaymentInstructions').value.trim() || null,
-    ...(document.getElementById('billingInvoiceTerms') ? { invoice_terms: document.getElementById('billingInvoiceTerms').value.trim() || null } : {}),
-    ...(document.getElementById('billingStoryOnInvoice') ? { story_on_invoice: document.getElementById('billingStoryOnInvoice').checked } : {}),
-    review_link: document.getElementById('billingReviewLink').value.trim() || null,
-    ...billingRatesUpdate(),
-    ...logoPathUpdate,
-  }).eq('id', session.orgId);
-
+  const { error } = await sb.from('organizations').update(row).eq('id', session.orgId);
   if(!error && fees.list){
     const { error: fe } = await sb.rpc('shop_fees_save', { p_fees: fees.list });
-    if(fe){ btn.disabled = false; btn.textContent = 'Save billing info'; relayFail(fe, 'Could not save your fees'); return; }
+    if(fe){ busy(false); relayFail(fe, 'Could not save your fees'); return; }
   }
-  btn.disabled = false; btn.textContent = 'Save billing info';
+  busy(false);
   if(error){ relayFail(error, 'Could not save'); return; }
-  fileInput.value = '';
-  populateBillingForm();
-  cachedReviewLink = document.getElementById('billingReviewLink').value.trim() || null;
-  if(typeof refreshInvoices === 'function') refreshInvoices();
-  relayNotice('Billing info saved.', { kind: 'info' });
+  if(file) fileInput.value = '';
+  if(on('company') || on('rates')) populateBillingForm(part);
+  if(on('review')) cachedReviewLink = val('billingReviewLink');
+  if(on('company') && typeof refreshInvoices === 'function') refreshInvoices();
+  if(typeof setStates === 'function') setStates();
+  recordsToast('Saved');
 }
 
 // ================= inventory (price list) =================
@@ -2536,7 +2547,7 @@ function initBillingUI(){
     preview.src = URL.createObjectURL(file);
     preview.style.display = 'block';
   };
-  document.getElementById('saveBillingProfileBtn').onclick = saveBillingProfile;
+  document.querySelectorAll('[data-billsave]').forEach(b => b.onclick = () => saveBillingProfile(b.dataset.billsave));
 }
 
 // ================= feature announcements =================

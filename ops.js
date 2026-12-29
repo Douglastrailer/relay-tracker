@@ -186,7 +186,7 @@ async function refreshShopFloor(){
   const inBay = id => jobs.find(j => j.bay_id === id);
   const unbayed = jobs.filter(j => j.job_type === 'inshop' && !j.bay_id && WORKING_STATUSES.concat(['waiting_parts','waiting_approval']).includes(j.status));
   box.innerHTML = `
-    <div class="floor-grid">${bays.map(b => tile(b.name, inBay(b.id))).join('') || '<div class="floor-empty">No bays set up yet. Add them in More → Settings → Shop bays.</div>'}</div>
+    <div class="floor-grid">${bays.map(b => tile(b.name, inBay(b.id))).join('') || '<div class="floor-empty">No bays set up yet. Add them in Settings → Locations & bays.</div>'}</div>
     ${unbayed.length ? `<h3 class="floor-h">In the shop, no bay</h3><div class="floor-grid">${unbayed.map(j => tile('No bay', j)).join('')}</div>` : ''}
     <h3 class="floor-h">Road calls</h3>
     <div class="floor-grid">${roadJobs.map(j => { const l = locs[j.mechanic_id];

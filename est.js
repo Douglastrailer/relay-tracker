@@ -420,7 +420,7 @@ function estFeesDialog(cur){
       <h2 id="feeDlgT">${esc(relayFmt('Fees on this invoice'))}</h2>
       <p class="meta">${esc(relayFmt('Each fee is its own line the customer sees, worked out from the work (never a fee on a fee).'))}</p>
       <div class="fee-pick">${rows.map(r => `<label><input type="checkbox" data-k="${r.key}"${r.checked ? ' checked' : ''}> <span>${esc(r.label)}</span>${r.note ? `<small>${esc(r.note)}</small>` : ''}</label>`).join('')}</div>
-      <p class="meta">${esc(relayFmt('Change your fees in Settings, Billing, "Your fees".'))}</p>
+      <p class="meta">${esc(relayFmt('Change your fees in Settings, Rates & fees.'))}</p>
       <div class="relay-dlg-actions"><button type="button" class="relay-dlg-no">${esc(relayFmt('Cancel'))}</button><button type="button" class="relay-dlg-yes">${esc(relayFmt('Save'))}</button></div></div>`;
     document.body.appendChild(wrap);
     const done = (v) => { document.removeEventListener('keydown', onKey); wrap.remove(); resolve(v); };

@@ -58,9 +58,7 @@ document.addEventListener('click', (e) => {
     if(g && typeof navOpen === 'function') navOpen(g.id, target); else if(typeof goToPanel === 'function') goToPanel(target); };
   if(kind === 'tab'){ open(val); }
   else if(kind === 'set'){
-    try { localStorage.setItem('relay.settingsTab', val); } catch(_){}
-    open('shop-billing');
-    if(typeof uxSettingsTabs === 'function') uxSettingsTabs();
+    if(typeof openSetting === 'function') openSetting(val);
   } else if(kind === 'inv'){
     open('shop-inventory');
     if(typeof invState !== 'undefined'){ invState.tab = val; if(typeof refreshInventoryV2 === 'function') refreshInventoryV2(); }

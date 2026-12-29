@@ -23,7 +23,7 @@ const RELAY_RELEASES = [
   { date: '2026-10-25', title: 'Separate locations', items: [
     'Each location has its own name, logo, details, rates and terms, printed on its own documents.',
     'Switch locations under your initials, top right. Customers, work orders and invoices are never mixed.',
-    'Office staff work in their own location; set who works where in Settings → Locations.'] },
+    'Office staff work in their own location; set who works where in Settings → Locations & bays.'] },
   { date: '2026-10-25', title: 'Fleet customers', items: [
     'Fleet managers open their own account and join your shop with your fleet code.',
     'See and remove your regular fleet customers in Team & time.'] },

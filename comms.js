@@ -82,7 +82,7 @@ async function loadNotifySettings(){
       <div class="skill-grid">${NOTIFY_EVENTS.map(([k, l]) => `<label class="rec-check"><input type="checkbox" value="${k}" ${on.has(k) ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>
       <div class="field" style="margin-top:10px;"><label>Ask for a review automatically</label>
         <select id="nsAutoReview"><option value="off">Off — I'll ask from the work order</option><option value="on_complete" ${data && data.auto_review === 'on_complete' ? 'selected' : ''}>When a job is completed</option><option value="on_paid" ${data && data.auto_review === 'on_paid' ? 'selected' : ''}>When the invoice is paid</option></select>
-        ${data && !data.review_link ? '<p class="meta">Add your review link above for review requests to work.</p>' : ''}</div>
+        ${data && !data.review_link ? '<p class="meta">Add your review link below for review requests to work.</p>' : ''}</div>
       <p class="meta">Text messages: ready to switch on once a texting provider is connected. Until then, texts are recorded as "not set up".</p>
       <p class="form-error" id="nsErr"></p><button type="button" id="nsSave">Save customer updates</button>
     </div>`;

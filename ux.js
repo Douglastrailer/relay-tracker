@@ -105,65 +105,7 @@ function woDraftRestore(){
   new MutationObserver(() => { if(!box.classList.contains('hidden')) woDraftRestore(); }).observe(box, { attributes: true, attributeFilter: ['class'] });
 })();
 
-// ============================================================
-// Settings as tabs: one section at a time instead of one long page.
-// The sections themselves are drawn by other files; this only groups them and shows one.
-// ============================================================
-const SETTINGS_TABS = [['company', 'Company & rates'], ['style', 'Document style'], ['plan', 'Plan & billing'], ['locations', 'Locations'], ['updates', 'Customer updates'], ['jobs', 'Standard jobs'], ['costs', 'Technician costs'], ['bays', 'Shop bays'], ['status', 'Work order status'], ['phone', 'AI phone line']];
-const SETTINGS_GROUP = { planBox:'plan', exportBox:'plan', mfaBox:'plan', locSettings:'locations', notifySettings:'updates', techCostBox:'costs', baySettings:'bays', voiceSettings:'phone', docStyleBox:'style', reminderSettings:'updates', summarySettings:'updates', stdJobsBox:'jobs', tvLinkBox:'bays', woStatusBox:'status' };
-function uxSettingsTabs(){
-  const panel = document.getElementById('shop-billing'); if(!panel) return;
-  const kids = [...panel.children].filter(c => !c.classList.contains('settings-tabs'));
-  kids.forEach(k => { const g = SETTINGS_GROUP[k.id] || (k.classList.contains('section') ? 'company' : null); if(g) k.dataset.setgroup = g; });
-  const present = SETTINGS_TABS.filter(([g]) => kids.some(k => k.dataset.setgroup === g));
-  let bar = panel.querySelector(':scope > .settings-tabs');
-  if(!bar){ bar = document.createElement('nav'); bar.className = 'fleet-tabs settings-tabs'; bar.setAttribute('aria-label', 'Settings sections'); panel.insertBefore(bar, panel.firstChild); }
-  let active = 'company'; try { active = localStorage.getItem('relay.settingsTab') || 'company'; } catch(_){}
-  if(!present.some(([g]) => g === active)) active = present.length ? present[0][0] : 'company';
-  const html = setListHtml(present, active, false);
-  if(bar.dataset.sig !== html){ bar.innerHTML = html; bar.dataset.sig = html; }
-  bar.classList.toggle('hidden', present.length < 2);
-  panel.classList.toggle('set-split', present.length >= 2);
-  // the same list on the Integrations page, with Integrations marked
-  const ip = document.getElementById('shop-integrations');
-  if(ip && present.length >= 2){
-    let ib = ip.querySelector(':scope > .settings-tabs');
-    if(!ib){ ib = document.createElement('nav'); ib.className = 'fleet-tabs settings-tabs'; ib.setAttribute('aria-label', 'Settings sections'); ip.insertBefore(ib, ip.firstChild); }
-    const ih = setListHtml(present, null, true); if(ib.dataset.sig !== ih){ ib.innerHTML = ih; ib.dataset.sig = ih; }
-    ip.classList.add('set-split');
-  }
-  kids.forEach(k => { if(k.dataset.setgroup) k.classList.toggle('hidden', k.dataset.setgroup !== active); });
-  if(typeof renderNavSubs === 'function') renderNavSubs();   // the same sections in the sidebar
-}
-// v2.11 (BigShop's Settings): the sections in groups, as a list on the left of the page (a row of buttons on phones)
-const SETTINGS_SET_GROUPS = [['Your shop', ['company', 'locations', 'bays', 'status']], ['Customers & documents', ['style', 'updates', 'jobs']],
-  ['Team & money', ['costs', 'plan']], ['Connections', ['phone', 'integrations']]];
-function setListHtml(present, active, onIntegrations){
-  const T = s => (typeof relayFmt === 'function' ? relayFmt(s) : s);
-  const label = Object.fromEntries(present);
-  const canInt = !!document.querySelector('.dash-tab[data-target="shop-integrations"]:not(.hidden)');
-  const item = g => g === 'integrations'
-    ? (canInt ? `<button type="button" class="fleet-tab${onIntegrations ? ' active' : ''}" data-navfly="tab:shop-integrations" aria-pressed="${onIntegrations}">${esc(T('Integrations'))}</button>` : '')
-    : (label[g] ? `<button type="button" class="fleet-tab${!onIntegrations && g === active ? ' active' : ''}" data-settab="${g}" aria-pressed="${!onIntegrations && g === active}">${label[g]}</button>` : '');
-  const listed = new Set(SETTINGS_SET_GROUPS.flatMap(x => x[1]));
-  const extra = present.filter(([g]) => !listed.has(g)).map(([g]) => item(g)).join('');
-  return SETTINGS_SET_GROUPS.map(([h, gs]) => { const items = gs.map(item).join(''); return items ? `<div class="set-group"><span class="set-group-h">${esc(T(h))}</span>${items}</div>` : ''; }).join('')
-    + (extra ? `<div class="set-group">${extra}</div>` : '');
-}
-document.addEventListener('click', (e) => {
-  const b = e.target.closest && e.target.closest('[data-settab]'); if(!b) return;
-  try { localStorage.setItem('relay.settingsTab', b.dataset.settab); } catch(_){}
-  // v2.13: from another page (the Integrations page shows the same list), open Settings first; before, nothing visible happened
-  const sp = document.getElementById('shop-billing');
-  if(sp && sp.classList.contains('hidden') && typeof goToPanel === 'function') goToPanel('shop-billing');
-  uxSettingsTabs();
-});
-(function(){
-  const panel = document.getElementById('shop-billing'); if(!panel) return;
-  let q = false; new MutationObserver(() => { if(q) return; q = true; requestAnimationFrame(() => { q = false; uxSettingsTabs(); }); }).observe(panel, { childList:true });
-  uxSettingsTabs();
-})();
-
+// Settings: settings.js
 
 // ---- v2.23 (Douglas, 8 Dec 2026, phone screenshots): on a phone a list table stacks its cells; each one now carries its
 // column name (data-label, shown by style.css), so "Off" and "3" read "AI line: Off" and "People: 3". Rows with their own

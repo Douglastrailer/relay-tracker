@@ -578,7 +578,7 @@ async function ibRefreshCount(){
   return IB.unread;
 }
 
-// Settings → Company: the shop's address, chosen once by the owner
+// Settings → Email: the shop's address, chosen once by the owner
 async function ibAddressBox(){
   const box = document.getElementById('mailAddressBox'); if(!box || !session || session.role !== 'shop') return;
   const [{ data }, { data: addr }] = await Promise.all([sb.from('organizations').select('mail_slug, mail_slug_chosen').eq('id', session.orgId).maybeSingle(),
@@ -608,7 +608,7 @@ document.addEventListener('click', (e) => {
   if(!e.target.closest) return;
   if(e.target.closest('.dash-tab[data-target="shop-messages"], .dash-tab[data-target="admin-messages"]')) setTimeout(() => ibInit(), 0);
   else if(e.target.closest('.dash-tab')) document.body.classList.remove('ib-reading');   // the phone's full-screen email closes when you go elsewhere
-  if(e.target.closest('.dash-tab[data-target="shop-billing"], [data-settab="company"]')) setTimeout(ibAddressBox, 40);
+  if(e.target.closest('.dash-tab[data-target="shop-billing"], [data-settab="email"]')) setTimeout(ibAddressBox, 40);
 });
 // opening Email from the header list
 function ibGoTo(){

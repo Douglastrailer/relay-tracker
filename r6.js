@@ -136,12 +136,12 @@ async function renderSetupChecklist(){
     sb.from('shop_bays').select('id', { count:'exact', head:true }).eq('org_id', session.orgId)]);
   const org = o.data || {};
   const steps = [
-    ['Add your company details', 'Address, phone and logo — they appear on estimates and invoices.', !!(org.billing_address && (org.billing_phone || org.billing_email)), 'shop-billing', 'Open Settings'],
-    ['Set your labor rate and sales tax', 'Used for estimates, invoices and reports.', org.labor_rate != null && org.default_tax_rate != null, 'shop-billing', 'Open Settings'],
+    ['Add your company details', 'Address, phone and logo — they appear on estimates and invoices.', !!(org.billing_address && (org.billing_phone || org.billing_email)), 'set:company', 'Open Settings'],
+    ['Set your labor rate and sales tax', 'Used for estimates, invoices and reports.', org.labor_rate != null && org.default_tax_rate != null, 'set:rates', 'Open Settings'],
     ['Invite your mechanics', 'Share your shop code so they can join from their phones.', (mech.count || 0) > 0, 'shop-team', 'Open Team'],
     ['Add your customers and units', 'Import them from a spreadsheet, or add them one by one.', (cust.count || 0) > 0 && (units.count || 0) > 0, 'shop-integrations', 'Import'],
     ['Create your first work order', 'Or accept a request from your request link.', (jobs.count || 0) > 0, 'shop-jobs', 'New work order'],
-    ['Set up your bays (optional)', 'For the Shop floor screen.', (bays.count || 0) > 0, 'shop-billing', 'Open Settings']];
+    ['Set up your bays (optional)', 'For the Shop floor screen.', (bays.count || 0) > 0, 'set:locations', 'Open Settings']];
   const done = steps.filter(s => s[2]).length;
   if(done === steps.length){ if(box) box.remove(); return; }
   box = document.getElementById('setupBox');   // v2.11: look again after the wait, or two refreshes at once drew it twice
@@ -160,6 +160,7 @@ async function renderSetupChecklist(){
     <ol class="setup-steps">${steps.map(([t, d, ok, target, btn], i) => `<li class="${ok ? 'ok' : ''}"><span class="setup-mark" aria-hidden="true">${ok ? '✓' : i + 1}</span>
       <div><b>${t}</b><span>${d}</span></div>${ok ? '<em>Done</em>' : `<button type="button" class="ghost-btn" data-go="${target}" data-new="${target === 'shop-jobs' ? 1 : ''}">${btn}</button>`}</li>`).join('')}</ol></details>`;
   box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
+    if(b.dataset.go.startsWith('set:')){ openSetting(b.dataset.go.slice(4)); return; }
     const t = document.querySelector(`.dash-tab[data-target="${b.dataset.go}"]`); if(t) t.click();
     if(b.dataset.new){ const cb = document.getElementById('woCreateBox'), nb = document.getElementById('woNewBtn'); if(cb){ cb.classList.remove('hidden'); if(nb) nb.textContent = 'Close'; } }
   });

@@ -1,5 +1,5 @@
 // ============================================================
-// RelayFleet — Settings → Company → "Your own email" (v2.35, migration 0103, Edge Function "mailbox"; v2.74 made simple).
+// RelayFleet — Settings → Email → "Your own email" (v2.35, migration 0103, Edge Function "mailbox"; v2.74 made simple).
 // Douglas (28 Dec 2026): "i just enter my email address and password thats it … simplify it". The owner types the address;
 // Relay finds the email company and its servers itself (function action "lookup") and asks for one thing only: the password,
 // or the app password where that company takes nothing else (Google, Yahoo, AOL, AT&T, iCloud, Fastmail). It all happens on
@@ -165,14 +165,14 @@ async function mcSave(){
 }
 
 document.addEventListener('click', e => {
-  if(e.target.closest && e.target.closest('.dash-tab[data-target="shop-billing"], [data-settab="company"]')) setTimeout(mcBox, 80);
+  if(e.target.closest && e.target.closest('.dash-tab[data-target="shop-billing"], [data-settab="email"]')) setTimeout(mcBox, 80);
 });
-// back from a sign-in: once the shop is on screen, open Settings → Company and finish
+// back from a sign-in: once the shop is on screen, open Settings → Email and finish
 if(MC_BACK){
   let n = 0; const t = setInterval(() => {
     if(!MC_BACK || ++n > 120){ clearInterval(t); return; }
     if(typeof session === 'undefined' || !session) return;
     clearInterval(t); if(session.role !== 'shop') return;
-    setTimeout(() => { const tab = document.querySelector('.dash-tab[data-target="shop-billing"]'); if(tab) tab.click(); const c = document.querySelector('[data-settab="company"]'); if(c) c.click(); setTimeout(() => { if(MC_BACK) mcBox(); }, 400); }, 500);
+    setTimeout(() => { openSetting('email'); setTimeout(() => { if(MC_BACK) mcBox(); }, 400); }, 500);
   }, 500);
 }
