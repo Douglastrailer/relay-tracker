@@ -5,10 +5,11 @@
 // lookups, pickers, the map pin, validation — stays exactly the same.
 // ============================================================
 // v2.79 (Douglas, 29 Dec 2026): "apply blur background for some functions, not for pages but for helping pages and instant actions".
-// These open as a small window over the blurred page; every other form stays a page beside the menu.
-const SHEET_QUICK = ['Training', "What's new in Relay", 'Tell Relay', 'VIN lookup', 'Live tracking', 'Decline request', 'Reply', 'Attach from Relay', 'New barcode', 'Print labels', 'QR stickers',
+// v2.80 (Douglas, 29 Dec): "why no blur background yet?" on New work order and New estimate or invoice: every form sheet is a window over the blurred page now.
+// The ones listed here are short, so their window is narrower. Real pages (work order, invoice editor, customer, unit, Settings) never come through this file.
+const SHEET_SMALL = ['Training', "What's new in Relay", 'Tell Relay', 'VIN lookup', 'Live tracking', 'Decline request', 'Reply', 'Attach from Relay', 'New barcode', 'Print labels', 'QR stickers',
   'Add to estimate', 'Add a standard job', 'Time entry', 'Appointment', 'Lost', 'Move the demo', 'Switching from another system?'];
-const sheetQuick = title => SHEET_QUICK.some(t => title === t || (typeof relayFmt === 'function' && title === relayFmt(t)));
+const sheetSmall = title => SHEET_SMALL.some(t => title === t || (typeof relayFmt === 'function' && title === relayFmt(t)));
 let formSheet = null;   // { nodes:[{ node, parent, marker }], onClose }
 function sheetEl(){
   let o = document.getElementById('formSheet');
@@ -17,7 +18,7 @@ function sheetEl(){
     <div class="form-card"><div class="form-head"><b id="formSheetTitle"></b><button type="button" class="pdf-close" id="formSheetClose" aria-label="Close">×</button></div>
     <div class="form-body" id="formSheetBody"></div></div></div>`);
   o = document.getElementById('formSheet');
-  o.addEventListener('click', (e) => { if(e.target === o && !(o.classList.contains('is-quick') && o.dataset.wpDirty === '1')) closeFormSheet(); });   // typed words are not lost by a click beside the window
+  o.addEventListener('click', (e) => { if(e.target === o && o.dataset.wpDirty !== '1') closeFormSheet(); });   // typed words are not lost by a click beside the window
   document.getElementById('formSheetClose').onclick = () => closeFormSheet();
   o.addEventListener('keydown', (e) => {   // keep Tab inside the open sheet
     if(e.key !== 'Tab') return;
@@ -34,7 +35,7 @@ function openFormSheet(title, nodes, onClose){
   const opener = document.activeElement;   // focus returns here when the sheet closes
   document.getElementById('formSheetTitle').textContent = title;
   if(typeof pgGeometry === 'function') pgGeometry();
-  o.classList.toggle('is-quick', sheetQuick(title));
+  o.classList.add('is-quick'); o.classList.toggle('is-small', sheetSmall(title));
   delete o.dataset.wpDirty;   // v2.64: nothing typed yet (wopage.js asks before the menu leaves a form with something in it)
   // existing forms are moved in and put back on close; new content (e.g. the scanner) has no home and is just removed
   const moved = nodes.filter(Boolean).map(node => { let marker = null; if(node.parentNode){ marker = document.createComment('sheet-home'); node.parentNode.insertBefore(marker, node); } body.appendChild(node); return { node, marker }; });

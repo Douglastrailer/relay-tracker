@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.79', date: '2026-12-29', note: 'Settings polish, blur for quick actions' };
+const RELAY_VERSION = { n: '2.80', date: '2026-12-29', note: 'Blur behind every form' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.80', '29 Dec 2026', ['Every form (new work order, estimate or invoice, customer, part, payment) opens in a window with the page blurred behind it. A click beside it never loses what you typed.']],
   ['2.79', '29 Dec 2026', ['Help and quick actions (a question, a new name, a password, a reply) open in a small window with the page blurred behind it. Pages stay pages.', 'Settings: each card says what is set, off or missing. Company shows your logo big, and how your name and address look on an invoice while you type.']],
   ['2.78', '28 Dec 2026', ['Settings has a home page: every page is a card that says what is set and what is missing. Or type a word, such as tax or logo, and Relay takes you there.', 'Each Settings page has its own Save, and it changes only that page. Email, rates, sign-in safety and your QR code have pages of their own.']],
   ['2.77', '28 Dec 2026', ['One New button at the top starts everything: work order, estimate or invoice, counter sale, appointment, customer, unit, part. What you opened last is now in the search box.', 'Share, at the top: your request page as a QR code. Send it to a customer, or print a poster, truck stickers and business cards.', 'Parts & inventory is calmer: one line of totals, what needs you, and the rest behind Filter and the ⋯ menu.']],

@@ -5296,8 +5296,6 @@ select.wp-sel{ min-height:30px; max-width:170px; padding:0 22px 0 8px; border-ra
 .wo3-modal.wp-view, .sd-modal.wp-view{ position:fixed; inset:var(--pg-top,0) 0 0 var(--pg-left,0); display:block; padding:20px 26px 60px; overflow-y:auto; }
 .wp-view > .wo3-modal-card, .wp-view > .sd-card{ width:min(1240px,100%) !important; max-width:none !important; max-height:none !important; margin:0; overflow:visible; border:0; border-radius:16px; box-shadow:0 14px 34px -28px rgba(13,60,70,.7); } .wp-view .wo3-modal-head, .wp-view .sd-head{ display:flex; align-items:center; gap:10px; } .wp-view .wp-x{ display:none; }
 .wp-view .w6-paper, .wp-view .w5-frame{ height:max(560px, calc(100vh - 260px)); } .wp-view.w6-pay > .wo3-modal-card, .wp-view.w6-isend > .wo3-modal-card, .wp-view.pg-pick > .wo3-modal-card{ width:min(860px,100%) !important; }
-/* forms (edit a customer, a part, a purchase order …) are pages too, on a computer */
-@media (min-width:761px){ body.in-app.has-sidebar #formSheet.form-overlay{ inset:var(--pg-top,57px) 0 0 var(--pg-left,0); padding:20px 26px; align-items:flex-start; justify-content:center; overflow-y:auto; background:linear-gradient(135deg,#DFF1F4,#EAF0FB 55%,#E3F6EE); backdrop-filter:none !important; -webkit-backdrop-filter:none !important; } html[data-theme="dark"] body.in-app.has-sidebar #formSheet.form-overlay{ background:#0F1B21; } body.in-app.has-sidebar #formSheet .form-card{ max-height:none; box-shadow:0 14px 34px -28px rgba(13,60,70,.7); } }
 @media (max-width:760px){
   .wp .wo3-top{ grid-template-columns:auto minmax(0,1fr); position:static; margin-top:-14px; } .wp .wo3-bar{ grid-column:1 / -1; } .wp .wo3-steps{ overflow-x:auto; } .wp .wo3-st{ flex:0 0 auto; } .wp .wo3-cols{ display:flex !important; flex-direction:column; } .wp .wo3-main{ display:flex !important; width:100%; } .wp .wo3-side{ display:flex !important; width:100%; position:static; }
   .wo3-modal.wp-view, .sd-modal.wp-view{ padding:10px 8px 80px; }
@@ -5571,10 +5569,11 @@ html[data-theme="dark"] body .relay-dlg-backdrop, html[data-design="2"][data-the
 @media (prefers-reduced-transparency:reduce){ html body .relay-dlg-backdrop, html[data-design="2"] body.in-app :is(.relay-dlg-backdrop, #formSheet.is-quick, .wo3-modal.is-quick, .modal-overlay:not(.ro-overlay)){ background:rgba(12,38,46,.62) !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; } }
 body .relay-dlg{ border-top:0; border-radius:18px; box-shadow:0 30px 70px -24px rgba(8,40,50,.55); } body .relay-dlg-error h2{ color:var(--danger); }
 .relay-dlg .field input{ width:100%; min-height:44px; } .relay-dlg-eye{ margin-top:6px; padding:4px 0; }
-.wo3-modal.is-quick{ z-index:3600; } .wo3-modal.is-quick > .wo3-modal-card{ width:min(500px, calc(100vw - 24px)); border-radius:18px; }
+.wo3-modal.is-quick{ z-index:3600; } .wo3-modal.is-quick > .wo3-modal-card{ width:min(500px, calc(100vw - 24px)); border-radius:18px; } .wo3-modal.is-quick:is(.wo3-paywin, .w6-isend, .pg-pick) > .wo3-modal-card{ width:min(740px, calc(100vw - 24px)); } .wo3-modal.is-quick .wo3-paybody{ max-height:none; overflow:visible; }
 @media (min-width:761px){
-  html body.in-app.has-sidebar #formSheet.form-overlay.is-quick, html body.in-app #formSheet.form-overlay.is-quick{ inset:0; padding:32px 20px; align-items:center; justify-content:center; overflow:hidden; }
-  html body.in-app #formSheet.is-quick .form-card{ width:min(640px, 100%); max-height:min(760px, calc(100vh - 64px)); border-radius:18px; box-shadow:0 30px 70px -24px rgba(8,40,50,.55); }
+  html body.in-app #formSheet.form-overlay.is-quick{ inset:0; padding:32px 20px; align-items:center; justify-content:center; overflow:hidden; }
+  html body.in-app #formSheet.is-small .form-card{ width:min(640px, 100%); }
+  html body.in-app #formSheet.is-quick .form-card{ max-height:min(880px, calc(100vh - 64px)); border-radius:18px; box-shadow:0 30px 70px -24px rgba(8,40,50,.55); }
 }
 /* v2.79 Settings, second pass */
 #shop-billing, #shop-integrations{ padding-bottom:96px; }
@@ -5600,3 +5599,9 @@ body .relay-dlg{ border-top:0; border-radius:18px; box-shadow:0 30px 70px -24px 
 .set-paper > i{ display:block; height:8px; margin-top:12px; border-radius:4px; background:#EDF2F4; } .set-paper > i:nth-of-type(1){ margin-top:20px; background:#DDE8EB; } .set-paper > i:last-child{ width:62%; }
 html[data-design="2"] body.in-app #shop-billing .set-save .btn-primary{ background:var(--accent) !important; box-shadow:none !important; text-shadow:none; animation:none !important; min-width:104px; font-size:.95rem; border-radius:12px; } html[data-design="2"] body.in-app #shop-billing .set-save .btn-primary:hover:not(:disabled){ filter:brightness(1.1); }
 .set-saynote.is-wait{ color:#8A4B00; font-weight:700; } html[data-theme="dark"] .set-saynote.is-wait{ color:#FFC98A; }
+
+/* v2.80: Safari draws its own thin dropdown (about 30px) next to 44px boxes; ours is as tall as the boxes, with a plain arrow */
+body.in-app :is(#formSheet, .field, .wo3-modal) select:not([multiple]):not([size]){ -webkit-appearance:none; appearance:none; min-height:44px; padding-right:36px !important; text-overflow:ellipsis;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2353666E' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E") !important; background-repeat:no-repeat !important; background-position:right 14px center !important; background-size:12px 8px !important; }
+html[data-theme="dark"] body.in-app :is(#formSheet, .field, .wo3-modal) select:not([multiple]):not([size]){ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23A9BCC2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E") !important; }
+.wo3-paywin .w6-meth{ height:auto !important; min-height:62px; padding:8px 6px 10px !important; }

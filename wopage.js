@@ -164,7 +164,7 @@ function wpMoreMenu(menu, more){
 document.addEventListener('click', e => { if(!wpWrap()) return; document.querySelectorAll('.wp details.row-more[open]').forEach(d => { if(!d.contains(e.target)) d.open = false; }); });
 
 // ---------------- windows become pages ----------------
-const WP_SMALL = '.w6-why, .pg-mark, .w5-tpl, .w6-profit';   // v2.79: small ones open in the middle over the blurred page
+const WP_SMALL = '.w6-why, .pg-mark, .w5-tpl, .w6-profit, .wo3-paywin, .w6-isend, .pg-pick';   // v2.79: quick actions (v2.80: also Record payment, Send inspection and the pickers) open in the middle over the blurred page
 function wpView(ov){
   if(!wpOn() || !ov.matches || !ov.matches('.wo3-modal, .sd-modal') || ov.classList.contains('wp-view') || ov.classList.contains('is-quick')) return;
   pgGeometry();
