@@ -38,7 +38,7 @@ const TRAINING = [
    { q:'Create an invoice', steps:['Open the approved estimate.','Click **Create invoice** from the approved lines.','Check the invoice number, like INV-0042.'] },
    { q:'Send an invoice and record payment', steps:['Click **PDF** to view or share it.','Click **Email invoice** to send it.','When paid, click **Record payment** and enter the amount.'] } ]},
  { id:'parts', title:'Parts and inventory', roles:['shop'], items:[
-   { q:'Add a part', steps:['Click **Inventory** → **Add part or service**.','Enter the name, part number, cost, price and minimum quantity.','Click **Save**.'] },
+   { q:'Add a part', steps:['Click **Inventory** → **+ Add**.','Enter the name, part number, cost, price and minimum quantity.','Click **Save**.'] },
    { q:'Find a part by scanning', steps:['In **Inventory**, click **Scan part**.','Point the camera at the barcode, or type the code.','If Relay doesn\'t know the barcode, link it to a part once.'] },
    { q:'Scan a vendor invoice', steps:['Click **Scan vendor invoice**.','Take a photo or choose the PDF.','Check each line, then confirm. Stock goes up.'] },
    { q:'Check a part fits a truck', steps:['Add the part to a job from its **Parts** tab.','Relay shows **Fits**, **Doesn\'t match** or **Unknown**.','If it doesn\'t match, Relay asks before adding it.'] } ]},

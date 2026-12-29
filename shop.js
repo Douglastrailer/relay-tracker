@@ -261,7 +261,7 @@ async function runGlobalSearch(qRaw){
   const out = document.getElementById('gSearchResults');
   // Commas, brackets and quotes have meaning in the database's filter syntax: drop them.
   const q = qRaw.replace(/[,()"'\\]/g, ' ').replace(/\s+/g, ' ').trim();
-  if(q.length < 2){ out.classList.add('hidden'); out.innerHTML = ''; return; }
+  if(q.length < 2){ gsSeq++; if(!q) return gsRecent(); out.classList.add('hidden'); out.innerHTML = ''; return; }
   const seq = ++gsSeq;
   const like = `%${likeEsc(q)}%`;
   const num = (q.match(/^(?:wo|ro|inv|est)?[-#\s]*0*(\d{1,9})$/i) || [])[1];
@@ -288,6 +288,13 @@ async function runGlobalSearch(qRaw){
   out.innerHTML = html || `<div class="gs-empty">Nothing found for “${esc(q)}”.</div>`;
   out.classList.remove('hidden');
 }
+// v2.77: an empty search box shows what this person opened last (header.js)
+async function gsRecent(){
+  const out = document.getElementById('gSearchResults'), input = document.getElementById('gSearch'); if(typeof renderRecent !== 'function') return;
+  const seq = ++gsSeq, box = document.createElement('div'); await renderRecent(box);
+  if(seq !== gsSeq || input.value.trim() || document.activeElement !== input) return;
+  out.replaceChildren(box); out.classList.remove('hidden');
+}
 async function openSearchResult(kind, id){
   closeGlobalSearch();
   if(kind === 'job') return openRepairOrder(id);
@@ -303,7 +310,7 @@ function initGlobalSearch(){
   if(!['shop','admin'].includes(session.role) || !session.orgId){ wrap.classList.add('hidden'); return; }
   wrap.classList.remove('hidden');
   input.addEventListener('input', () => { clearTimeout(gsTimer); gsTimer = setTimeout(() => runGlobalSearch(input.value), 250); });
-  input.addEventListener('focus', () => { if(out.innerHTML) out.classList.remove('hidden'); });
+  input.addEventListener('focus', () => { if(!input.value.trim()) gsRecent(); else if(out.innerHTML) out.classList.remove('hidden'); });
   input.addEventListener('keydown', (e) => {
     const items = [...out.querySelectorAll('.gs-item')];
     const i = items.indexOf(document.activeElement);
@@ -316,7 +323,7 @@ function initGlobalSearch(){
     if(e.key === 'ArrowUp'){ e.preventDefault(); (items[i - 1] || input).focus(); }
     if(e.key === 'Escape'){ closeGlobalSearch(); input.focus(); }
   });
-  out.addEventListener('click', (e) => { const b = e.target.closest('.gs-item'); if(b) openSearchResult(b.dataset.gs, Number(b.dataset.id)); });
+  out.addEventListener('click', (e) => { const b = e.target.closest('[data-gs]'); if(b) openSearchResult(b.dataset.gs, Number(b.dataset.id)); });
   document.addEventListener('click', (e) => { if(!e.target.closest('#gSearchWrap')) closeGlobalSearch(); });
   document.addEventListener('keydown', (e) => { if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'){ e.preventDefault(); input.focus(); input.select(); } });
 }

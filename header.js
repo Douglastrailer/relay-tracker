@@ -1,9 +1,9 @@
 // ============================================================
-// RelayFleet — the header tools: Recent · New (+) · Messages · (Notifications) · Account avatar.
-// Recent, New and Messages are for shop staff; the avatar (initials + account menu) is for everyone.
+// RelayFleet — the header tools: New · Scan · Share · Messages · (Notifications) · Account avatar. Recently opened is inside the search box.
+// New, Scan, Share and Messages are for shop staff; the avatar (initials + account menu) is for everyone.
 // ============================================================
 const HDR_ICONS = {
-  recent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>',
+  scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 6v12M8 6v12M11 6v12M15 6v12M20 6v12"/></svg>',
   plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
   chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></svg>'
 };
@@ -38,56 +38,50 @@ async function renderRecent(panel){
     const r = find(x.kind === 'job' ? jobs : x.kind === 'customer' ? custs : units, x.id); if(!r) return '';   // gone, or in another location
     const [kindLabel, title, sub] = x.kind === 'job' ? ['Work order', r.ro_number || '#' + r.id, [r.customer, r.vehicle].filter(Boolean).join(' · ')]
       : x.kind === 'customer' ? ['Customer', r.company_name, ''] : ['Unit', r.unit_number, [r.make, r.model].filter(Boolean).join(' ')];
-    return `<button type="button" class="hdr-row" data-rk="${x.kind}" data-rid="${x.id}"><span class="hdr-kind">${kindLabel}</span><b>${esc(title || '')}</b>${sub ? `<span class="meta">${esc(sub)}</span>` : ''}</button>`;
+    return `<button type="button" class="hdr-row gs-item" data-rk="${x.kind}" data-rid="${x.id}"><span class="hdr-kind">${kindLabel}</span><b>${esc(title || '')}</b>${sub ? `<span class="meta">${esc(sub)}</span>` : ''}</button>`;
   }).join('');
   panel.innerHTML = `<div class="hdr-head">Recently opened</div>${rows || '<div class="hdr-empty">Nothing recent in this location.</div>'}`;
   panel.querySelectorAll('[data-rk]').forEach(b => b.onclick = () => {
-    closeHdr(); const id = Number(b.dataset.rid);
+    closeHdr(); if(typeof closeGlobalSearch === 'function') closeGlobalSearch(); const id = Number(b.dataset.rid);
     if(b.dataset.rk === 'job') openRepairOrder(id); else if(b.dataset.rk === 'customer') openCustomerProfile(id); else openUnitHistory(id);
   });
 }
 
-// ---- New (+): start something from anywhere ----
-const HDR_NEW = [
-  ['Work order', 'shop-jobs', 'createJobBtn'],
-  ['Estimate or invoice', 'shop-invoices', 'docNewBtn'],
-  ['Counter sale (parts, no repair)', '', 'sale:'],
-  ['Scan a part', '', 'scan:'],   // v2.22
-  ['Customer', 'shop-customers', 'addCustomerBtn'],
-  ['Unit (truck or trailer)', 'shop-units', 'addUnitBtn'],
-  ['Receive parts (scan a vendor invoice)', 'shop-inventory', 'invScan']];   // v2 feature 7: easy to find
+// ---- New: start something from anywhere (one button, v2.77) ----
+const HDR_NEW = [   // [label, permission, what]
+  ['Work order', 'jobs', 'wo'], ['Estimate or invoice', 'billing', 'doc'], ['Counter sale (parts, no repair)', 'billing', 'sale'],
+  ['Appointment', 'jobs', 'appt'], ['Customer', '', 'addCustomerBtn'], ['Unit (truck or trailer)', '', 'addUnitBtn'],
+  ['Part or service', 'inventory', 'part'], ['Receive parts (scan a vendor invoice)', 'inventory', 'receive']];
 function renderNew(panel){
-  panel.innerHTML = '<div class="hdr-head">Create new</div>' + HDR_NEW.filter(([, , btn]) => btn === 'sale:' ? (typeof saleCan === 'function' && saleCan()) : btn === 'scan:' ? (typeof openScanPart === 'function' && (typeof can !== 'function' || can('inventory'))) : document.getElementById(btn)).map(([label, target, btn]) => `<button type="button" class="hdr-row hdr-new" data-np="${target}" data-nb="${btn}">${HDR_ICONS.plus}<b>${esc(label)}</b></button>`).join('');
-  panel.querySelectorAll('[data-nb]').forEach(b => b.onclick = () => {
-    closeHdr();
-    if(b.dataset.nb === 'sale:'){ if(typeof openCounterSale === 'function') openCounterSale(); return; }
-    if(b.dataset.nb === 'scan:'){ if(typeof openScanPart === 'function') openScanPart(); return; }
-    if(typeof goToPanel === 'function') goToPanel(b.dataset.np);
-    setTimeout(() => { const t = document.getElementById(b.dataset.nb); if(t) t.click(); }, 60);
-  });
+  panel.innerHTML = '<div class="hdr-head">Create new</div>' + HDR_NEW.filter(([, perm, what]) => (!perm || typeof can !== 'function' || can(perm)) && (what !== 'sale' || typeof saleCan !== 'function' || saleCan()))
+    .map(([label, , what]) => `<button type="button" class="hdr-row hdr-new" data-nb="${what}">${HDR_ICONS.plus}<b>${label}</b></button>`).join('');
+  panel.querySelectorAll('[data-nb]').forEach(b => b.onclick = () => { closeHdr(); hdrQuick(b.dataset.nb); });
 }
-
-// v2.11: the top bar's "+ Work order" and "+ Estimate"
-function hdrQuick(what){
+async function hdrWait(id){ for(let i = 0; i < 60; i++){ const e = document.getElementById(id); if(e) return e; await new Promise(r => setTimeout(r, 50)); } return null; }   // a page that still loads
+async function hdrQuick(what){
   if(what === 'sale'){ if(typeof openCounterSale === 'function') openCounterSale(); return; }
-  if(what === 'scan'){ if(typeof openScanPart === 'function') openScanPart(); return; }   // v2.22
+  if(what === 'scan'){ if(typeof openScanPart === 'function') openScanPart(); return; }
+  if(what === 'receive'){ if(typeof startInvoiceScan === 'function') startInvoiceScan(); return; }
+  const go = p => { if(typeof goToPanel === 'function') goToPanel(p); };
+  if(what === 'appt'){   // on the schedule, once the technicians are there to choose from
+    go('shop-schedule'); const b = await hdrWait('schNew'); for(let i = 0; i < 40 && typeof SCH !== 'undefined' && !SCH.mechs.length; i++) await new Promise(r => setTimeout(r, 50));
+    if(b) b.click(); return;
+  }
   if(what === 'wo'){
-    if(typeof goToPanel === 'function') goToPanel('shop-jobs');
+    go('shop-jobs');
     setTimeout(() => { const nb = document.getElementById('woNewBtn'), box = document.getElementById('woCreateBox');
       if(nb && !(box && !box.classList.contains('hidden') && box.offsetParent)) nb.click(); else { const t = document.getElementById('createJobBtn'); if(!nb && t) t.scrollIntoView({ block: 'center' }); } }, 80);
     return;
   }
-  if(typeof goToPanel === 'function') goToPanel('shop-invoices');
-  setTimeout(async () => {
-    const nb = document.getElementById('docNewBtn'); if(!nb) return;
-    if(!nb.onclick && typeof initDocsTable === 'function') initDocsTable();   // the page sets its buttons up when it first loads: not yet on a first visit
-    nb.click();
-    for(let i = 0; i < 20; i++){   // the form may take a moment (the new-work-orders form loads the customers first)
-      await new Promise(r => setTimeout(r, 50));
-      const k = document.querySelector('[data-wo2kind="estimate"]') || (document.getElementById('docNewBox') && !document.getElementById('docNewBox').classList.contains('hidden') ? document.getElementById('kindEstimateBtn') : null);
-      if(k){ k.click(); return; }
-    }
-  }, 80);
+  if(what === 'part'){
+    if(typeof invState !== 'undefined') invState.tab = 'parts';
+    go('shop-inventory'); if(typeof refreshInventoryV2 === 'function') await refreshInventoryV2();
+    const b = await hdrWait('invAdd'); if(b) b.click(); return;
+  }
+  go(what === 'doc' ? 'shop-invoices' : what === 'addUnitBtn' ? 'shop-units' : 'shop-customers');
+  setTimeout(() => { const b = document.getElementById(what === 'doc' ? 'docNewBtn' : what); if(!b) return;
+    if(what === 'doc' && !b.onclick && typeof initDocsTable === 'function') initDocsTable();   // the page sets its buttons up when it first loads: not yet on a first visit
+    b.click(); }, 80);
 }
 
 // ---- Messages: work order messages from other people ----
@@ -134,8 +128,8 @@ function toggleHdr(which, render){
 document.addEventListener('click', e => { if(hdrOpen && !e.target.closest('.hdr-tool')) closeHdr(); });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && hdrOpen){ const b = document.getElementById('hdrBtn-' + hdrOpen); closeHdr(); if(b) b.focus(); } });
 
-function hdrTool(id, icon, label, extra){
-  return `<div class="hdr-tool"><button type="button" class="hdr-btn" id="hdrBtn-${id}" aria-haspopup="true" aria-expanded="false" aria-label="${label}" title="${label}">${icon}${extra || ''}</button><div class="hdr-panel hidden" id="hdrPanel-${id}" role="dialog" aria-label="${label}"></div></div>`;
+function hdrTool(id, icon, label, extra, cls){
+  return `<div class="hdr-tool${cls ? ' ' + cls : ''}"><button type="button" class="hdr-btn" id="hdrBtn-${id}" aria-haspopup="true" aria-expanded="false" aria-label="${label}" title="${label}">${icon}${extra || ''}</button><div class="hdr-panel hidden" id="hdrPanel-${id}" role="dialog" aria-label="${label}"></div></div>`;
 }
 
 // ---- the account avatar (all roles): initials, and the account menu with who/where at the top ----
@@ -146,6 +140,11 @@ function initAvatar(){
   btn.classList.add('hdr-avatar'); btn.textContent = initials(session.name);
   let head = document.getElementById('acctHead');
   if(!head){ head = document.createElement('div'); head.id = 'acctHead'; head.className = 'acct-head'; menu.prepend(head); }
+  // v2.77: light / dark is in this menu, no longer a switch in the top bar (Appearance has the rest of the look)
+  let dark = document.getElementById('acctDark');
+  if(!dark && window.relayLook){ dark = document.createElement('button'); dark.type = 'button'; dark.id = 'acctDark'; menu.insertBefore(dark, document.getElementById('lookMenuItem'));
+    const name = () => { dark.textContent = document.documentElement.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode'; };
+    dark.onclick = e => { e.stopPropagation(); relayLook.setMode(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); name(); }; name(); btn.addEventListener('click', name); }
   const roleLabel = session.role === 'shop' ? ({ owner: 'Shop owner', office: 'Office', service_writer: 'Service writer' }[session.staffRole] || 'Shop staff') : session.role === 'mechanic' ? 'Mechanic' : session.role === 'fleet' ? 'Fleet manager' : session.role === 'admin' ? 'Relay admin' : '';
   const org = (document.getElementById('whoOrg') || {}).textContent || session.company || '';
   const loc = typeof chosenLocation === 'function' && chosenLocation() && (window.relayAllLocations || []).length > 1 ? (chosenLocation().display_name || chosenLocation().name) : '';
@@ -160,19 +159,16 @@ function initHeaderTools(){
   if(session.role !== 'shop' || document.getElementById('hdrTools')) return;
   const notif = document.getElementById('notifWrap'); if(!notif) return;
   const box = document.createElement('div'); box.id = 'hdrTools'; box.className = 'hdr-tools';
-  box.innerHTML = hdrTool('recent', HDR_ICONS.recent, 'Recently opened') + hdrTool('new', HDR_ICONS.plus, 'Create new') +
-    hdrTool('msg', HDR_ICONS.chat, 'Messages', '<span class="notif-count hidden" id="hdrMsgCount"></span>');
+  const T = s => (typeof relayFmt === 'function' ? relayFmt(s) : s), word = s => `<span class="hdr-word">${esc(T(s))}</span>`;
+  const scan = typeof openScanPart === 'function' && (typeof can !== 'function' || can('inventory'));
+  box.innerHTML = hdrTool('new', HDR_ICONS.plus, 'Create new', word('New'), 'is-main')
+    + (scan ? `<div class="hdr-tool is-word is-scan"><button type="button" class="hdr-btn" id="hdrBtn-scan" aria-label="Scan a part" title="Scan a part">${HDR_ICONS.scan}${word('Scan')}</button></div>` : '')
+    + (typeof renderShare === 'function' ? hdrTool('share', SH_ICO.qr, 'Share your request page', word('Share'), 'is-word is-share') : '')
+    + hdrTool('msg', HDR_ICONS.chat, 'Messages', '<span class="notif-count hidden" id="hdrMsgCount"></span>');
   notif.parentElement.insertBefore(box, notif);
-  // v2.11 (BigShop's +WO / +Q): the two things made most often, one click from anywhere
-  const canJobs = typeof can !== 'function' || can('jobs'), canBill = typeof can !== 'function' || can('billing');
-  const T = s => (typeof relayFmt === 'function' ? relayFmt(s) : s);
-  const quick = (canJobs ? `<button type="button" class="hdr-quick" data-quick="wo">${HDR_ICONS.plus}<span>${esc(T('Work order'))}</span></button>` : '')
-    + (canBill ? `<button type="button" class="hdr-quick" data-quick="est">${HDR_ICONS.plus}<span>${esc(T('Estimate'))}</span></button>` : '')
-    + (canBill ? `<button type="button" class="hdr-quick" data-quick="sale">${HDR_ICONS.plus}<span>${esc(T('Sale'))}</span></button>` : '')   // v2.12: counter sale
-    + ((typeof can !== 'function' || can('inventory')) && typeof openScanPart === 'function' ? `<button type="button" class="hdr-quick hdr-scan" data-quick="scan"><span>${esc(T('Scan'))}</span></button>` : '');   // v2.22
-  if(quick){ box.insertAdjacentHTML('afterbegin', `<div class="hdr-quicks">${quick}</div>`); box.querySelectorAll('[data-quick]').forEach(b => b.onclick = e => { e.stopPropagation(); closeHdr(); hdrQuick(b.dataset.quick); }); }
-  document.getElementById('hdrBtn-recent').onclick = e => { e.stopPropagation(); toggleHdr('recent', renderRecent); };
   document.getElementById('hdrBtn-new').onclick = e => { e.stopPropagation(); toggleHdr('new', renderNew); };
+  { const b = document.getElementById('hdrBtn-scan'); if(b) b.onclick = e => { e.stopPropagation(); closeHdr(); hdrQuick('scan'); }; }
+  { const b = document.getElementById('hdrBtn-share'); if(b) b.onclick = e => { e.stopPropagation(); toggleHdr('share', renderShare); }; }
   const mb = document.getElementById('hdrBtn-msg'); mb.onclick = e => { e.stopPropagation(); toggleHdr('msg', renderMessages); };
   wrapForRecent('openRepairOrder', 'job'); wrapForRecent('openCustomerProfile', 'customer'); wrapForRecent('openUnitHistory', 'unit');
   refreshMsgBadge();

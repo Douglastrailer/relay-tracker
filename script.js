@@ -675,6 +675,7 @@ const navHome = document.getElementById('navHome'), navSignin = document.getElem
 // usual logged-out home screen.
 const requestOrgId = new URLSearchParams(window.location.search).get('request');
 // which location the link belongs to (each location has its own request link); the database checks it is this shop's
+const requestVia = (() => { const v = new URLSearchParams(window.location.search).get('via'); return ['wall', 'truck', 'card'].includes(v) ? v : null; })();   // which print was scanned (0126)
 const requestLocId = (() => { const v = new URLSearchParams(window.location.search).get('loc'); return /^[0-9]{1,18}$/.test(v || '') ? Number(v) : null; })();
 if(requestOrgId){
   // The request link is a page of its own: no marketing menu, no sign-in, no assistant. Nothing else may show over it.
@@ -886,7 +887,9 @@ async function initPublicRequestPage(orgId){
     }
     btn.disabled = true; btn.textContent = 'Sending…';
     if(requestLocId) payload.location_id = requestLocId;
-    const { error } = await sb.from('work_requests').insert([payload]);
+    if(requestVia) payload.via = requestVia;
+    let { error } = await sb.from('work_requests').insert([payload]);
+    if(error && requestVia && /\bvia\b/.test(error.message || '')){ delete payload.via; ({ error } = await sb.from('work_requests').insert([payload])); }   // the tag must never cost the shop a request
     btn.disabled = false; btn.textContent = 'Submit request';
 
     if(error){ errEl.textContent = 'Could not send your request — please try again in a moment.'; return; }
@@ -2407,6 +2410,7 @@ function setUpRequestLink(){
   const url = `${window.location.origin}/?request=${session.orgId}${loc ? '&loc=' + loc : ''}`;   // this location's own link
   const input = document.getElementById('requestLinkDisplay');
   if(input) input.value = url;
+  { const q = document.getElementById('requestQrBtn'); if(q) q.onclick = e => { e.stopPropagation(); const b = document.getElementById('hdrBtn-share'); if(b){ window.scrollTo(0, 0); if(hdrOpen !== 'share') b.click(); } }; }
   const btn = document.getElementById('copyRequestLinkBtn');
   if(btn) btn.onclick = ()=>{
     navigator.clipboard.writeText(url).then(()=>{
@@ -2418,12 +2422,12 @@ function setUpRequestLink(){
 
 async function fetchPendingWorkRequests(){
   // phone requests (migration 0053) carry their source, language, deadline and held slot; before 0053 the old fields still load
-  const voiceCols = ', source, language, urgency, confirm_by, held_appointment_id, held:appointments!work_requests_held_appointment_id_fkey(starts_label, status)';
+  const voiceCols = ', via, source, language, urgency, confirm_by, held_appointment_id, held:appointments!work_requests_held_appointment_id_fkey(starts_label, status)';
   let { data, error } = await sb.from('work_requests')
     .select('id, customer_name, company_name, customer_phone, customer_email, vehicle, issue_description, job_type, breakdown_lat, breakdown_lng, breakdown_address, eta_to_shop, photo_paths, created_at' + voiceCols)
     .eq('org_id', session.orgId).eq('status', 'pending')
     .order('created_at', { ascending:false });
-  if(error && /source|held|language|relationship|column/i.test(error.message || '')){
+  if(error && /source|held|language|relationship|column|via/i.test(error.message || '')){
     ({ data, error } = await sb.from('work_requests').select('id, customer_name, company_name, customer_phone, customer_email, vehicle, issue_description, job_type, breakdown_lat, breakdown_lng, breakdown_address, eta_to_shop, photo_paths, created_at').eq('org_id', session.orgId).eq('status', 'pending').order('created_at', { ascending:false }));
   }
   if(error){ console.error('fetchPendingWorkRequests', error); return []; }
@@ -2449,6 +2453,7 @@ function workRequestCardHtml(req){
       <div><span class="doc-kind-tag">${isInshop ? 'IN-SHOP' : 'MOBILE'}</span><b>${nameLine}</b><div class="meta">${esc(req.vehicle)} · ${new Date(req.created_at).toLocaleString()}</div></div>
     </div>
     <div class="meta" style="margin-top:6px;">${esc(contact)}</div>
+    ${req.via && typeof SH_VIA !== 'undefined' && SH_VIA[req.via] ? `<div class="meta">${esc(relayFmt('Came from your QR code: {p}', { p: relayFmt(SH_VIA[req.via]) }))}</div>` : ''}
     ${typeDetail}
     <div style="margin-top:8px; font-size:0.85rem;">${esc(req.issue_description)}</div>
     ${(req.photo_paths || []).length ? `<div class="wreq-photos" data-paths="${esc(JSON.stringify(req.photo_paths))}"><span class="meta">Loading photos…</span></div>` : ''}

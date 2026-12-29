@@ -7,9 +7,10 @@
 // ============================================================
 // The version shown at the bottom of the left sidebar. BUMP IT every time the app changes (2.1 -> 2.2 -> 2.3 ...), and add a line to
 // docs/VERSIONS.md saying what changed. A new big release goes to 3.0.
-const RELAY_VERSION = { n: '2.76', date: '2026-12-28', note: 'New Privacy Policy' };
+const RELAY_VERSION = { n: '2.77', date: '2026-12-28', note: 'New, Share and a calmer inventory' };
 // v2.10: "What's new": click "Relay vX.Y" at the bottom of the menu. Plain words for the shop; the full list is docs/VERSIONS.md.
 const RELAY_NEWS = [
+  ['2.77', '28 Dec 2026', ['One New button at the top starts everything: work order, estimate or invoice, counter sale, appointment, customer, unit, part. What you opened last is now in the search box.', 'Share, at the top: your request page as a QR code. Send it to a customer, or print a poster, truck stickers and business cards.', 'Parts & inventory is calmer: one line of totals, what needs you, and the rest behind Filter and the ⋯ menu.']],
   ['2.76', '28 Dec 2026', ['Our Privacy Policy is rewritten in plain words: what Relay keeps, who helps us run it, and how long. The link is on the sign-in page.']],
   ['2.75', '28 Dec 2026', ['Connect your Gmail or Outlook with one button: Sign in with Google or Microsoft (Settings, Company).']],
   ['2.74', '28 Dec 2026', ['Connecting your own email is simple now: type your address and Relay finds the rest (Settings, Company).']],

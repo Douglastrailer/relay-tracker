@@ -100,15 +100,17 @@ async function renderPartsCatalog(panel){
   panel.innerHTML = `<div class="pc-top">
       <div class="pc-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
         <input type="search" id="invSearch" placeholder="Search name, part #, brand, cross-reference, vendor" aria-label="Search parts" value="${esc(pcState.q)}"></div>
-      <select id="invVendorFilter" aria-label="Filter by vendor"><option value="">All vendors</option>${invState.vendors.filter(v => v.active).map(v => `<option value="${v.id}" ${String(pcState.vendor) === String(v.id) ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
+      <button type="button" class="ghost-btn" id="invFilterBtn" aria-expanded="false" aria-controls="invFilterBox">Filter</button>
+      <details class="g2-more" id="invMore"><summary class="ghost-btn" aria-label="More">⋯</summary><div class="g2-more-menu">
+        <button type="button" class="g2-item" id="invScanCode">Scan part</button><button type="button" class="g2-item" id="invScanMany">Scan many</button><button type="button" class="g2-item" id="invLabels">Labels</button>
+        <button type="button" class="g2-item" id="invBills">Received invoices</button><button type="button" class="g2-item" id="invPrices">Change prices</button></div></details>
+      <button type="button" class="ghost-btn" id="invScan">Receive parts</button>
+      <button type="button" id="invAdd" title="Add a part or service">+ Add</button></div>
+    <p class="pc-sum" id="invSummary"></p>
+    <div class="pc-filter hidden" id="invFilterBox"><div class="pg-chips" id="invFilters"></div><div class="pc-filter-r"><select id="invVendorFilter" aria-label="Filter by vendor"><option value="">All vendors</option>${invState.vendors.filter(v => v.active).map(v => `<option value="${v.id}" ${String(pcState.vendor) === String(v.id) ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
       <select id="invCatFilter" aria-label="Filter by category"><option value="">All categories</option></select>
-      <button type="button" class="ghost-btn" id="invScanCode">Scan part</button><button type="button" class="ghost-btn" id="invScanMany">Scan many</button><button type="button" class="ghost-btn" id="invLabels">Labels</button>
-      <button type="button" class="ghost-btn" id="invScan">Scan vendor invoice</button><button type="button" class="ghost-btn" id="invBills">Received invoices</button>
-      <button type="button" class="ghost-btn" id="invPrices">Change prices</button>
-      <button type="button" id="invAdd">Add part or service</button></div>
-    <div id="invNegWarn"></div>
-    <div class="pg-chips" id="invFilters"></div>
-    <div class="skel-sr" id="invSummary"></div>
+      <button type="button" class="link" data-pclear>Clear the filters</button></div></div>
+    <div id="invNeeds"></div>
     <div id="pcBody"><div class="skel-wrap" role="status" aria-busy="true"><span class="skel-sr">Loading</span><div class="skel-row"><span class="skel w60"></span></div><div class="skel-row"><span class="skel w40"></span></div></div></div>`;
   const $id = (x) => document.getElementById(x);
   $id('invAdd').onclick = () => openItemForm(null);
@@ -118,6 +120,8 @@ async function renderPartsCatalog(panel){
   { const b = $id('invScanCode'); if(typeof inventoryScan === 'function') b.onclick = () => inventoryScan(); else b.remove(); }
   { const b = $id('invScanMany'); if(typeof openScanMany === 'function') b.onclick = () => openScanMany('receive'); else b.remove(); }
   { const b = $id('invLabels'); if(typeof openLabels === 'function') b.onclick = () => openLabels([]); else b.remove(); }
+  $id('invFilterBtn').onclick = (e) => { const x = $id('invFilterBox'); if(!x) return; e.currentTarget.setAttribute('aria-expanded', String(!x.classList.toggle('hidden'))); };
+  $id('invMore').onclick = (e) => { if(e.target.closest('.g2-item')) e.currentTarget.open = false; };
   let tm = null;
   $id('invSearch').oninput = (e) => { clearTimeout(tm); tm = setTimeout(() => { pcState.q = e.target.value.trim(); pcDraw(); }, 200); };
   $id('invVendorFilter').onchange = (e) => { pcState.vendor = e.target.value; pcDraw(); };
@@ -134,17 +138,23 @@ async function renderPartsCatalog(panel){
   pcDraw();
 }
 
+// v2.77: one line of totals, the jobs that wait ("Needs you"), and every other group behind Filter
+const pcNarrowed = () => !!(pcState.q || pcState.filter !== 'all' || pcState.vendor || pcState.category);
 function pcHeader(){
   const t = pcState.totals || {}, items = pcState.items;
   const count = (f) => items.filter(i => pcMatchFilter(i, f)).length;
-  const neg = count('negative');
-  const warn = document.getElementById('invNegWarn');
-  if(warn) warn.innerHTML = neg > 0 && pcState.filter !== 'negative'
-    ? `<div class="inv-warn">⚠ ${esc(pcN(neg, '{n} part is below zero.', '{n} parts are below zero.'))} ${esc(pcT('That usually means parts were used without being received first.'))} <button type="button" class="link" data-pfilter="negative">${esc(pcT('Show them'))}</button></div>` : '';
   const chips = document.getElementById('invFilters');
-  if(chips) chips.innerHTML = pgPartChips(items, t, count);   // v2.63 (shoppages.js): each chip shows only those parts
+  if(chips) chips.innerHTML = pgPartChips(count);
+  const fb = document.getElementById('invFilterBtn'), on = [pcState.filter !== 'all', pcState.vendor, pcState.category].filter(Boolean).length;
+  if(fb){ fb.textContent = on ? relayFmt('Filter ({n})', { n: on }) : pcT('Filter'); fb.classList.toggle('is-on', on > 0); }
+  const needs = document.getElementById('invNeeds');
+  if(needs) needs.innerHTML = pcState.cat || pcNarrowed() ? '' : pgNeeds(count);
   const sum = document.getElementById('invSummary');
-  if(sum) sum.textContent = items.length ? pcN(items.length, '{n} item', '{n} items') + (t.stock_value != null ? ' · ' + relayFmt('stock on hand is worth {v}', { v: invMoney(t.stock_value) }) : '') : '';
+  if(sum){
+    const sell = items.reduce((s, i) => s + (i.track_stock && Number(i.on_hand) > 0 ? Number(i.on_hand) * Number(i.unit_price || 0) : 0), 0);
+    sum.innerHTML = items.length ? [pcN(count('part'), '{n} part', '{n} parts'), count('service') ? pcN(count('service'), '{n} service', '{n} services') : ''].filter(Boolean).map(x => esc(x)).join(' · ')
+      + (t.stock_value != null ? ' · ' + relayFmt(esc('Stock cost you {v}'), { v: `<b>${invMoney(t.stock_value)}</b>` }) : '') + ' · ' + relayFmt(esc('Sells for {v}'), { v: `<b>${invMoney(sell)}</b>` }) : '';
+  }
 }
 
 function pcFiltered(){
@@ -158,8 +168,7 @@ function pcFiltered(){
 function pcDraw(){
   const body = document.getElementById('pcBody'); if(!body) return;
   pcHeader();
-  const narrowed = !!(pcState.q || pcState.filter !== 'all' || pcState.vendor || pcState.category);
-  if(!pcState.cat && !narrowed){
+  if(!pcState.cat && !pcNarrowed()){
     const n = (k) => pcState.items.filter(i => pcCatalog(i) === k).length;
     const extra = [['services', 'Services', pcWrench], ['other', 'Other parts', pcBox]].filter(([k]) => n(k) > 0);
     body.innerHTML = pcState.items.length ? `<h3 class="pc-h">${esc(pcT('Shop by catalog'))}</h3>
@@ -173,7 +182,7 @@ function pcDraw(){
       high: (a, b) => Number(b.unit_price) - Number(a.unit_price), stock: (a, b) => Number(b.on_hand || 0) - Number(a.on_hand || 0) };
     list = list.sort(by[pcState.sort] || by.name);
     const c = PC_CATS.find(x => x[0] === pcState.cat);
-    const title = c ? pcT(c[1]) : pcState.cat === 'services' ? pcT('Services') : pcState.cat === 'other' ? pcT('Other parts') : pcState.q ? relayFmt('Results for “{q}”', { q: pcState.q }) : pcT('All parts and services');
+    const title = c ? pcT(c[1]) : pcState.cat === 'services' ? pcT('Services') : pcState.cat === 'other' ? pcT('Other parts') : pcState.q ? relayFmt('Results for “{q}”', { q: pcState.q }) : pcState.filter !== 'all' ? pcT((PC_FILTERS.find(f => f[0] === pcState.filter) || [])[1]) : pcT('All parts and services');
     body.innerHTML = `<div class="pc-crumb"><button type="button" class="link" id="pcHome">${esc(pcT('All catalogs'))}</button> › ${esc(title)}</div>
       <div class="pc-chips">${PC_CATS.map(([k, l, img]) => `<button type="button" class="pc-chip${pcState.cat === k ? ' on' : ''}" data-pccat="${k}"><img src="${img}" alt="">${esc(pcT(l))}</button>`).join('')}
         <button type="button" class="pc-chip${pcState.cat === 'services' ? ' on' : ''}" data-pccat="services">${pcWrench}${esc(pcT('Services'))}</button></div>
@@ -188,7 +197,8 @@ function pcDraw(){
       ['invSearch', 'invVendorFilter', 'invCatFilter'].forEach(x => { const el = document.getElementById(x); if(el) el.value = ''; }); pcDraw(); };
   }
   body.querySelectorAll('[data-pccat]').forEach(b => b.onclick = () => { pcState.cat = b.dataset.pccat; pcDraw(); });
-  body.querySelectorAll('[data-pcopen]').forEach(x => x.onclick = (e) => { if(e.target.closest('[data-pcadd]')) return; pcDetail(pcState.items.find(i => i.id === Number(x.dataset.pcopen))); });
+  body.querySelectorAll('[data-pcopen]').forEach(x => x.onclick = (e) => { if(e.target.closest('[data-pcadd], [data-pccount]')) return; pcDetail(pcState.items.find(i => i.id === Number(x.dataset.pcopen))); });
+  body.querySelectorAll('[data-pccount]').forEach(x => x.onclick = (e) => { e.stopPropagation(); openCountForm(Number(x.dataset.pccount)); });
   body.querySelectorAll('[data-pcadd]').forEach(x => x.onclick = () => pcAddToEstimate(pcState.items.find(i => i.id === Number(x.dataset.pcadd))));
 }
 
@@ -201,7 +211,7 @@ function pcCard(i){
     <div class="pc-body">${i.brand ? `<span class="pc-brand">${esc(i.brand)}</span>` : ''}<span class="pc-name">${esc(i.name)}</span>
       ${i.part_number ? `<span class="pc-pn">${esc(pcT('Part #'))} ${esc(i.part_number)}</span>` : ''}
       <span class="pc-price">${invMoney(i.unit_price)}</span>${pcStock(i)}${office ? `<span class="pc-office">${esc(office)}</span>` : ''}
-      <button type="button" class="btn-primary pc-go" data-pcadd="${i.id}">${esc(pcT('Add to estimate'))}</button></div></article>`;
+      ${pcState.filter === 'negative' ? `<button type="button" class="btn-primary pc-go" data-pccount="${i.id}">${esc(pcT('Count'))}</button>` : `<button type="button" class="btn-primary pc-go" data-pcadd="${i.id}">${esc(pcT('Add to estimate'))}</button>`}</div></article>`;
 }
 
 function pcDetail(i){

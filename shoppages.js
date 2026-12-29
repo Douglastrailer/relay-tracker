@@ -461,13 +461,17 @@ function pgMarkPaid(list, v){
 // ---------------- the chips above the photo parts catalog ----------------
 const pgOnWay = () => new Set(invState.pos.filter(p => ['ordered', 'partial'].includes(p.status)).flatMap(p => (p.purchase_order_lines || []).filter(l => Number(l.qty_received) < Number(l.qty_ordered)).map(l => l.item_id)));
 const pgHasShelf = i => invState.levels.some(l => l.item_id === i.id && String(l.bin || '').trim());
-function pgPartChips(items, t, count){
-  const st = items.filter(i => i.track_stock && Number(i.on_hand) > 0), qty = st.reduce((s, i) => s + Number(i.on_hand), 0), sell = st.reduce((s, i) => s + Number(i.on_hand) * Number(i.unit_price || 0), 0);
-  const info = (l, v, c) => `<span class="pg-ch is-info ${c || ''}">${esc(PG(l))} <b>${v}</b></span>`;
-  const f = (k, l, c) => { const n = count(k); return k === 'all' || k === pcState.filter || n > 0 ? `<button type="button" class="fd-chip pg-ch ${c || ''}${pcState.filter === k ? ' active is-on' : ''}" data-pfilter="${k}">${esc(PG(l))} <b>${n}</b></button>` : ''; };
-  const co = pg.cores && pg.cores.n ? `<button type="button" class="pg-ch vi" data-gocores>${esc(PG('Cores to return'))} <b>${pg.cores.n}</b></button>` : '';
-  if(!pg.cores){ pg.cores = { n: 0 }; sb.rpc('core_list', { p_status: 'owed', p_limit: 1 }).then(({ data }) => { pg.cores = { n: Number(data && data.owed_count || 0) }; if(pg.cores.n && document.getElementById('invFilters')) pcHeader(); }).catch(() => {}); }
-  return f('all', 'All') + f('part', 'Parts') + f('service', 'Services') + info('In stock', qtyFmt(qty)) + (t.stock_value != null ? info('Cost', pgM(t.stock_value)) : '') + info('Sells for', pgM(sell), 'gr')
-    + f('low', 'Low stock', 'am') + f('way', 'On the way', 'te') + co + f('negative', 'Below zero', 'rd') + f('nostock', 'None on hand') + f('noshelf', 'No shelf');
+function pgPartChips(count){
+  return PC_FILTERS.map(([k, l]) => { const n = count(k); return k === 'all' || k === pcState.filter || n > 0 ? `<button type="button" class="fd-chip pg-ch${pcState.filter === k ? ' active is-on' : ''}" data-pfilter="${k}">${esc(PG(l))} <b>${n}</b></button>` : ''; }).join('');
 }
-document.addEventListener('click', e => { if(e.target.closest && e.target.closest('[data-gocores]')){ invState.tab = 'cores'; refreshInventoryV2(); } });
+// v2.77 "Needs you": the jobs that wait in the parts room, each with the button that starts it
+function pgNeeds(count){
+  if(!pg.cores){ pg.cores = { n: 0 }; sb.rpc('core_list', { p_status: 'owed', p_limit: 1 }).then(({ data }) => { pg.cores = { n: Number(data && data.owed_count || 0) }; if(pg.cores.n && document.getElementById('invFilters')) pcHeader(); }).catch(() => {}); }
+  const low = count('low'), neg = count('negative'), co = pg.cores.n, ico = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const card = (n, c, i, t, s, a, b) => n ? `<div class="pc-need ${c}"><i>${ico(i)}</i><p><b>${esc(PG(t, { n }))}</b><span>${esc(PG(s))}</span></p><button type="button" class="ghost-btn" ${a}>${esc(PG(b))}</button></div>` : '';
+  const h = card(low, 'am', '<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>', low === 1 ? '{n} part to order' : '{n} parts to order', 'At or under their minimum', 'data-goinv="reorder"', 'Order now')
+    + card(neg, 'rd', '<path d="M8 4h8v3H8zM8 5H5v16h14V5h-3"/><path d="M9 14l2 2 4-4"/>', neg === 1 ? '{n} count looks wrong' : '{n} counts look wrong', 'More was used than you had', 'data-pfilter="negative"', 'Count')
+    + card(co, 'vi', '<path d="M9 7L4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-2" transform="translate(0 -3)"/>', co === 1 ? '{n} core to return' : '{n} cores to return', 'Send it back and get your money', 'data-goinv="cores"', 'Return');
+  return h ? `<h3 class="pc-h">${esc(PG('Needs you'))}</h3><div class="pc-needs">${h}</div>` : '';
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-goinv]'); if(b){ invState.tab = b.dataset.goinv; refreshInventoryV2(); if(typeof renderNavSubs === 'function') setTimeout(renderNavSubs, 30); } });
